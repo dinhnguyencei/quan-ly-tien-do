@@ -27,6 +27,14 @@
     "builtin": "qnplk-ak2",
     "note": "Đã cập nhật Hầm An Khê thành 2 ống (hầm trái, hầm phải) Km39+800 – Km42+540, 9 ngách ngang, mặt cắt theo bản vẽ"
    }
+  },
+  {
+   "pid": "main",
+   "version": 4,
+   "upgrade": {
+    "builtin": "qnplk-ak2",
+    "note": "Hầm An Khê là 1 hạng mục gồm 2 ống (hầm trái, hầm phải), 9 ngách ngang"
+   }
   }
  ]
 }
