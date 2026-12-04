@@ -11,6 +11,14 @@
      "B0"
     ]
    }
+  },
+  {
+   "pid": "main",
+   "version": 2,
+   "upgrade": {
+    "builtin": "qnplk-xl02",
+    "note": "Đã bổ sung Hầm An Khê (Km39+792 – Km42+542) và hạng mục đường tuyến chính (Km39+740 – Km60+000) vào dự án QN-PLK"
+   }
   }
  ]
 }
