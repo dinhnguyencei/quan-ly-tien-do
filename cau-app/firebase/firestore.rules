@@ -109,6 +109,11 @@ service cloud.firestore {
     match /assignments/{id} {
       allow read, write: if isAdmin();
     }
+    // v5.26 – Thiết bị, hiệu chuẩn, điều chuyển, danh mục phép thử (hiện chỉ Quản trị)
+    match /equipment/{id} { allow read, write: if isAdmin(); }
+    match /calibrations/{id} { allow read, write: if isAdmin(); }
+    match /equipmentTransfers/{id} { allow read, write: if isAdmin(); }
+    match /testCatalog/{id} { allow read: if approved(); allow write: if isAdmin(); }
     // Nhật ký hệ thống: chỉ thêm, không sửa / xóa
     match /auditLogs/{id} {
       allow read: if isAdmin();
