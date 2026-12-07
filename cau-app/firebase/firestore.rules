@@ -116,6 +116,9 @@ service cloud.firestore {
     match /testCatalog/{id} { allow read: if approved(); allow write: if isAdmin(); }
     // v5.27 – Công việc cần xử lý: chỉ lưu phần xử lý (người xử lý, ghi chú, đã xử lý, hoãn)
     match /tasks/{id} { allow read, write: if isAdmin(); }
+    // v5.29 – Nghiệm thu – thanh toán, đơn giá hợp đồng (giá trị thanh toán: chỉ Quản trị)
+    match /payments/{id} { allow read, create, update: if isAdmin(); allow delete: if false; }
+    match /prices/{pid} { allow read, write: if isAdmin(); }
     // v5.28 – Sổ nhận mẫu / kết quả thí nghiệm (xóa mềm: chỉ đặt deleted = true)
     match /samples/{id} { allow read, create, update: if isAdmin(); allow delete: if false; }
     // Nhật ký hệ thống: chỉ thêm, không sửa / xóa
