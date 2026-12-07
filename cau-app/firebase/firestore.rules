@@ -107,6 +107,8 @@ service cloud.firestore {
     function anyPtn()     { return ptnIn(['truong', 'tnv', 'ketoan', 'xem']); }
     function notIssued(d) { return d.get('status', '') != 'issued' && d.get('deleted', false) == false; }
 
+    // v5.31 – Thông tin PTN (mã LAS-XD, quyết định công nhận, 5 trạm): mọi người đã duyệt xem, Quản trị sửa
+    match /ptnInfo/{doc} { allow read: if approved(); allow write: if isAdmin(); }
     // Nhân sự: xem – Trưởng PTN, TNV, Chỉ xem; sửa – Trưởng PTN
     match /staff/{maNV} {
       allow read: if ptnIn(['truong', 'tnv', 'xem']);

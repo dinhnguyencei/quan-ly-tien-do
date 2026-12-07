@@ -38,7 +38,7 @@ with sync_playwright() as p:
     A.select_option(f'[data-uptn="{uid}"]','ketoan'); A.wait_for_timeout(1000)
     A.locator('details.ptn-mx summary').click(); A.wait_for_timeout(300); A.locator('details.ptn-mx').screenshot(path='v93_1.png')
     db=json.loads(A.evaluate("localStorage.getItem('cau-mockdb')")); print('ketoan ptn', db['docs'][users['ketoan']].get('ptn'))
-    def tabs(P): return [x.get_attribute('data-tab') for x in P.locator('#tabs button').all() if x.is_visible() and x.get_attribute('data-tab') in ('tasks','samples','pay','staff','equip')]
+    def tabs(P): return [x.get_attribute('data-tab') for x in P.locator('#tabs button').all() if x.is_visible() and x.get_attribute('data-tab') in ('ptnhome','tasks','samples','pay','staff','equip')]
     # ---- TNV
     T=ctx.new_page(); T.on('pageerror',lambda e:errs.append('tnv '+str(e))); login(T,'tnv@gmail.com'); T.wait_for_timeout(8000); T.keyboard.press('Escape')
     print('TNV tabs', tabs(T))
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     T.evaluate("history.replaceState(null,'','?mock=1')"); T.goto(URL.replace('mock=1','mock=1')); T.wait_for_timeout(500); T.close()
     # ---- Kế toán
     K=ctx.new_page(); K.on('pageerror',lambda e:errs.append('kt '+str(e))); login(K,'ketoan@gmail.com'); K.wait_for_timeout(8000); K.keyboard.press('Escape')
-    print('KT tabs', tabs(K))
+    print('KT tabs', tabs(K)); K.click('#tabs button[data-tab=ptnhome]'); K.wait_for_timeout(1500); print('KT home cards', [h.inner_text() for h in K.locator('.ph-card h3').all()])
     K.click('#tabs button[data-tab=pay]'); K.wait_for_timeout(1500); K.click('[data-act=pyView][data-k=gia]'); K.wait_for_timeout(800)
     K.fill('.py-gia[data-g="22"]','300000'); K.dispatch_event('.py-gia[data-g="22"]','change'); K.wait_for_timeout(1000)
     db=json.loads(K.evaluate("localStorage.getItem('cau-mockdb')")); print('KT price', db['docs'].get('prices/main',{}).get('items'))
@@ -64,5 +64,6 @@ with sync_playwright() as p:
     X.click('#tabs button[data-tab=samples]'); X.wait_for_timeout(1500); print('XEM new btn', X.locator('[data-act=smNew]').count())
     X.click('a[data-act=smOpen] >> nth=0'); X.wait_for_timeout(600); print('XEM save btn', X.locator('#smSave').count()); X.keyboard.press('Escape')
     X.click('#tabs button[data-tab=equip]'); X.wait_for_timeout(1500); print('XEM equip new', X.locator('[data-act=eqNew]').count(), 'rows', X.locator('#tab-equip tbody tr').count())
+    X.click('#tabs button[data-tab=ptnhome]'); X.wait_for_timeout(1500); print('XEM home cards', [h.inner_text() for h in X.locator('.ph-card h3').all()], 'edit', X.locator('[data-act=phEdit]').count())
     X.close()
     print('ERRS', errs); b.close()

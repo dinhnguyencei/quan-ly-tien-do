@@ -17,6 +17,7 @@ import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarni
 import { initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData } from './samples.js';
 import { initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData } from './payments.js';
 import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole } from './perms.js';
+import { initPtnHome, renderPtnHome, ptnHomeClick } from './ptnhome.js';
 import { initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } from './tasks.js';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
@@ -165,10 +166,11 @@ function remapTab(t) {
 // huy hiệu số việc quá hạn trên nút "Công việc"
 let TB_T = 0;
 function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden) return; const n = openRedCount(); b.innerHTML = '⚠️ Công việc' + (n ? ` <span class="tk-badge">${n}</span>` : ''); }, 300); }
-const PTN_TABS = { staff: 'staff.r', equip: 'equip.r', tasks: 'tasks.r', samples: 'smp.r', pay: 'pay.r' };
-function applyStaffTab() { for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !can(c); } }
+const PTN_TABS = { ptnhome: 'any', staff: 'staff.r', equip: 'equip.r', tasks: 'tasks.r', samples: 'smp.r', pay: 'pay.r' };
+const canTab = c => c === 'any' ? ptnRole() !== 'none' : can(c);
+function applyStaffTab() { for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !canTab(c); } const sp = $('#ptnSep'); if (sp) sp.hidden = ptnRole() === 'none'; }
 function setTab(t) {
-  if (PTN_TABS[t] && !can(PTN_TABS[t])) t = 'summary';
+  if (PTN_TABS[t] && !canTab(PTN_TABS[t])) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   applyTabsKind();
@@ -191,7 +193,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs, staff: renderStaff, equip: renderEquip, tasks: renderTasks, samples: renderSamples, pay: renderPayments })[tab]?.();
+  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs, staff: renderStaff, equip: renderEquip, tasks: renderTasks, samples: renderSamples, pay: renderPayments, ptnhome: renderPtnHome })[tab]?.();
   if (BOOTED) taskBadge();
 }
 
@@ -2755,7 +2757,7 @@ function bind() {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, code = a.dataset.code;
     if (a.tagName === 'A') e.preventDefault();
-    if (staffClick(a, e) || equipClick(a) || tasksClick(a) || samplesClick(a) || paymentsClick(a)) return;
+    if (staffClick(a, e) || equipClick(a) || tasksClick(a) || samplesClick(a) || paymentsClick(a) || ptnHomeClick(a)) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
       case 'selAll': { const rows = tableRows(); if (a.checked) rows.forEach(c => T.sel.add(c.code)); else rows.forEach(c => T.sel.delete(c.code)); renderTable(); break; }
@@ -3701,6 +3703,7 @@ function bootUI() {
     itemsOf: pid => pid === PID ? ALLIDS().filter(id => S.bridges[id] && !isSec(id)).map(id => [id, S.bridges[id].config.name]) : [],
     compsOf: id => { const b = id && S.bridges[id]; if (!b) return []; if (KIND(b.config) === 'bridge') return modelOf(id).comps.map(c => c.code); if (b.config.type === 'tunnel') return layoutBlocks(b.config).filter(x => !x.pre).map(x => x.name); return []; },
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
+  initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || ['admin', 'editor', 'viewer'].includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag(); applyStaffTab(); setTimeout(taskBadge, 3000);
   if (can('smp.r') && new URLSearchParams(location.search).get('mau')) setTimeout(() => { setTab('samples'); sampleDeepLink(); }, 700);

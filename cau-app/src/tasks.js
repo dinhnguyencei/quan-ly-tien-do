@@ -7,6 +7,7 @@ import { staffWarnings, staffData, staffEnsure } from './staff.js';
 import { equipWarnings, equipEnsure } from './equipment.js';
 import { sampleWarnings, samplesEnsure } from './samples.js';
 import { paymentWarnings, paymentsEnsure } from './payments.js';
+import { ptnInfoWarnings, ptnInfoEnsure } from './ptnhome.js';
 let C = null;
 const TK = { rec: {}, loaded: false, loading: false, src: '', lv: '', who: '', st: 'open', q: '', unsub: null };
 const LS = 'ptn-db';
@@ -15,7 +16,7 @@ const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
 const esc = s => C.esc(s ?? '');
 const keyOf = s => s.normalize('NFC').replace(/[\/#\[\]\s.]+/g, '_').slice(0, 300);
 export function initTasks(ctx) { C = ctx; }
-export const SRC = { coc: '🔩 Thí nghiệm cọc', kd: '❌ Không đạt', trinhtu: '🧱 Trình tự thi công', nhathau: '👷 Nhà thầu chậm', mau: '🧪 Nén mẫu bê tông', chungchi: '🎓 Chứng chỉ nhân sự', hieuchuan: '📏 Hiệu chuẩn thiết bị', hong: '🛠 Thiết bị hỏng', dieuchuyen: '🚚 Điều chuyển', thanhtoan: '💰 Thanh toán' };
+export const SRC = { coc: '🔩 Thí nghiệm cọc', kd: '❌ Không đạt', trinhtu: '🧱 Trình tự thi công', nhathau: '👷 Nhà thầu chậm', mau: '🧪 Nén mẫu bê tông', chungchi: '🎓 Chứng chỉ nhân sự', hieuchuan: '📏 Hiệu chuẩn thiết bị', hong: '🛠 Thiết bị hỏng', dieuchuyen: '🚚 Điều chuyển', thanhtoan: '💰 Thanh toán', hoso: '🏛 Hồ sơ PTN' };
 const LV = { red: ['🔴', 'Quá hạn'], orange: ['🟠', 'Đến hạn ≤ 7 ngày'], yellow: ['🟡', 'Sắp đến hạn ≤ 30 ngày'] };
 const byDays = d => d == null ? 'yellow' : d < 0 ? 'red' : d <= 7 ? 'orange' : 'yellow';
 
@@ -36,7 +37,7 @@ async function save(key, patch) {
 // ---------------------------------------------------------------- gom cảnh báo
 export function collectTasks() {
   if (!C) return [];
-  staffEnsure(); equipEnsure(); samplesEnsure(); paymentsEnsure();
+  staffEnsure(); equipEnsure(); samplesEnsure(); paymentsEnsure(); ptnInfoEnsure();
   const out = [], pid = C.PID(), pn = C.projShort(pid);
   // dự án đang mở: thí nghiệm cọc (SA / PDA / khoan mùn / Không đạt), trình tự, nhà thầu, lịch nén mẫu
   for (const w of C.bridgeWarnings()) out.push({ key: keyOf(`${w.type}:${pid}:${w.bridge}:${w.loc}:${w.type === 'kd' ? w.text : w.due || ''}`), src: w.type === 'kd' ? 'kd' : 'coc', level: w.type === 'kd' || w.level === 'late' ? 'red' : byDays(w.due ? daysTo(w.due) : 30), title: `${C.bname(w.bridge)} · ${w.text}`, detail: w.sub || '', proj: pid, projN: pn, due: w.due || '', go: { kind: 'bridge', id: w.bridge } });
@@ -45,6 +46,7 @@ export function collectTasks() {
   for (const g of C.concreteDue()) out.push({ key: keyOf(`mau:${pid}:${g.id}:${g.d}:${g.age}`), src: 'mau', level: g.d === today() ? 'orange' : 'yellow', title: `${g.name}: ${g.n} mẫu đến tuổi nén ${g.age} ngày – ${C.fmtDate(g.d)}`, detail: g.codes, proj: pid, projN: pn, due: g.d, go: { kind: 'tab', id: 'daily', bridge: g.id } });
   // sổ nhận mẫu (mọi dự án): quá hạn chưa có kết quả, không đạt chưa xử lý, chờ duyệt
   for (const w of sampleWarnings()) out.push({ key: keyOf(`smp:${w.kind}:${w.id}:${w.due || ''}`), src: w.kind === 'kd' ? 'kd' : 'mau', level: w.level === 'late' ? 'red' : byDays(w.days), title: w.text, detail: w.kind === 'review' ? 'Duyệt và phát hành phiếu kết quả' : '', proj: w.proj, projN: C.projShort(w.proj), due: w.due || '', go: { kind: 'sample', id: w.id } });
+  for (const w of ptnInfoWarnings()) out.push({ key: keyOf(`las:${w.due}`), src: 'hoso', level: w.level === 'late' ? 'red' : 'orange', title: w.text, detail: '', proj: '', projN: 'PTN', due: w.due, go: { kind: 'tab', id: 'ptnhome' } });
   for (const w of paymentWarnings()) out.push({ key: keyOf(`pay:${w.kind}:${w.id}`), src: 'thanhtoan', level: w.level === 'late' ? 'red' : byDays(w.days), title: w.text, detail: '', proj: w.proj, projN: C.projShort(w.proj), due: '', go: w.kind === 'pending' ? { kind: 'tab', id: 'pay' } : { kind: 'pay', id: w.id } });
   // toàn PTN: chứng chỉ, thiết bị
   for (const w of staffWarnings()) out.push({ key: keyOf(`cert:${w.maNV}:${w.text}`), src: 'chungchi', level: w.level === 'late' ? 'red' : /chưa có ngày hết hạn/.test(w.text) ? 'yellow' : byDays(w.days), title: w.text, detail: 'Cần thi / cấp lại chứng chỉ', proj: w.proj || '', projN: w.proj ? C.projShort(w.proj) : 'PTN', due: w.due || '', go: { kind: 'staff', id: w.maNV } });
