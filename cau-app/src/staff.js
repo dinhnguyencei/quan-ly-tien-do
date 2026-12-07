@@ -1,3 +1,4 @@
+import { can } from './perms.js';
 // ================================================================ QUẢN LÝ NHÂN SỰ (v5.25) – module PTN LAS-XD 58.042
 // Dữ liệu (collection mới, không đụng dữ liệu tiến độ cũ):
 //   staff/{maNV}               – hồ sơ: họ tên, chức vụ, trình độ, ngày vào, dự án hiện tại, trạng thái, bằng cấp – chứng chỉ (không kèm số hiệu)
@@ -28,7 +29,7 @@ function load() {
   ST.unsub.push(cl.watchCol('assignments', L => { ST.asg = L; C.rerender('staff'); }, () => { }));
 }
 async function loadPriv() {
-  const cl = C.CLOUD(); if (!cl) return;
+  const cl = C.CLOUD(); if (!cl || !can('staff.priv')) return;
   const miss = ST.list.filter(s => !ST.priv[s.id]);
   const got = await Promise.all(miss.map(s => cl.get(`staff/${s.id}/private/info`).catch(() => null)));
   miss.forEach((s, i) => { ST.priv[s.id] = got[i] || {}; });
@@ -96,7 +97,7 @@ const curAsg = maNV => ST.asg.filter(a => a.maNV === maNV && !a.denNgay).sort((a
 // ---------------------------------------------------------------- giao diện
 export function renderStaff() {
   const host = C.$('#tab-staff'); if (!host) return;
-  if (C.ONLINE() && !C.isAdmin()) { host.innerHTML = '<div class="card"><p class="muted">Module Nhân sự hiện chỉ dành cho Quản trị. Phân quyền chi tiết theo vai trò sẽ có ở giai đoạn Phân quyền.</p></div>'; return; }
+  if (!can('staff.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nhân sự (Quản trị cấp ở Cài đặt → Người dùng → Vai trò PTN). Phân quyền chi tiết theo vai trò sẽ có ở giai đoạn Phân quyền.</p></div>'; return; }
   load();
   if (!ST.loaded) { host.innerHTML = `<div class="card"><p class="muted">${ST.err ? 'Không đọc được dữ liệu nhân sự: ' + esc(ST.err) : 'Đang tải dữ liệu nhân sự…'}</p></div>`; return; }
   const active = ST.list.filter(s => s.trangThai !== 'left');
@@ -153,7 +154,7 @@ function boardHTML(L, projs) {
 function openProfile(id, isNew = false) {
   const s0 = isNew ? { id: '', hoTen: '', chucVu: 'Thí nghiệm viên', duAn: '', ngayVao: today(), certs: [], trangThai: 'active' } : ST.list.find(x => x.id === id);
   if (!s0) return;
-  const s = JSON.parse(JSON.stringify(s0)), pv = { ...(ST.priv[s.id] || {}) }, ed = !C.ONLINE() || C.isAdmin();
+  const s = JSON.parse(JSON.stringify(s0)), pv = { ...(ST.priv[s.id] || {}) }, ed = can('staff.w');
   pv.certNo ||= {};
   const dlg = C.$('#dlgHelp');
   const hist = ST.asg.filter(a => a.maNV === s.id).sort((a, b) => (b.tuNgay || '').localeCompare(a.tuNgay || ''));
@@ -209,7 +210,7 @@ function openProfile(id, isNew = false) {
 // ---------------------------------------------------------------- điều động (kéo – thả / hồ sơ) + hoàn tác 10 giây
 async function moveStaff(maNV, pid, o = {}) {
   const s = ST.list.find(x => x.id === maNV); if (!s) return;
-  if (!C.ONLINE() || C.isAdmin()) { } else { C.toast('Chỉ Quản trị được điều động.'); return; }
+  if (!can('staff.w')) { C.toast('Bạn không có quyền điều động.'); return; }
   const old = curAsg(maNV), from = s.duAn || '', day = o.tuNgay || today();
   const same = from === pid;
   const na = { id: uid(), maNV, projectId: pid, vaiTro: o.vaiTro || old?.vaiTro || s.chucVu || '', hangMuc: o.hangMuc ?? old?.hangMuc ?? '', tuNgay: day, denNgay: '', by: (C.ME() || {}).email || 'local', at: new Date().toISOString() };
@@ -302,8 +303,8 @@ export function staffClick(a, e) {
   switch (a.dataset.act) {
     case 'psView': ST.view = a.dataset.k; C.rerender('staff'); return true;
     case 'psOpen': if (e?.target?.closest('[data-drag]') && ST.dragging) return true; openProfile(a.dataset.id); return true;
-    case 'psNew': if (C.ONLINE() && !C.isAdmin()) return true; openProfile('', true); return true;
-    case 'psImport': if (C.ONLINE() && !C.isAdmin()) return true; importDialog(); return true;
+    case 'psNew': if (!can('staff.w')) return true; openProfile('', true); return true;
+    case 'psImport': if (!can('staff.w')) return true; importDialog(); return true;
     case 'psXlsx': exportXlsx(); return true;
   }
   return false;
@@ -326,5 +327,5 @@ export function staffBindDrag() {
   document.addEventListener('drop', e => { const col = e.target.closest?.('[data-drop]'); if (!col || !ST.dragging) return; e.preventDefault(); const id = ST.dragging; ST.dragging = null; col.classList.remove('over'); const s = ST.list.find(x => x.id === id); if (s && (s.duAn || '') !== col.dataset.drop) moveStaff(id, col.dataset.drop); });
 }
 export const staffData = () => ST;
-export const staffEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
+export const staffEnsure = () => { if (C && can('staff.r')) load(); };
 export const openStaff = id => { load(); if (ST.loaded) openProfile(id); };

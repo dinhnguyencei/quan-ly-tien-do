@@ -1,3 +1,4 @@
+import { can } from './perms.js';
 // ================================================================ QUẢN LÝ PHÉP THỬ – SỔ NHẬN MẪU (v5.28) – module PTN LAS-XD 58.042
 // samples/{maMau}: mẫu / phiếu yêu cầu thí nghiệm
 //   maMau tự sinh <DỰ ÁN>-<NHÓM>-<NĂM>-<STT 4 số>, VD QNPLK-BT-2026-0001
@@ -25,7 +26,7 @@ function load() {
   SM.loading = true;
   SM.unsub = C.CLOUD().watchCol('samples', L => { SM.list = L; SM.loaded = true; SM.loading = false; C.rerender('samples'); C.badge(); }, e => { SM.loading = false; SM.err = e.message; C.rerender('samples'); });
 }
-export const samplesEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
+export const samplesEnsure = () => { if (C && can('smp.r')) load(); };
 async function put(o) {
   const me = C.ME() || {}, before = SM.list.find(x => x.id === o.id), doc = { ...o, updatedAt: new Date().toISOString(), updatedBy: me.email || 'local' }; delete doc.id;
   if (!C.ONLINE()) { let db = {}; try { db = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { } (db.samples ||= {})[o.id] = { id: o.id, ...doc }; localStorage.setItem(LS, JSON.stringify(db)); SM.list = Object.values(db.samples); return; }
@@ -58,11 +59,11 @@ export function sampleWarnings() {
 export const sampledCodes = pid => new Set(SM.list.filter(s => s.projectId === pid && s.maCK).map(s => s.hangMuc + '|' + s.maCK));
 
 // ---------------------------------------------------------------- giao diện
-const canEd = () => !C.ONLINE() || C.isAdmin();
+const canEd = () => can('smp.w');
 const badge = st => `<span class="ps-b ps-${ST_SM[st]?.[0] || 'unk'}">${ST_SM[st]?.[1] || st}</span>`;
 export function renderSamples() {
   const host = C.$('#tab-samples'); if (!host) return;
-  if (C.ONLINE() && !C.isAdmin()) { host.innerHTML = '<div class="card"><p class="muted">Sổ nhận mẫu hiện chỉ dành cho Quản trị.</p></div>'; return; }
+  if (!can('smp.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Sổ nhận mẫu.</p></div>'; return; }
   load(); staffEnsure(); equipEnsure();
   if (!SM.loaded) { host.innerHTML = `<div class="card"><p class="muted">${SM.err ? 'Không đọc được dữ liệu: ' + esc(SM.err) : 'Đang tải sổ nhận mẫu…'}</p></div>`; return; }
   if (SM.proj == null) SM.proj = C.PID();
@@ -105,7 +106,7 @@ function openSample(id, preset = null) {
   const isNew = !id, s0 = isNew ? { id: '', projectId: C.PID(), hangMuc: '', maCK: '', viTri: '', loaiMau: '', chiTieu: [], ngayLay: today(), tuoi: [], tnv: '', thietBi: [], status: 'received', kq: {}, ...(preset || {}) } : SM.list.find(x => x.id === id);
   if (!s0) return;
   const s = JSON.parse(JSON.stringify(s0)); s.kq ||= {};
-  const dlg = C.$('#dlgHelp'), ed = canEd();
+  const dlg = C.$('#dlgHelp'), ed = canEd() && (s0.status !== 'issued' || can('smp.issue'));
   const draw = () => {
     const el = eligible(s.projectId), comps = C.compsOf(s.hangMuc), items = C.itemsOf(s.projectId);
     const cats = cat().slice().sort((a, b) => +a.id - +b.id), compress = (s.chiTieu || []).some(i => isCompress(catOf(i)));
@@ -128,9 +129,9 @@ function openSample(id, preset = null) {
       <label class="full">Thiết bị sử dụng<select id="smE" multiple size="4">${el.eq.map(x => `<option value="${esc(x.e.id)}" ${(s.thietBi || []).includes(x.e.id) ? 'selected' : ''} ${x.ok || (s.thietBi || []).includes(x.e.id) ? '' : 'disabled'}>${esc(x.e.id)} ${esc(x.e.ten)}${x.why ? ' – ' + x.why : ''}</option>`).join('')}</select></label>
       ${isNew ? '' : `<h4>Kết quả</h4>
       <table class="grid compact"><thead><tr><th>Lần thử</th><th>Ngày dự kiến</th><th>Kết quả (giá trị, đơn vị)</th><th>Đạt?</th></tr></thead><tbody>${planOf(s).map(([a, d]) => `<tr><td>${a === '_' ? 'Thí nghiệm' : 'Tuổi ' + a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td><input data-kq="${a}" value="${esc(s.kq[a]?.giaTri ?? '')}" placeholder="VD 32,5 MPa"></td><td><select data-kqd="${a}"><option value="">–</option><option value="1" ${s.kq[a]?.dat === true ? 'selected' : ''}>Đạt</option><option value="0" ${s.kq[a]?.dat === false ? 'selected' : ''}>Không đạt</option></select></td></tr>`).join('')}</tbody></table>
-      <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''}>${v[1]}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
+      <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${k === 'issued' && !can('smp.issue') && s.status !== 'issued' ? 'disabled' : ''}>${v[1]}${k === 'issued' && !can('smp.issue') ? ' (Trưởng PTN)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
       <label class="full">Biện pháp xử lý (khi không đạt)<input id="smX" value="${esc(s.xuLy || '')}" placeholder="VD: khoan lõi kiểm tra, siêu âm bổ sung…"></label>`}
-      <div class="btns">${ed ? `<button class="btn ok" id="smSave">💾 ${isNew ? 'Lưu – cấp mã mẫu' : 'Lưu'}</button>` : ''}${isNew ? '' : `<button class="btn ghost" data-act="smPrint" data-id="${esc(s.id)}">🖨 Phiếu kết quả</button>${ed ? `<button class="btn ghost danger" id="smDel">🗑 Xóa (vào thùng rác)</button>` : ''}`}</div>
+      <div class="btns">${ed ? `<button class="btn ok" id="smSave">💾 ${isNew ? 'Lưu – cấp mã mẫu' : 'Lưu'}</button>` : ''}${isNew ? '' : `<button class="btn ghost" data-act="smPrint" data-id="${esc(s.id)}">🖨 Phiếu kết quả</button>${ed && can('smp.issue') ? `<button class="btn ghost danger" id="smDel">🗑 Xóa (vào thùng rác)</button>` : ''}`}</div>
     </div>`;
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const read = () => {

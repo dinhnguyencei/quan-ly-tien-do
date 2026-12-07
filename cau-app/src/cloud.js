@@ -104,7 +104,25 @@ class MockBackend {
     const pp = path.split('/');
     if (col === 'projects') { if (pp.length <= 2) col = 'project'; else { col = pp[2]; id = pp[1] + ':' + pp[3]; } }
     if (col === 'meta') col = 'project';
-    if (['payments', 'prices', 'samples', 'tasks', 'staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) { if (role === 'admin') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
+    if (['payments', 'prices', 'samples', 'tasks', 'staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) {
+      // v5.30 – giống quy tắc Firestore: vai trò PTN users.ptn
+      if (role === 'admin') return;
+      const deny = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
+      const ok = ['editor', 'viewer'].includes(role), pr = ok ? (db.docs['users/' + u.uid]?.ptn || '') : '', IN = L => ok && L.includes(pr);
+      const RW = { staff: [['truong', 'tnv', 'xem'], ['truong']], assignments: [['truong', 'tnv', 'xem'], ['truong']], equipment: [['truong', 'tnv', 'xem'], ['truong']], calibrations: [['truong', 'tnv', 'xem'], ['truong']], equipmentTransfers: [['truong', 'tnv', 'xem'], ['truong']],
+        testCatalog: [null, ['truong']], tasks: [['truong', 'tnv', 'ketoan', 'xem'], ['truong', 'tnv']], payments: [['ketoan', 'truong'], ['ketoan']], prices: [['ketoan', 'truong'], ['ketoan']] };
+      if (col === 'staff' && pp.length > 2) { if (IN(['truong'])) return; deny(); }
+      if (col === 'auditLogs') { if (write && IN(['truong', 'tnv', 'ketoan', 'xem'])) return; deny(); }
+      if (col === 'samples') {
+        if (!write) { if (IN(['truong', 'tnv', 'ketoan', 'xem'])) return; deny(); }
+        if (IN(['truong'])) return;
+        const ni = d => !d || (d.status !== 'issued' && !d.deleted), cur = db.docs[path];
+        if (IN(['tnv']) && ni(cur) && (write === true || ni(write))) return; deny();
+      }
+      const [r, w] = RW[col];
+      if (!write) { if (r === null ? ok : IN(r)) return; deny(); }
+      if (IN(w)) return; deny();
+    }
     if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; } else if (['admin', 'editor'].includes(role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
     if (!u) err();

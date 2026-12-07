@@ -1,3 +1,4 @@
+import { can } from './perms.js';
 // ================================================================ QUẢN LÝ THIẾT BỊ (v5.26) – module PTN LAS-XD 58.042
 // Collection mới:
 //   equipment/{maTB}            – lý lịch thiết bị + hiệu chuẩn gần nhất (ngày hết hạn tự tính) + vị trí hiện tại
@@ -39,6 +40,7 @@ function locParse(s) {
 // ---------------------------------------------------------------- tải / ghi
 function load() {
   if (EQ.loaded || EQ.loading) return;
+  if (EQ.catOnly) { EQ.unsub.forEach(f => { try { f(); } catch (e) { } }); EQ.unsub = []; EQ.catOnly = false; }
   if (!C.ONLINE()) { const db = lsGet(); EQ.list = Object.values(db.equipment || {}); EQ.cal = Object.values(db.calibrations || {}); EQ.tr = Object.values(db.equipmentTransfers || {}); EQ.cat = Object.values(db.testCatalog || {}); EQ.loaded = true; return; }
   EQ.loading = true; const cl = C.CLOUD();
   EQ.unsub.push(cl.watchCol('equipment', L => { EQ.list = L; EQ.loaded = true; EQ.loading = false; C.rerender('equip'); }, e => { EQ.loading = false; EQ.err = e.message; C.rerender('equip'); }));
@@ -83,10 +85,10 @@ export function equipWarnings() {
 }
 
 // ---------------------------------------------------------------- giao diện
-const canEd = () => !C.ONLINE() || C.isAdmin();
+const canEd = () => can('equip.w');
 export function renderEquip() {
   const host = C.$('#tab-equip'); if (!host) return;
-  if (C.ONLINE() && !C.isAdmin()) { host.innerHTML = '<div class="card"><p class="muted">Module Thiết bị hiện chỉ dành cho Quản trị.</p></div>'; return; }
+  if (!can('equip.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Thiết bị.</p></div>'; return; }
   load();
   if (!EQ.loaded) { host.innerHTML = `<div class="card"><p class="muted">${EQ.err ? 'Không đọc được dữ liệu thiết bị: ' + esc(EQ.err) : 'Đang tải dữ liệu thiết bị…'}</p></div>`; return; }
   const act = EQ.list.filter(e => e.tinhTrang !== 'Thanh lý');
@@ -344,7 +346,7 @@ export function equipChange(t) {
   EQ[m] = t.value; C.rerender('equip'); return true;
 }
 export const equipData = () => EQ;
-export const equipEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
+export const equipEnsure = () => { if (!C) return; if (can('equip.r')) load(); else if (C.ONLINE() && !EQ.catOnly && !EQ.loaded) { EQ.catOnly = true; EQ.unsub.push(C.CLOUD().watchCol('testCatalog', L => { EQ.cat = L; C.rerender('pay'); C.rerender('samples'); }, () => { })); } };
 export const equipShowTransfers = () => { EQ.view = 'transfers'; };
 export { locName };
 export { openEquip };

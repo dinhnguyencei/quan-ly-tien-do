@@ -16,6 +16,7 @@ import { initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindD
 import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, locName as eqLocName } from './equipment.js';
 import { initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData } from './samples.js';
 import { initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData } from './payments.js';
+import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole } from './perms.js';
 import { initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } from './tasks.js';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
@@ -164,9 +165,10 @@ function remapTab(t) {
 // huy hiệu số việc quá hạn trên nút "Công việc"
 let TB_T = 0;
 function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden) return; const n = openRedCount(); b.innerHTML = '⚠️ Công việc' + (n ? ` <span class="tk-badge">${n}</span>` : ''); }, 300); }
-function applyStaffTab() { for (const id of ['#tabStaff', '#tabEquip', '#tabTasks', '#tabSamples', '#tabPay']) { const b = $(id); if (b) b.hidden = !!ONLINE && !isAdmin(); } }
+const PTN_TABS = { staff: 'staff.r', equip: 'equip.r', tasks: 'tasks.r', samples: 'smp.r', pay: 'pay.r' };
+function applyStaffTab() { for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !can(c); } }
 function setTab(t) {
-  if (['staff', 'equip', 'tasks', 'samples', 'pay'].includes(t) && ONLINE && !isAdmin()) t = 'summary';
+  if (PTN_TABS[t] && !can(PTN_TABS[t])) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   applyTabsKind();
@@ -2988,6 +2990,7 @@ function bind() {
     if (t.id === 'rpMode') { RP.mode = t.value; const want = RP.mode.startsWith('x:') ? RP.mode.slice(2) : RP.mode === 'one' && !BRIDGE_IDS.includes(S.active) ? LASTB || BRIDGE_IDS[0] : null; if (want && want !== S.active) useBridge(want); else renderReport(); return; }
     if (t.id === 'rpBridge') { useBridge(t.value); return; }
     if (t.dataset.t && t.tagName === 'SELECT') { const x = S.tests.find(z => z.id === t.dataset.t); if (x && guard(x.bridge)) { x[t.dataset.k] = t.value; persist(); } return; }
+    if (t.dataset.uptn) { userUpdate(t.dataset.uptn, { ptn: t.value || null }); return; }
     if (t.dataset.urole) { const u = USERS.find(z => z.id === t.dataset.urole); userUpdate(t.dataset.urole, { role: t.value, bridges: t.value === 'editor' ? (u?.bridges || []) : [] }); return; }
     if (t.dataset.uprojall) { const uid = t.dataset.uprojall; userUpdate(uid, { projects: t.checked ? null : regList().map(p => p.id) }); return; }
     if (t.dataset.uproj) { const uid = t.dataset.uproj, ids = $$(`input[data-uproj="${uid}"]:checked`).map(x => x.value); if (!ids.length) { toast('Cần chọn ít nhất 1 dự án.'); renderSettings(); return; } userUpdate(uid, { projects: ids }); return; }
@@ -3561,9 +3564,12 @@ function onlineSettingsHTML() {
       ${INVITES.length ? `<table class="grid compact"><thead><tr><th>Email được mời</th><th>Họ tên</th><th>Vai trò</th><th>Dự án: cầu / hầm được nhập liệu</th><th>Đã đăng nhập?</th><th></th></tr></thead><tbody>${INVITES.map(v => `<tr><td>${esc(v.id)}</td><td>${esc(v.name || '')}</td><td>${ROLE_LABEL[v.role]}</td><td class="small">${v.role === 'editor' ? invBridgesTxt(v.bridges) : 'tất cả'}</td><td>${USERS.some(u => (u.email || '').toLowerCase() === v.id) ? '✔' : '–'}</td><td><button class="btn xs ghost danger" data-act="uninvite" data-id="${esc(v.id)}">Xóa</button></td></tr>`).join('')}</tbody></table>` : ''}
       <p class="small muted">Lời mời chỉ quyết định quyền lúc người đó đăng nhập <b>lần đầu</b>; sau đó sửa quyền ở bảng dưới. Người đăng ký bằng email + mật khẩu vẫn phải chờ duyệt.</p>
     </div>
-    <div class="tbl-wrap"><table class="grid compact users"><thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>${MIXED() ? 'Cầu / hầm / đường' : 'Cầu'} được nhập liệu – dự án đang mở (STT)</th>${CTR_ON() ? '<th>Nhà thầu</th>' : ''}<th>Dự án được xem</th></tr></thead><tbody>
-    ${USERS.sort((a, b) => (a.role === 'pending' ? -1 : 0) - (b.role === 'pending' ? -1 : 0) || (a.name || '').localeCompare(b.name || '')).map(u => `<tr class="${u.role === 'pending' ? 'r-cast' : ''}"><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${u.id === ME.uid ? ROLE_LABEL[u.role] : roleSel(u)}</td><td class="brs">${brChecks(u)}</td>${CTR_ON() ? `<td>${ctrSel(u)}</td>` : ''}<td class="brs">${projChecks(u)}</td></tr>`).join('')}
-    </tbody></table></div></div>` : ''}`;
+    <div class="tbl-wrap"><table class="grid compact users"><thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>${MIXED() ? 'Cầu / hầm / đường' : 'Cầu'} được nhập liệu – dự án đang mở (STT)</th>${CTR_ON() ? '<th>Nhà thầu</th>' : ''}<th>Dự án được xem</th><th title="Vai trò trong các module phòng thí nghiệm">Vai trò PTN</th></tr></thead><tbody>
+    ${USERS.sort((a, b) => (a.role === 'pending' ? -1 : 0) - (b.role === 'pending' ? -1 : 0) || (a.name || '').localeCompare(b.name || '')).map(u => `<tr class="${u.role === 'pending' ? 'r-cast' : ''}"><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${u.id === ME.uid ? ROLE_LABEL[u.role] : roleSel(u)}</td><td class="brs">${brChecks(u)}</td>${CTR_ON() ? `<td>${ctrSel(u)}</td>` : ''}<td class="brs">${projChecks(u)}</td><td>${u.role === 'admin' ? '<span class="small muted">toàn quyền</span>' : `<select data-uptn="${u.id}" ${u.role === 'pending' ? 'disabled' : ''}><option value="">– Không –</option>${Object.entries(PTN_ROLES).map(([k, v]) => `<option value="${k}" ${u.ptn === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</td></tr>`).join('')}
+    </tbody></table></div>
+    <details class="ptn-mx"><summary>🔐 Ma trận quyền module phòng thí nghiệm (áp dụng cả trong quy tắc Firebase)</summary>
+    <table class="grid compact"><thead><tr><th>Quyền</th><th>Quản trị</th>${Object.values(PTN_ROLES).map(v => `<th>${v}</th>`).join('')}</tr></thead><tbody>${Object.entries(CAPS).map(([c, n]) => `<tr><td>${n}</td><td class="center">✔</td>${Object.keys(PTN_ROLES).map(k => `<td class="center">${MATRIX[k].includes(c) ? '✔' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p class="tiny muted">Thí nghiệm viên nhập kết quả nhưng không phát hành được phiếu và không sửa phiếu đã phát hành. Năm sinh, mã hệ thống, số chứng chỉ chỉ Quản trị và Trưởng PTN xem được. Giá trị thanh toán chỉ Quản trị, Kế toán (sửa) và Trưởng PTN (xem).</p></details></div>` : ''}`;
 }
 async function userUpdate(uid, patch) {
   try { await CLOUD.merge('users/' + uid, patch); toast('Đã cập nhật quyền người dùng'); }
@@ -3677,6 +3683,7 @@ function bootUI() {
   if (window.innerWidth < 700) $('#legendBox').removeAttribute('open');
   fillBridgeSel(); fillProjSel();
   bind();
+  initPerms({ ONLINE: () => !!ONLINE, ME: () => ME });
   initStaff({ $, $$, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, regList: () => regList(), isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, rerender: t => { if (tab === t) render(); }, settings: () => S.project.rules || {} });
   initEquip({ $, $$, esc, toast, todayISO, fmtDate, download, toXLSX, readXLSX, regList: () => regList(), isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, rerender: t => { if (tab === t) render(); }, settings: () => S.project.rules || {},
     org: () => ({ company: 'Công ty CP TVXD Hoàng Long', lab: 'Phòng thí nghiệm LAS-XD 58.042' }), downloadUrl: n => { const a = document.createElement('a'); a.href = new URL(n, location.href).href; a.download = n; document.body.appendChild(a); a.click(); a.remove(); } });
@@ -3696,8 +3703,8 @@ function bootUI() {
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag(); applyStaffTab(); setTimeout(taskBadge, 3000);
-  if ((!ONLINE || isAdmin()) && new URLSearchParams(location.search).get('mau')) setTimeout(() => { setTab('samples'); sampleDeepLink(); }, 700);
-  if ((!ONLINE || isAdmin()) && new URLSearchParams(location.search).get('tb')) setTimeout(() => { setTab('equip'); equipDeepLink(); }, 600);
+  if (can('smp.r') && new URLSearchParams(location.search).get('mau')) setTimeout(() => { setTab('samples'); sampleDeepLink(); }, 700);
+  if (can('equip.r') && new URLSearchParams(location.search).get('tb')) setTimeout(() => { setTab('equip'); equipDeepLink(); }, 600);
   if (ONLINE) {
     $('#tabLogs').hidden = false;
     $('#noticeText').innerHTML = `🌐 <b>Trực tuyến</b> · đăng nhập: <b class="nt-mail">${esc(ME.email)}</b> (${ROLE_LABEL[ME.role] || ME.role}) – số liệu lưu trên máy chủ ${CLOUD.kind === 'mock' ? '<b>GIẢ (chạy thử)</b>' : 'Firebase'}, tự đồng bộ cho mọi người. Mất mạng vẫn nhập được, có mạng sẽ tự gửi.`;

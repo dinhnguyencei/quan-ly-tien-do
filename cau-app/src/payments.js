@@ -1,3 +1,4 @@
+import { can } from './perms.js';
 // ================================================================ HỒ SƠ NGHIỆM THU – THANH TOÁN (v5.29) – module PTN LAS-XD 58.042
 // prices/{projectId}: { items: { <STT danh mục>: { donGia, dvt } }, vat }  – đơn giá theo hợp đồng từng dự án (chỉ Quản trị)
 // payments/{id}: đợt nghiệm thu – thanh toán: projectId, soDot, tuNgay, denNgay, rows [{catId, chiTieu, tieuChuan, dvt, kl, donGia, samples[]}],
@@ -21,7 +22,7 @@ function load() {
   C.CLOUD().watchCol('payments', L => { PM.pays = L; if (!PM.loaded) done(); else { C.rerender('pay'); C.badge(); } }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
   C.CLOUD().watchCol('prices', L => { PM.prices = Object.fromEntries(L.map(x => [x.id, x])); if (!PM.loaded) done(); else C.rerender('pay'); }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
 }
-export const paymentsEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
+export const paymentsEnsure = () => { if (C && can('pay.r')) load(); };
 async function put(col, id, o, audit = true) {
   const me = C.ME() || {}, doc = { ...o, updatedAt: new Date().toISOString(), updatedBy: me.email || 'local' }; delete doc.id;
   const before = col === 'payments' ? PM.pays.find(x => x.id === id) : PM.prices[id];
@@ -70,7 +71,8 @@ export function paymentWarnings() {
 const badge = st => `<span class="ps-b ps-${ST_PAY[st]?.[0] || 'unk'}">${ST_PAY[st]?.[1] || st}</span>`;
 export function renderPayments() {
   const host = C.$('#tab-pay'); if (!host) return;
-  if (C.ONLINE() && !C.isAdmin()) { host.innerHTML = '<div class="card"><p class="muted">Nghiệm thu – thanh toán chỉ dành cho Quản trị.</p></div>'; return; }
+  if (!can('pay.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nghiệm thu – thanh toán.</p></div>'; return; }
+  const W = can('pay.w');
   load(); samplesEnsure(); equipEnsure();
   if (!PM.loaded) { host.innerHTML = `<div class="card"><p class="muted">${PM.err ? 'Không đọc được dữ liệu: ' + esc(PM.err) : 'Đang tải…'}</p></div>`; return; }
   if (PM.proj == null) PM.proj = C.PID();
@@ -82,7 +84,7 @@ export function renderPayments() {
     <select id="pyProj">${C.regList().map(p => `<option value="${esc(p.id)}" ${pid === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</select>
     <div class="seg"><button class="btn sm ${PM.view === 'dots' ? '' : 'ghost'}" data-act="pyView" data-k="dots">📑 Đợt nghiệm thu – thanh toán</button><button class="btn sm ${PM.view === 'gia' ? '' : 'ghost'}" data-act="pyView" data-k="gia">💲 Đơn giá hợp đồng</button></div>
     <span class="grow"></span>
-    ${PM.view === 'dots' ? '<button class="btn sm" data-act="pyNew">＋ Lập đợt mới</button><button class="btn sm ghost" data-act="pyXlsxAll">⬇ Excel</button>' : '<button class="btn sm ghost" data-act="pyGiaTpl">⬇ Xuất bảng giá (Excel)</button><button class="btn sm ghost" data-act="pyGiaImp">📥 Nhập bảng giá</button>'}
+    ${PM.view === 'dots' ? (W ? '<button class="btn sm" data-act="pyNew">＋ Lập đợt mới</button>' : '') + '<button class="btn sm ghost" data-act="pyXlsxAll">⬇ Excel</button>' : '<button class="btn sm ghost" data-act="pyGiaTpl">⬇ Xuất bảng giá (Excel)</button>' + (W ? '<button class="btn sm ghost" data-act="pyGiaImp">📥 Nhập bảng giá</button>' : '')}
   </div>
   ${PM.view === 'dots' ? `
   <div class="kpis">
@@ -119,7 +121,7 @@ function openPay(id) {
   const p = JSON.parse(JSON.stringify(base)), dlg = C.$('#dlgHelp');
   if (isNew) p.rows = group(pid, candidates(pid, p.tuNgay, p.denNgay, p.withReview));
   const draw = () => {
-    const t = totals(p), lock = p.status === 'approved' || p.status === 'paid', noPrice = p.rows.filter(r => !num(r.donGia)).length;
+    const t = totals(p), RO = !can('pay.w'), lock = RO || p.status === 'approved' || p.status === 'paid', noPrice = p.rows.filter(r => !num(r.donGia)).length;
     dlg.innerHTML = `<div class="dlg-h"><h3>💰 Đợt ${p.soDot} – ${esc(C.projShort(p.projectId))}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       <div class="row3">
@@ -140,7 +142,7 @@ function openPay(id) {
       </tbody><tfoot><tr><td colspan="5" class="num">Cộng trước thuế</td><td class="num"><b>${money(t.t)}</b></td><td></td></tr><tr><td colspan="5" class="num">Thuế VAT ${p.vat}%</td><td class="num">${money(t.v)}</td><td></td></tr><tr><td colspan="5" class="num"><b>TỔNG CỘNG</b></td><td class="num"><b>${money(t.all)}</b></td><td></td></tr></tfoot></table>
       <p class="small"><i>Bằng chữ: ${esc(docSo(t.all))}</i></p>
       <label class="full">Ghi chú<input id="pyG" value="${esc(p.ghiChu || '')}"></label>
-      <div class="btns"><button class="btn ok" id="pySave">💾 Lưu</button>${isNew ? '' : `<button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bth">🖨 Bảng tổng hợp đề nghị TT</button><button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bb">🖨 Biên bản nghiệm thu KL</button><button class="btn ghost" data-act="pyXlsx" data-id="${esc(p.id)}">⬇ Excel (kèm danh sách mẫu)</button>${lock ? '' : '<button class="btn ghost danger" id="pyDel">🗑 Xóa</button>'}`}</div>
+      <div class="btns">${RO ? '' : '<button class="btn ok" id="pySave">💾 Lưu</button>'}${isNew ? '' : `<button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bth">🖨 Bảng tổng hợp đề nghị TT</button><button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bb">🖨 Biên bản nghiệm thu KL</button><button class="btn ghost" data-act="pyXlsx" data-id="${esc(p.id)}">⬇ Excel (kèm danh sách mẫu)</button>${lock ? '' : '<button class="btn ghost danger" id="pyDel">🗑 Xóa</button>'}`}</div>
     </div>`;
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const read = () => {
@@ -151,7 +153,7 @@ function openPay(id) {
     dlg.querySelectorAll('[data-pk],[data-pg],#pyV').forEach(i => i.onchange = () => { read(); draw(); });
     const regroup = () => { read(); p.rows = group(p.projectId, candidates(p.projectId, p.tuNgay, p.denNgay, p.withReview, p.id)); draw(); };
     if (!lock) { C.$('#pyF').onchange = regroup; C.$('#pyT').onchange = regroup; C.$('#pyR').onchange = regroup; C.$('#pyRe').onclick = regroup; }
-    C.$('#pySave').onclick = async () => {
+    if (C.$('#pySave')) C.$('#pySave').onclick = async () => {
       read();
       if (!p.rows.length) { C.toast('Đợt chưa có khối lượng.'); return; }
       if (PM.pays.some(x => !x.deleted && x.id !== p.id && x.projectId === p.projectId && +x.soDot === +p.soDot)) { C.toast(`Đã có đợt ${p.soDot} của dự án này.`); return; }
@@ -232,13 +234,13 @@ export function paymentsClick(a) {
   const k = a.dataset.act; if (!/^py/.test(k)) return false;
   switch (k) {
     case 'pyView': PM.view = a.dataset.k; break;
-    case 'pyNew': openPay(''); return true;
+    case 'pyNew': if (can('pay.w')) openPay(''); return true;
     case 'pyOpen': openPay(a.dataset.id); return true;
     case 'pyPrint': printPay(a.dataset.id, a.dataset.k); return true;
     case 'pyXlsx': xlsxPay(a.dataset.id); return true;
     case 'pyXlsxAll': xlsxAll(); return true;
     case 'pyGiaTpl': giaExport(); return true;
-    case 'pyGiaImp': giaImport(); return true;
+    case 'pyGiaImp': if (can('pay.w')) giaImport(); return true;
     default: return false;
   }
   C.rerender('pay'); return true;
@@ -246,6 +248,7 @@ export function paymentsClick(a) {
 export function paymentsChange(t) {
   if (t.closest('#dlgHelp')) return false;
   if (t.id === 'pyProj') { PM.proj = t.value; C.rerender('pay'); return true; }
+  if ((t.id === 'pyVat' || t.classList?.contains('py-gia') || t.classList?.contains('py-dvt')) && !can('pay.w')) { C.toast('Bạn chỉ có quyền xem.'); C.rerender('pay'); return true; }
   if (t.id === 'pyVat') { savePrice(PM.proj, null, { vat: +t.value || 0 }).then(() => C.toast('Đã lưu VAT')); return true; }
   if (t.classList?.contains('py-gia')) { const g = num(t.value); savePrice(PM.proj, +t.dataset.g, { donGia: g }).then(() => { t.value = g ? money(g) : ''; }); return true; }
   if (t.classList?.contains('py-dvt')) { savePrice(PM.proj, +t.dataset.g, { dvt: t.value.trim() || 'mẫu' }); return true; }

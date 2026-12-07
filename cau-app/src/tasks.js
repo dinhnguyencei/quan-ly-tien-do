@@ -1,3 +1,4 @@
+import { can } from './perms.js';
 // ================================================================ CÔNG VIỆC CẦN XỬ LÝ (v5.27) – trung tâm cảnh báo
 // Cảnh báo luôn được TÍNH LẠI từ dữ liệu gốc (tiến độ cọc, chứng chỉ, hiệu chuẩn, điều chuyển, lịch nén mẫu) → không lệch số liệu.
 // Collection tasks/{key} chỉ lưu phần người dùng ghi: người xử lý, ghi chú, đã xử lý (ai, lúc nào), hoãn nhắc đến ngày.
@@ -58,7 +59,7 @@ export function openRedCount() { try { load(); return collectTasks().filter(x =>
 // ---------------------------------------------------------------- giao diện
 export function renderTasks() {
   const host = C.$('#tab-tasks'); if (!host) return;
-  if (C.ONLINE() && !C.isAdmin()) { host.innerHTML = '<div class="card"><p class="muted">Trung tâm cảnh báo hiện chỉ dành cho Quản trị.</p></div>'; return; }
+  if (!can('tasks.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Công việc cần xử lý.</p></div>'; return; }
   load();
   const all = collectTasks(), people = staffData().list.filter(s => s.trangThai !== 'left').sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'));
   const L = all.filter(x => (!TK.src || x.src === TK.src) && (!TK.lv || x.level === TK.lv) && (!TK.who || (x.rec.assignee || '') === (TK.who === '_none' ? '' : TK.who)) && (TK.st === 'all' || x.state === TK.st)
@@ -93,6 +94,7 @@ export function renderTasks() {
 export function tasksClick(a) {
   const k = a.dataset.act; if (!/^tk/.test(k)) return false;
   const key = a.dataset.k, me = C.ME() || {};
+  if (['tkDone', 'tkReopen', 'tkSnooze'].includes(k) && !can('tasks.w')) { C.toast('Bạn chỉ có quyền xem.'); return true; }
   switch (k) {
     case 'tkSt': TK.st = a.dataset.k; break;
     case 'tkLv': TK.lv = TK.lv === a.dataset.k ? '' : a.dataset.k; TK.st = 'open'; break;
@@ -105,7 +107,9 @@ export function tasksClick(a) {
   C.rerender('tasks'); return true;
 }
 export function tasksChange(t) {
+  if (t.dataset.tkwho != null && !can('tasks.w')) { C.toast('Bạn chỉ có quyền xem.'); return true; }
   if (t.dataset.tkwho != null) { save(t.dataset.tkwho, { assignee: t.value }).then(() => C.toast(t.value ? 'Đã giao việc' : 'Đã bỏ giao')); return true; }
+  if (t.dataset.tknote != null && !can('tasks.w')) return true;
   if (t.dataset.tknote != null) { save(t.dataset.tknote, { note: t.value.trim() }); return true; }
   const m = { tkSrc: 'src', tkLv: 'lv', tkWho: 'who' }[t.id]; if (!m) return false;
   TK[m] = t.value; C.rerender('tasks'); return true;

@@ -38,6 +38,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
                     && request.resource.data.email == request.auth.token.email
+                    && !('ptn' in request.resource.data)      // v5.30: vai trò PTN chỉ Quản trị cấp
                     && (request.resource.data.role == 'pending'
                         || (request.resource.data.role == 'admin' && isRootAdmin())
                         || matchesInvite());
@@ -98,33 +99,47 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // ===== v5.25 – MODULE QUẢN LÝ PTN (collection mới, không đụng dữ liệu tiến độ) =====
-    // Nhân sự: hiện chỉ Quản trị (ma trận phân quyền theo vai trò sẽ mở rộng ở giai đoạn Phân quyền)
+    // ===== MODULE QUẢN LÝ PTN (collection mới, không đụng dữ liệu tiến độ) =====
+    // v5.30 – Phân quyền theo vai trò PTN: users/{uid}.ptn = truong | tnv | ketoan | xem (do Quản trị cấp)
+    //   Quản trị: toàn quyền. Ma trận giống hệt src/perms.js.
+    function ptn()        { return hasProfile() ? profile().get('ptn', '') : ''; }
+    function ptnIn(L)     { return isAdmin() || (approved() && ptn() in L); }
+    function anyPtn()     { return ptnIn(['truong', 'tnv', 'ketoan', 'xem']); }
+    function notIssued(d) { return d.get('status', '') != 'issued' && d.get('deleted', false) == false; }
+
+    // Nhân sự: xem – Trưởng PTN, TNV, Chỉ xem; sửa – Trưởng PTN
     match /staff/{maNV} {
-      allow read, write: if isAdmin();
-      match /private/{doc} {           // năm sinh, mã hệ thống, số hiệu chứng chỉ
-        allow read, write: if isAdmin();
+      allow read: if ptnIn(['truong', 'tnv', 'xem']);
+      allow write: if ptnIn(['truong']);
+      match /private/{doc} {           // năm sinh, mã hệ thống, số hiệu chứng chỉ: chỉ Quản trị, Trưởng PTN
+        allow read, write: if ptnIn(['truong']);
       }
     }
     match /assignments/{id} {
-      allow read, write: if isAdmin();
+      allow read: if ptnIn(['truong', 'tnv', 'xem']);
+      allow write: if ptnIn(['truong']);
     }
-    // v5.26 – Thiết bị, hiệu chuẩn, điều chuyển, danh mục phép thử (hiện chỉ Quản trị)
-    match /equipment/{id} { allow read, write: if isAdmin(); }
-    match /calibrations/{id} { allow read, write: if isAdmin(); }
-    match /equipmentTransfers/{id} { allow read, write: if isAdmin(); }
-    match /testCatalog/{id} { allow read: if approved(); allow write: if isAdmin(); }
-    // v5.27 – Công việc cần xử lý: chỉ lưu phần xử lý (người xử lý, ghi chú, đã xử lý, hoãn)
-    match /tasks/{id} { allow read, write: if isAdmin(); }
-    // v5.29 – Nghiệm thu – thanh toán, đơn giá hợp đồng (giá trị thanh toán: chỉ Quản trị)
-    match /payments/{id} { allow read, create, update: if isAdmin(); allow delete: if false; }
-    match /prices/{pid} { allow read, write: if isAdmin(); }
-    // v5.28 – Sổ nhận mẫu / kết quả thí nghiệm (xóa mềm: chỉ đặt deleted = true)
-    match /samples/{id} { allow read, create, update: if isAdmin(); allow delete: if false; }
-    // Nhật ký hệ thống: chỉ thêm, không sửa / xóa
+    // Thiết bị, hiệu chuẩn, điều chuyển, danh mục phép thử
+    match /equipment/{id}          { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow write: if ptnIn(['truong']); }
+    match /calibrations/{id}       { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow write: if ptnIn(['truong']); }
+    match /equipmentTransfers/{id} { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow write: if ptnIn(['truong']); }
+    match /testCatalog/{id}        { allow read: if approved(); allow write: if ptnIn(['truong']); }
+    // Công việc cần xử lý: xem – mọi vai trò PTN; giao việc / đánh dấu xong – Trưởng PTN, TNV
+    match /tasks/{id} { allow read: if anyPtn(); allow write: if ptnIn(['truong', 'tnv']); }
+    // Sổ nhận mẫu: xem – mọi vai trò PTN; TNV nhận mẫu, nhập kết quả nhưng không phát hành / không sửa phiếu đã phát hành / không xóa
+    match /samples/{id} {
+      allow read: if anyPtn();
+      allow create: if ptnIn(['truong']) || (ptnIn(['tnv']) && notIssued(request.resource.data));
+      allow update: if ptnIn(['truong']) || (ptnIn(['tnv']) && notIssued(resource.data) && notIssued(request.resource.data));
+      allow delete: if false;          // xóa mềm: đặt deleted = true
+    }
+    // Nghiệm thu – thanh toán, đơn giá: xem – Kế toán, Trưởng PTN; sửa – Kế toán
+    match /payments/{id} { allow read: if ptnIn(['ketoan', 'truong']); allow create, update: if ptnIn(['ketoan']); allow delete: if false; }
+    match /prices/{pid}  { allow read: if ptnIn(['ketoan', 'truong']); allow write: if ptnIn(['ketoan']); }
+    // Nhật ký hệ thống: chỉ thêm, không sửa / xóa; chỉ Quản trị đọc
     match /auditLogs/{id} {
       allow read: if isAdmin();
-      allow create: if isAdmin() && request.resource.data.uid == request.auth.uid;
+      allow create: if anyPtn() && request.resource.data.uid == request.auth.uid;
     }
   }
 }
