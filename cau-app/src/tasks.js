@@ -4,6 +4,7 @@
 // key = loại + đối tượng + hạn → gia hạn / hiệu chuẩn lại sinh việc mới, việc cũ tự biến mất.
 import { staffWarnings, staffData, staffEnsure } from './staff.js';
 import { equipWarnings, equipEnsure } from './equipment.js';
+import { sampleWarnings, samplesEnsure } from './samples.js';
 let C = null;
 const TK = { rec: {}, loaded: false, loading: false, src: '', lv: '', who: '', st: 'open', q: '', unsub: null };
 const LS = 'ptn-db';
@@ -33,13 +34,15 @@ async function save(key, patch) {
 // ---------------------------------------------------------------- gom cảnh báo
 export function collectTasks() {
   if (!C) return [];
-  staffEnsure(); equipEnsure();
+  staffEnsure(); equipEnsure(); samplesEnsure();
   const out = [], pid = C.PID(), pn = C.projShort(pid);
   // dự án đang mở: thí nghiệm cọc (SA / PDA / khoan mùn / Không đạt), trình tự, nhà thầu, lịch nén mẫu
   for (const w of C.bridgeWarnings()) out.push({ key: keyOf(`${w.type}:${pid}:${w.bridge}:${w.loc}:${w.type === 'kd' ? w.text : w.due || ''}`), src: w.type === 'kd' ? 'kd' : 'coc', level: w.type === 'kd' || w.level === 'late' ? 'red' : byDays(w.due ? daysTo(w.due) : 30), title: `${C.bname(w.bridge)} · ${w.text}`, detail: w.sub || '', proj: pid, projN: pn, due: w.due || '', go: { kind: 'bridge', id: w.bridge } });
   for (const w of C.seqWarnings()) out.push({ key: keyOf(`seq:${pid}:${w.id}:${w.text}`), src: 'trinhtu', level: w.level === 'late' ? 'red' : 'yellow', title: `${w.name} · ${w.text}`, detail: w.sub || '', proj: pid, projN: pn, go: { kind: 'lin', id: w.id } });
   for (const w of C.ctrWarns()) out.push({ key: keyOf(`ctr:${pid}:${w.text}`), src: 'nhathau', level: w.level === 'late' ? 'red' : 'orange', title: w.text, detail: '', proj: pid, projN: pn, go: { kind: 'tab', id: 'summary' } });
   for (const g of C.concreteDue()) out.push({ key: keyOf(`mau:${pid}:${g.id}:${g.d}:${g.age}`), src: 'mau', level: g.d === today() ? 'orange' : 'yellow', title: `${g.name}: ${g.n} mẫu đến tuổi nén ${g.age} ngày – ${C.fmtDate(g.d)}`, detail: g.codes, proj: pid, projN: pn, due: g.d, go: { kind: 'tab', id: 'daily', bridge: g.id } });
+  // sổ nhận mẫu (mọi dự án): quá hạn chưa có kết quả, không đạt chưa xử lý, chờ duyệt
+  for (const w of sampleWarnings()) out.push({ key: keyOf(`smp:${w.kind}:${w.id}:${w.due || ''}`), src: w.kind === 'kd' ? 'kd' : 'mau', level: w.level === 'late' ? 'red' : byDays(w.days), title: w.text, detail: w.kind === 'review' ? 'Duyệt và phát hành phiếu kết quả' : '', proj: w.proj, projN: C.projShort(w.proj), due: w.due || '', go: { kind: 'sample', id: w.id } });
   // toàn PTN: chứng chỉ, thiết bị
   for (const w of staffWarnings()) out.push({ key: keyOf(`cert:${w.maNV}:${w.text}`), src: 'chungchi', level: w.level === 'late' ? 'red' : /chưa có ngày hết hạn/.test(w.text) ? 'yellow' : byDays(w.days), title: w.text, detail: 'Cần thi / cấp lại chứng chỉ', proj: w.proj || '', projN: w.proj ? C.projShort(w.proj) : 'PTN', due: w.due || '', go: { kind: 'staff', id: w.maNV } });
   for (const w of equipWarnings()) out.push({ key: keyOf(`${w.kind}:${w.id || ''}:${w.text}`), src: { cal: 'hieuchuan', broken: 'hong', transfer: 'dieuchuyen' }[w.kind], level: w.kind === 'cal' ? (w.level === 'late' ? 'red' : byDays(w.days)) : w.level === 'late' ? 'red' : 'orange', title: w.text, detail: '', proj: w.proj || '', projN: w.proj ? C.locName(w.proj) : 'PTN', due: w.due || '', go: w.kind === 'transfer' ? { kind: 'equipTr' } : { kind: 'equip', id: w.id } });
