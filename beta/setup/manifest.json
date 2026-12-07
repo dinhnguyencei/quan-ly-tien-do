@@ -1,0 +1,40 @@
+{
+ "projects": [
+  {
+   "pid": "ham-cu-mong",
+   "file": "ham-cu-mong.json",
+   "name": "Dự án Hầm Cù Mông",
+   "version": 2,
+   "upgrade": {
+    "file": "ham-cu-mong-v2.json",
+    "drop": [
+     "B0"
+    ]
+   }
+  },
+  {
+   "pid": "main",
+   "version": 2,
+   "upgrade": {
+    "builtin": "qnplk-xl02",
+    "note": "Đã bổ sung Hầm An Khê (Km39+792 – Km42+542) và hạng mục đường tuyến chính (Km39+740 – Km60+000) vào dự án QN-PLK"
+   }
+  },
+  {
+   "pid": "main",
+   "version": 3,
+   "upgrade": {
+    "builtin": "qnplk-ak2",
+    "note": "Đã cập nhật Hầm An Khê thành 2 ống (hầm trái, hầm phải) Km39+800 – Km42+540, 9 ngách ngang, mặt cắt theo bản vẽ"
+   }
+  },
+  {
+   "pid": "main",
+   "version": 4,
+   "upgrade": {
+    "builtin": "qnplk-ak2",
+    "note": "Hầm An Khê là 1 hạng mục gồm 2 ống (hầm trái, hầm phải), 9 ngách ngang"
+   }
+  }
+ ]
+}
