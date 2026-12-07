@@ -61,6 +61,8 @@ class FirebaseBackend {
     if (opts.orderBy) q = query(q, orderBy(opts.orderBy, 'desc'), limit(opts.limit || 300));
     return onSnapshot(q, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
   }
+  // đọc 1 lần cả collection (sao lưu, module PTN)
+  async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   set(path, data) { return setDoc(this.ref(path), conv(data)); }
@@ -102,6 +104,7 @@ class MockBackend {
     const pp = path.split('/');
     if (col === 'projects') { if (pp.length <= 2) col = 'project'; else { col = pp[2]; id = pp[1] + ':' + pp[3]; } }
     if (col === 'meta') col = 'project';
+    if (['staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) { if (role === 'admin') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; } else if (['admin', 'editor'].includes(role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
     if (!u) err();
@@ -136,13 +139,15 @@ class MockBackend {
     const f = () => { try { this._check(path); cb(structuredClone(this._db().docs[path] ?? null), { fromCache: false, pending: false }); } catch (e) { err && err(e); } };
     this._sub(path, f); setTimeout(f, 0); return () => this._unsub(path, f);
   }
+  async getCol(name) { this._check(name + '/x'); const n = name.split('/').length + 1; if (name === 'logs' || name.endsWith('Logs')) return structuredClone(name === 'logs' ? this._db().logs : (this._db().logsBy?.[name] || [])); return Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })); }
   async queryCol(name, field, val) { this._check(name + '/x'); const db = this._db(), L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); return structuredClone(L.filter(l => l[field] === val)); }
   watchCol(name, cb, err) {
     const f = () => {
       try {
         if (name === 'logs' || name.endsWith('/logs')) { this._check(name + '/x'); const db = this._db(), L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); cb(L.slice(-300).reverse()); return; }
         this._check(name + '/x');
-        cb(Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/')).map(([k, v]) => ({ id: k.split('/')[1], ...v })));
+        const n = name.split('/').length + 1;
+        cb(Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })));
       } catch (e) { err && err(e); }
     };
     this._sub('col:' + name, f); setTimeout(f, 0); return () => this._unsub('col:' + name, f);

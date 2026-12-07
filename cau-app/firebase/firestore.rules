@@ -97,5 +97,22 @@ service cloud.firestore {
                     && (isAdmin() || role() == 'editor');
       allow update, delete: if false;
     }
+
+    // ===== v5.25 – MODULE QUẢN LÝ PTN (collection mới, không đụng dữ liệu tiến độ) =====
+    // Nhân sự: hiện chỉ Quản trị (ma trận phân quyền theo vai trò sẽ mở rộng ở giai đoạn Phân quyền)
+    match /staff/{maNV} {
+      allow read, write: if isAdmin();
+      match /private/{doc} {           // năm sinh, mã hệ thống, số hiệu chứng chỉ
+        allow read, write: if isAdmin();
+      }
+    }
+    match /assignments/{id} {
+      allow read, write: if isAdmin();
+    }
+    // Nhật ký hệ thống: chỉ thêm, không sửa / xóa
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.uid == request.auth.uid;
+    }
   }
 }

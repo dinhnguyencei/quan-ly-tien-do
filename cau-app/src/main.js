@@ -12,6 +12,7 @@ import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.j
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
 import { TunnelViewer, TCOL } from './tunnel3d.js';
 import { RoadViewer, RouteViewer, RCOL, STATE_COL } from './road3d.js';
+import { initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff } from './staff.js';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
 
@@ -20,7 +21,13 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtN = (v, d = 2) => (v == null || v === '' || isNaN(v) ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: d }));
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.remove('has-btn'); t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+// thông báo có nút Hoàn tác (10 giây)
+function toastUndo(msg, fn, ms = 10000) {
+  const t = $('#toast'); t.innerHTML = ''; t.append(document.createTextNode(msg + ' '));
+  const b = document.createElement('button'); b.className = 'btn xs'; b.textContent = '↶ Hoàn tác'; b.onclick = () => { t.classList.remove('show'); fn(); }; t.append(b);
+  t.classList.add('show', 'has-btn'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show', 'has-btn'), ms);
+}
 const col = k => S.project.colors[k];
 const chip = (st, txt) => `<span class="chip" style="--c:${col(st)}"><i></i>${esc(txt ?? STATUS[st])}</span>`;
 const srcBadge = s => s ? `<span class="src src-${esc(s)}">${esc(SRC_LABEL[s] || s)}</span>` : '';
@@ -150,7 +157,9 @@ function remapTab(t) {
   if (!LIN() && TTABS.includes(t)) return TO_BR[t] || 'summary';
   return t;
 }
+function applyStaffTab() { const b = $('#tabStaff'); if (b) b.hidden = !!ONLINE && !isAdmin(); }
 function setTab(t) {
+  if (t === 'staff' && ONLINE && !isAdmin()) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   applyTabsKind();
@@ -173,7 +182,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs })[tab]?.();
+  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs, staff: renderStaff })[tab]?.();
 }
 
 // ================================================================ THỐNG KÊ
@@ -2184,6 +2193,7 @@ function warnCardHTML() {
   const uniq = [...new Map(items.map(x => [x[0], x])).values()];
   return `<div class="card"><h3>⚠ Cảnh báo</h3><p class="small muted">Bỏ tích để tắt loại cảnh báo đó trên Tổng quan, Báo cáo và Tiến độ tổng thể. Số ngày hạn siêu âm / PDA sửa ở thẻ <b>Dự án</b>.</p>
     ${uniq.map(([k, n]) => `<label class="chk"><input type="checkbox" data-ruleon="${k}" ${RON(k) ? 'checked' : ''}> ${n}</label>`).join('')}
+    <label>Báo chứng chỉ nhân sự sắp hết hạn trước (ngày)<input type="number" min="1" max="365" data-rule="certDays" value="${S.project.rules?.certDays || 90}" style="width:90px"></label>
     <h4>Thông báo cảnh báo mới</h4><label class="chk"><input type="checkbox" data-ruleon="notifyOn" ${RON('notifyOn') ? 'checked' : ''}> Báo khi có cảnh báo quá hạn mới kể từ lần mở trước</label>
     ${window.Notification ? (Notification.permission === 'granted' ? '<p class="small muted">🔔 Máy này đã bật thông báo trình duyệt (báo cả khi ứng dụng đang ở tab nền).</p>' : '<button class="btn ghost sm" data-act="notifyAsk">🔔 Bật thông báo trên máy này</button>') : ''}
     <div class="btns"><button class="btn ghost sm" data-act="resetRules">Khôi phục mặc định</button></div></div>`;
@@ -2238,6 +2248,10 @@ async function backupAll() {
       const docs = await Promise.all(ids.flatMap(id => [CLOUD.get(P.br(id, p.id)).catch(() => null), CLOUD.get(P.pg(id, p.id)).catch(() => null)]));
       out.projects[p.id] = { project: pd, bridges: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i]])), progress: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i + 1]])) };
     }
+    // toàn bộ dữ liệu dùng chung + module PTN (sao lưu trước khi nhập / migration)
+    const col = async n => (await CLOUD.getCol(n).catch(e => ({ error: e.message })));
+    out.collections = { users: await col('users'), invites: await col('invites'), meta: await col('meta'), logs: await col('logs'), staff: await col('staff'), assignments: await col('assignments'), auditLogs: await col('auditLogs') };
+    if (Array.isArray(out.collections.staff)) { out.collections.staffPrivate = {}; for (const x of out.collections.staff) out.collections.staffPrivate[x.id] = await CLOUD.get(`staff/${x.id}/private/info`).catch(() => null); }
     download(`sao-luu-tat-ca-du-an_${todayISO()}.json`, JSON.stringify(out, null, 1), 'application/json');
     toast(`Đã sao lưu ${Object.keys(out.projects).length} dự án`);
   } catch (e) { alert('Không sao lưu được: ' + (AUTH_ERR[e.code] || e.message)); }
@@ -2249,7 +2263,7 @@ function settingsExtras() {
     extra.innerHTML = warnCardHTML() + v3dCardHTML() + (!TUNP() && !LIN() && NB() > 1 ? copyCardHTML() : '') + ctrCatCardHTML();
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
-    if (dataCard && ONLINE && isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dự án (JSON)</button>`);
+    if (dataCard && ONLINE && isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button>`);
   }
   const cards = [...grid.children].filter(c => c.classList.contains('card'));
   cards.forEach(c => { c.dataset.sg = sgOf(c); });
@@ -2416,6 +2430,8 @@ function gSearch(q) {
     if (k === 'bridge') { for (const x of modelOf(id).comps) if (x.code.toUpperCase().includes(q) || x.name.toUpperCase().includes(q)) { out.push({ id, code: x.code, kind: 'bridge', name: x.name, where: c.name, exact: x.code.toUpperCase() === q }); if (out.length > 200) break; } }
     else if (k === 'tunnel') for (const b of layoutBlocks(c)) if (b.name.toUpperCase().includes(q) || b.code.toUpperCase().includes(q)) out.push({ id, code: b.code, kind: 'tunnel', name: (/^block/i.test(b.name) ? '' : 'Block ') + b.name + ' · ' + fmtKm(b.s, 0), where: c.name, exact: b.name.toUpperCase() === q });
   }
+  const SD = staffData();
+  if (SD.loaded) for (const p of SD.list) if (`${p.id} ${p.hoTen}`.toUpperCase().includes(q)) out.push({ id: p.id, code: p.id, kind: 'staff', name: p.hoTen + ' · ' + (p.chucVu || ''), where: 'Nhân sự', exact: p.id.toUpperCase() === q });
   return out.sort((a, b) => b.exact - a.exact || a.code.length - b.code.length).slice(0, 25);
 }
 function gSearchShow() {
@@ -2426,6 +2442,7 @@ function gSearchShow() {
 }
 function gGo(id, code, kind) {
   $('#gRes').hidden = true; $('#gSearch').value = '';
+  if (kind === 'staff') { setTab('staff'); openStaff(id); return; }
   if (id !== S.active) useBridge(id);
   if (kind === 'bridge') { const c = E.compMap.get(code); if (c) { T.cat = c.cat; T.loc = ''; T.st = ''; T.q = code; T.view = 'list'; } setTab('table'); selectComp(code, false); }
   else { setTab('t3d'); TSEL = code; TV?.update(TST, TSEL); renderT3DSide(); }
@@ -2720,6 +2737,7 @@ function bind() {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, code = a.dataset.code;
     if (a.tagName === 'A') e.preventDefault();
+    if (staffClick(a, e)) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
       case 'selAll': { const rows = tableRows(); if (a.checked) rows.forEach(c => T.sel.add(c.code)); else rows.forEach(c => T.sel.delete(c.code)); renderTable(); break; }
@@ -2876,6 +2894,7 @@ function bind() {
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (staffInput(t)) return;
     if (t.id === 'fQ') { T.q = t.value; renderTable(); }
     if (t.id === 'tQ') { TF.q = t.value; renderTInput(); const q = $('#tQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     if (t.id === 'tPos') { TW.at = +t.value; $('#tPosT').textContent = fmtKm(TW.at, 0); clearTimeout(TW.tm); TW.tm = setTimeout(() => TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2), 60); }
@@ -2883,6 +2902,7 @@ function bind() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
+    if (staffChange(t)) return;
     if (t.classList.contains('cat3d')) { const v = t.value; if (v === 'route') setTab('route'); else { useBridge(v); setTab(KIND() === 'bridge' ? 'model' : 't3d'); } return; }
     if (t.dataset.rlayer) { RV?.setLayer(t.dataset.rlayer, t.checked); return; }
     if (t.id === 'rViewSel') { RW.view = t.value; RV?.fit(RW.view); return; }
@@ -3357,7 +3377,7 @@ async function startOnline(cfg) {
       if (!['admin', 'editor', 'viewer'].includes(ME.role)) { showAuth('pending'); return; }
       if (!started) { started = true; startData(); }
       else if (BOOTED && REG && !canSeeProj(PID)) { const v = regList().find(x => canSeeProj(x.id)); toast('Bạn không còn quyền xem dự án này – đang chuyển…'); setTimeout(() => v ? switchProject(v.id) : location.reload(), 1500); }
-      else if (prevRole !== ME.role || BOOTED) { userChip(); applyRO(); if (BOOTED) render(); }
+      else if (prevRole !== ME.role || BOOTED) { userChip(); applyRO(); applyStaffTab(); if (BOOTED) render(); }
     }, e => showAuth('wait', 'Không đọc được tài khoản: ' + (AUTH_ERR[e.code] || e.message))));
   });
 }
@@ -3641,6 +3661,8 @@ function bootUI() {
   if (window.innerWidth < 700) $('#legendBox').removeAttribute('open');
   fillBridgeSel(); fillProjSel();
   bind();
+  initStaff({ $, $$, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, regList: () => regList(), isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, rerender: t => { if (tab === t) render(); }, settings: () => S.project.rules || {} });
+  staffBindDrag(); applyStaffTab();
   if (ONLINE) {
     $('#tabLogs').hidden = false;
     $('#noticeText').innerHTML = `🌐 <b>Trực tuyến</b> · đăng nhập: <b class="nt-mail">${esc(ME.email)}</b> (${ROLE_LABEL[ME.role] || ME.role}) – số liệu lưu trên máy chủ ${CLOUD.kind === 'mock' ? '<b>GIẢ (chạy thử)</b>' : 'Firebase'}, tự đồng bộ cho mọi người. Mất mạng vẫn nhập được, có mạng sẽ tự gửi.`;
