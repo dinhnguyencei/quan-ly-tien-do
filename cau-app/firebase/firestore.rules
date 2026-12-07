@@ -114,6 +114,8 @@ service cloud.firestore {
     match /calibrations/{id} { allow read, write: if isAdmin(); }
     match /equipmentTransfers/{id} { allow read, write: if isAdmin(); }
     match /testCatalog/{id} { allow read: if approved(); allow write: if isAdmin(); }
+    // v5.27 – Công việc cần xử lý: chỉ lưu phần xử lý (người xử lý, ghi chú, đã xử lý, hoãn)
+    match /tasks/{id} { allow read, write: if isAdmin(); }
     // Nhật ký hệ thống: chỉ thêm, không sửa / xóa
     match /auditLogs/{id} {
       allow read: if isAdmin();

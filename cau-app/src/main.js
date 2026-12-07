@@ -13,7 +13,8 @@ import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tun
 import { TunnelViewer, TCOL } from './tunnel3d.js';
 import { RoadViewer, RouteViewer, RCOL, STATE_COL } from './road3d.js';
 import { initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff } from './staff.js';
-import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip } from './equipment.js';
+import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, locName as eqLocName } from './equipment.js';
+import { initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } from './tasks.js';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
 
@@ -158,9 +159,12 @@ function remapTab(t) {
   if (!LIN() && TTABS.includes(t)) return TO_BR[t] || 'summary';
   return t;
 }
-function applyStaffTab() { for (const id of ['#tabStaff', '#tabEquip']) { const b = $(id); if (b) b.hidden = !!ONLINE && !isAdmin(); } }
+// huy hiệu số việc quá hạn trên nút "Công việc"
+let TB_T = 0;
+function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden) return; const n = openRedCount(); b.innerHTML = '⚠️ Công việc' + (n ? ` <span class="tk-badge">${n}</span>` : ''); }, 300); }
+function applyStaffTab() { for (const id of ['#tabStaff', '#tabEquip', '#tabTasks']) { const b = $(id); if (b) b.hidden = !!ONLINE && !isAdmin(); } }
 function setTab(t) {
-  if ((t === 'staff' || t === 'equip') && ONLINE && !isAdmin()) t = 'summary';
+  if ((t === 'staff' || t === 'equip' || t === 'tasks') && ONLINE && !isAdmin()) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   applyTabsKind();
@@ -183,7 +187,8 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs, staff: renderStaff, equip: renderEquip })[tab]?.();
+  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, logs: renderLogs, staff: renderStaff, equip: renderEquip, tasks: renderTasks })[tab]?.();
+  if (BOOTED) taskBadge();
 }
 
 // ================================================================ THỐNG KÊ
@@ -2252,7 +2257,7 @@ async function backupAll() {
     }
     // toàn bộ dữ liệu dùng chung + module PTN (sao lưu trước khi nhập / migration)
     const col = async n => (await CLOUD.getCol(n).catch(e => ({ error: e.message })));
-    out.collections = { users: await col('users'), invites: await col('invites'), meta: await col('meta'), logs: await col('logs'), staff: await col('staff'), assignments: await col('assignments'), auditLogs: await col('auditLogs'), equipment: await col('equipment'), calibrations: await col('calibrations'), equipmentTransfers: await col('equipmentTransfers'), testCatalog: await col('testCatalog') };
+    out.collections = { users: await col('users'), invites: await col('invites'), meta: await col('meta'), logs: await col('logs'), tasks: await col('tasks'), staff: await col('staff'), assignments: await col('assignments'), auditLogs: await col('auditLogs'), equipment: await col('equipment'), calibrations: await col('calibrations'), equipmentTransfers: await col('equipmentTransfers'), testCatalog: await col('testCatalog') };
     if (Array.isArray(out.collections.staff)) { out.collections.staffPrivate = {}; for (const x of out.collections.staff) out.collections.staffPrivate[x.id] = await CLOUD.get(`staff/${x.id}/private/info`).catch(() => null); }
     download(`sao-luu-tat-ca-du-an_${todayISO()}.json`, JSON.stringify(out, null, 1), 'application/json');
     toast(`Đã sao lưu ${Object.keys(out.projects).length} dự án`);
@@ -2459,6 +2464,7 @@ function warnKeys() {
   if (!TUNP()) for (const id of BRIDGE_IDS) for (const w of warningsFor(id)) if (w.level === 'late') L.push(`${S.bridges[id].config.name}: ${w.text}`);
   for (const id of (TUNP() ? BRIDGE_IDS : [...XOF('tunnel'), ...XOF('road')])) for (const t of TUBES(id)) { const c = S.bridges[t].config; for (const w of tunnelWarnings(c, tunnelState(c, S.bridges[t], D))) if (w.level === 'late') L.push(`${c.name}: ${w.text}`); }
   if (CTR_ON()) for (const w of ctrWarnings()) if (w.level === 'late') L.push(w.text);
+  for (const w of [...staffWarnings(), ...equipWarnings()]) if (w.level === 'late') L.push(w.text);
   return L;
 }
 function checkNewWarnings(delay = 3000) {
@@ -2742,7 +2748,7 @@ function bind() {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, code = a.dataset.code;
     if (a.tagName === 'A') e.preventDefault();
-    if (staffClick(a, e) || equipClick(a)) return;
+    if (staffClick(a, e) || equipClick(a) || tasksClick(a)) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
       case 'selAll': { const rows = tableRows(); if (a.checked) rows.forEach(c => T.sel.add(c.code)); else rows.forEach(c => T.sel.delete(c.code)); renderTable(); break; }
@@ -2899,7 +2905,7 @@ function bind() {
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (staffInput(t) || equipInput(t)) return;
+    if (staffInput(t) || equipInput(t) || tasksInput(t)) return;
     if (t.id === 'fQ') { T.q = t.value; renderTable(); }
     if (t.id === 'tQ') { TF.q = t.value; renderTInput(); const q = $('#tQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     if (t.id === 'tPos') { TW.at = +t.value; $('#tPosT').textContent = fmtKm(TW.at, 0); clearTimeout(TW.tm); TW.tm = setTimeout(() => TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2), 60); }
@@ -2907,7 +2913,7 @@ function bind() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (staffChange(t) || equipChange(t)) return;
+    if (staffChange(t) || equipChange(t) || tasksChange(t)) return;
     if (t.classList.contains('cat3d')) { const v = t.value; if (v === 'route') setTab('route'); else { useBridge(v); setTab(KIND() === 'bridge' ? 'model' : 't3d'); } return; }
     if (t.dataset.rlayer) { RV?.setLayer(t.dataset.rlayer, t.checked); return; }
     if (t.id === 'rViewSel') { RW.view = t.value; RV?.fit(RW.view); return; }
@@ -3271,7 +3277,7 @@ function scheduleRender(geom) {
     const editing = a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.closest('#tableArea, #dlgRecord, #tab-tests, #tab-settings, #sidePanel');
     recompute(!editing);
     deferRender = !!editing;
-    if (BOOTED) checkNewWarnings();
+    if (BOOTED) { checkNewWarnings(); taskBadge(); }
   }, 120);
 }
 
@@ -3669,7 +3675,15 @@ function bootUI() {
   initStaff({ $, $$, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, regList: () => regList(), isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, rerender: t => { if (tab === t) render(); }, settings: () => S.project.rules || {} });
   initEquip({ $, $$, esc, toast, todayISO, fmtDate, download, toXLSX, readXLSX, regList: () => regList(), isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, rerender: t => { if (tab === t) render(); }, settings: () => S.project.rules || {},
     org: () => ({ company: 'Công ty CP TVXD Hoàng Long', lab: 'Phòng thí nghiệm LAS-XD 58.042' }), downloadUrl: n => { const a = document.createElement('a'); a.href = new URL(n, location.href).href; a.download = n; document.body.appendChild(a); a.click(); a.remove(); } });
-  staffBindDrag(); applyStaffTab();
+  initTasks({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(),
+    projShort: pid => { const n = (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '').replace(/^Dự án\s*/i, ''); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 24) || 'PTN'; },
+    locName: v => eqLocName(v), bname: id => S.bridges[id]?.config.name || id,
+    bridgeWarnings: () => TUNP() ? [] : BRIDGE_IDS.flatMap(id => warningsFor(id)),
+    seqWarnings: () => (TUNP() ? BRIDGE_IDS : [...XOF('tunnel'), ...XOF('road')]).flatMap(id => TUBES(id).flatMap(t => { const c = S.bridges[t].config; return tunnelWarnings(c, tunnelState(c, S.bridges[t], D)).map(w => ({ ...w, id: t, name: c.name + (c.tubeName && TUBES(id).length > 1 ? ' – ' + c.tubeName : '') })); })),
+    ctrWarns: () => CTR_ON() ? ctrWarnings() : [],
+    concreteDue: () => { const t0 = todayISO(), t7 = addDays(t0, 7), G = {}; for (const id of TUNP() ? [] : BRIDGE_IDS) for (const r of concreteSamples(id)) for (const [age, d] of [[3, r.d3], [7, r.d7], [28, r.d28]]) if (d && d >= t0 && d <= t7) { const g = G[id + d + age] ||= { id, name: S.bridges[id].config.name, d, age, n: 0, L: [] }; g.n++; g.L.push(r.code); } return Object.values(G).map(g => ({ ...g, codes: g.L.slice(0, 8).join(', ') + (g.L.length > 8 ? '…' : '') })); },
+    goTo: go => { if (!go) return; if (go.kind === 'bridge') { useBridge(go.id); setTab('tests'); } else if (go.kind === 'lin') { useBridge(go.id); setTab('tinput'); } else if (go.kind === 'staff') { setTab('staff'); openStaff(go.id); } else if (go.kind === 'equip') { setTab('equip'); openEquip(go.id); } else if (go.kind === 'equipTr') { equipShowTransfers(); setTab('equip'); } else if (go.kind === 'tab') { if (go.bridge) DY.bridge = go.bridge; setTab(go.id); } } });
+  staffBindDrag(); applyStaffTab(); setTimeout(taskBadge, 3000);
   if ((!ONLINE || isAdmin()) && new URLSearchParams(location.search).get('tb')) setTimeout(() => { setTab('equip'); equipDeepLink(); }, 600);
   if (ONLINE) {
     $('#tabLogs').hidden = false;

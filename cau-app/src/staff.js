@@ -83,7 +83,7 @@ export function staffWarnings() {
   const out = [];
   for (const s of ST.list) if (s.trangThai !== 'left') for (const c of s.certs || []) {
     const st = certStatus(c); if (st !== 'expired' && st !== 'soon' && st !== 'unknown') continue;
-    out.push({ maNV: s.id, level: st === 'expired' ? 'late' : 'soon', text: `${s.hoTen} (${s.id}): ${c.ten} – ${st === 'unknown' ? 'chưa có ngày hết hạn' : st === 'expired' ? 'đã hết hạn ' + C.fmtDate(c.ngayHetHan) : 'hết hạn ' + C.fmtDate(c.ngayHetHan) + ` (còn ${daysTo(c.ngayHetHan)} ngày)`}` });
+    out.push({ maNV: s.id, proj: s.duAn || '', due: c.ngayHetHan || '', days: c.ngayHetHan ? daysTo(c.ngayHetHan) : null, level: st === 'expired' ? 'late' : 'soon', text: `${s.hoTen} (${s.id}): ${c.ten} – ${st === 'unknown' ? 'chưa có ngày hết hạn' : st === 'expired' ? 'đã hết hạn ' + C.fmtDate(c.ngayHetHan) : 'hết hạn ' + C.fmtDate(c.ngayHetHan) + ` (còn ${daysTo(c.ngayHetHan)} ngày)`}` });
   }
   return out;
 }
@@ -326,4 +326,5 @@ export function staffBindDrag() {
   document.addEventListener('drop', e => { const col = e.target.closest?.('[data-drop]'); if (!col || !ST.dragging) return; e.preventDefault(); const id = ST.dragging; ST.dragging = null; col.classList.remove('over'); const s = ST.list.find(x => x.id === id); if (s && (s.duAn || '') !== col.dataset.drop) moveStaff(id, col.dataset.drop); });
 }
 export const staffData = () => ST;
+export const staffEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
 export const openStaff = id => { load(); if (ST.loaded) openProfile(id); };

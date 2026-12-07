@@ -75,10 +75,10 @@ export function equipWarnings() {
   const out = [];
   for (const e of EQ.list) {
     const st = calStatus(e);
-    if (st === 'expired' || st === 'soon') out.push({ kind: 'cal', level: st === 'expired' ? 'late' : 'soon', text: `${e.id} ${e.ten}: ${st === 'expired' ? 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) : 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) + ` (còn ${daysTo(e.ngayHetHan)} ngày)`} · ${locName(e.viTri)}` });
-    if (e.tinhTrang === 'Hỏng') out.push({ kind: 'broken', level: 'late', text: `${e.id} ${e.ten}: đang hỏng, chưa xử lý · ${locName(e.viTri)}` });
+    if (st === 'expired' || st === 'soon') out.push({ kind: 'cal', id: e.id, proj: e.viTri || '', due: e.ngayHetHan, days: daysTo(e.ngayHetHan), level: st === 'expired' ? 'late' : 'soon', text: `${e.id} ${e.ten}: ${st === 'expired' ? 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) : 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) + ` (còn ${daysTo(e.ngayHetHan)} ngày)`} · ${locName(e.viTri)}` });
+    if (e.tinhTrang === 'Hỏng') out.push({ kind: 'broken', id: e.id, proj: e.viTri || '', level: 'late', text: `${e.id} ${e.ten}: đang hỏng, chưa xử lý · ${locName(e.viTri)}` });
   }
-  for (const t of EQ.tr) if (t.status === 'transit') out.push({ kind: 'transfer', level: daysTo(t.ngay) < -3 ? 'late' : 'soon', text: `Phiếu ${t.soPhieu}: ${t.items.length} thiết bị → ${locName(t.to)} chưa xác nhận nhận (gửi ${C.fmtDate(t.ngay)})` });
+  for (const t of EQ.tr) if (t.status === 'transit') out.push({ kind: 'transfer', id: t.soPhieu, proj: t.to, due: t.ngay, level: daysTo(t.ngay) < -3 ? 'late' : 'soon', text: `Phiếu ${t.soPhieu}: ${t.items.length} thiết bị → ${locName(t.to)} chưa xác nhận nhận (gửi ${C.fmtDate(t.ngay)})` });
   return out;
 }
 
@@ -344,4 +344,7 @@ export function equipChange(t) {
   EQ[m] = t.value; C.rerender('equip'); return true;
 }
 export const equipData = () => EQ;
+export const equipEnsure = () => { if (C && (!C.ONLINE() || C.isAdmin())) load(); };
+export const equipShowTransfers = () => { EQ.view = 'transfers'; };
+export { locName };
 export { openEquip };

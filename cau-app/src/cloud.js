@@ -104,7 +104,7 @@ class MockBackend {
     const pp = path.split('/');
     if (col === 'projects') { if (pp.length <= 2) col = 'project'; else { col = pp[2]; id = pp[1] + ':' + pp[3]; } }
     if (col === 'meta') col = 'project';
-    if (['staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) { if (role === 'admin') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
+    if (['tasks', 'staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) { if (role === 'admin') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; } else if (['admin', 'editor'].includes(role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
     if (!u) err();
