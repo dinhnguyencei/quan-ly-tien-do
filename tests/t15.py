@@ -1,0 +1,45 @@
+import openpyxl, json
+from playwright.sync_api import sync_playwright
+URL='file:///home/claude/cau-app/dist/index.html'; o='/home/claude/test/v43_'
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    ctx=b.new_context(viewport={'width':1440,'height':900}, accept_downloads=True); pg=ctx.new_page(); errs=[]
+    pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('dialog',lambda d:d.accept())
+    pg.goto(URL); pg.wait_for_timeout(2500); pg.keyboard.press('Escape')
+    pg.click('#tabs button[data-tab=settings]'); pg.wait_for_timeout(600)
+    pg.screenshot(path=o+'1_settings.png')
+    with pg.expect_download() as d: pg.click('[data-act=tplCur]')
+    d.value.save_as(o+'mau.xlsx')
+    wb=openpyxl.load_workbook(o+'mau.xlsx'); print(wb.sheetnames, wb['2_CAU'].max_row, wb['3_MO_TRU'].max_row)
+    # round trip import of current
+    pg.set_input_files('#fileTpl', o+'mau.xlsx'); pg.wait_for_timeout(1200)
+    print('preview errors:', pg.locator('.imp-err').count(), 'rows', pg.locator('.imp-prev tbody tr').count())
+    before=pg.evaluate("JSON.stringify(window.__app.S.bridges.SB.config.supports.map(s=>[s.id,s.piles,s.pileStart,s.saSec||0]))")
+    pg.click('#impGo'); pg.wait_for_timeout(1500)
+    after=pg.evaluate("JSON.stringify(window.__app.S.bridges.SB.config.supports.map(s=>[s.id,s.piles,s.pileStart,s.saSec||0]))")
+    print('SB same supports:', before==after, 'GR1 prog kept', pg.evaluate("Object.keys(window.__app.S.bridges.GR1.prog).length"))
+    # new project via openpyxl edit (shared strings path)
+    wb=openpyxl.load_workbook(o+'mau.xlsx')
+    du=wb['1_DU_AN']; du['B2']='Dự án cao tốc Thử nghiệm'; du['B3']='CAO TỐC THỬ NGHIỆM'; du['B7']=7
+    c=wb['2_CAU']; c.delete_rows(2, c.max_row)
+    c.append([1,'A1','Cầu Alpha','Km1+000','I',8,'',20,'30; 35',3,''])
+    c.append([2,'B2','Cầu Beta tách','Km2+000','hộp',4,5,11,'40',2,''])
+    c.append([3,'SB','Cầu Sông Ba (giữ)','Km55','I',10,'',24.6,'40',18,''])
+    m=wb['3_MO_TRU']; rows=[r for r in m.iter_rows(min_row=2, values_only=True) if r[0]=='SB']; m.delete_rows(2, m.max_row)
+    for r in [['A1','M1',8,1,1.5,25,6,6,'x'],['A1','T1',6,9,1.5,25,9,6,''],['A1','M2',8,15,1.5,25,6,3,'']]: m.append(r)
+    for r in [['B2','M1-T',4,'CMT1-',1,'','','',''],['B2','M1-P',4,'CMP1-','','','','',''],['B2','M2-T',4,'CMT2-','','','','','x'],['B2','M2-P',4,'CMP2-','','','','','']]: m.append(r)
+    for r in rows: m.append(list(r))
+    wb.save(o+'moi.xlsx')
+    pg.set_input_files('#fileTpl', o+'moi.xlsx'); pg.wait_for_timeout(1200)
+    pg.screenshot(path=o+'2_preview.png')
+    print('preview2 err', pg.locator('.imp-err').count(), pg.inner_text('.imp-prev')[:300].replace('\n',' | '))
+    pg.click('#impGo'); pg.wait_for_timeout(2000)
+    print('ids', pg.evaluate("Array.from(document.querySelectorAll('#bridgeSel option')).map(o=>o.textContent)"), 'title', pg.title())
+    print('SB prog kept', pg.evaluate("Object.keys(window.__app.S.bridges.SB.prog).length"), 'rules', pg.evaluate("JSON.stringify(window.__app.S.project.rules)"))
+    pg.evaluate("window.__app.use('B2')"); pg.click('#tabs button[data-tab=model]'); pg.wait_for_timeout(1500); pg.screenshot(path=o+'3_model_b2.png')
+    for t in ['summary','tests','report','table','overview','yard']:
+        pg.click(f'#tabs button[data-tab={t}]'); pg.wait_for_timeout(600)
+    pg.screenshot(path=o+'4_report.png', full_page=True)
+    pg.reload(); pg.wait_for_timeout(2500)
+    print('after reload ids', pg.evaluate("Array.from(document.querySelectorAll('#bridgeSel option')).map(o=>o.value)"))
+    print('ERRS', errs); b.close()

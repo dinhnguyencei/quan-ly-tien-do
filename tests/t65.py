@@ -1,0 +1,21 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':1000}, accept_downloads=True); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.on('dialog', lambda d: d.accept())
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(3500); pg.keyboard.press('Escape')
+    pg.select_option('#bridgeSel','SB'); pg.wait_for_timeout(1500)
+    pg.click('#tabs button[data-tab=table]'); pg.wait_for_timeout(900)
+    pg.click('[data-act=xlPaste]'); pg.wait_for_timeout(400)
+    pg.fill('#xlText', "Mã\tNgày thi công\tNgày siêu âm\tGhi chú\nC20\t12/11/2026\t18/11/2026 KĐ\tthử\nC21\tx\t\t\nT1-BE\t25/11/2026\t\t\nZZ9\t1/1/2026\t\t\nC22\t45/13/2026\t\t")
+    pg.click('#xlPrev'); pg.wait_for_timeout(500)
+    print(pg.locator('#xlOut').inner_text()[:900])
+    pg.locator('#dlgHelp').screenshot(path='v82_1.png')
+    pg.click('#xlGo'); pg.wait_for_timeout(2500)
+    print(pg.evaluate("JSON.stringify([window.__app.S.bridges.SB.prog.C20, window.__app.S.bridges.SB.sa.C20, window.__app.S.bridges.SB.prog['T1-BE']])"))
+    # export roundtrip via file
+    with pg.expect_download() as dl: pg.click('[data-act=xlPaste]'); pg.wait_for_timeout(300); pg.click('#xlTpl')
+    path='rt.xlsx'; dl.value.save_as(path)
+    with pg.expect_file_chooser() as fc: pg.click('#xlFile')
+    fc.value.set_files(path); pg.wait_for_timeout(1500)
+    print('roundtrip:', pg.locator('#xlOut').inner_text()[:200])
+    print('ERRS',errs); b.close()

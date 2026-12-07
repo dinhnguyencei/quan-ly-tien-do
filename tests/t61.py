@@ -1,0 +1,36 @@
+from playwright.sync_api import sync_playwright
+O='/home/claude/test/v80_'
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':1500,'height':1000}); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.on('dialog', lambda d: d.accept())
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_timeout(3500); pg.keyboard.press('Escape')
+    pg.click('#tabs button[data-tab=settings]'); pg.wait_for_timeout(900)
+    print('nav', pg.locator('.sg-nav').inner_text().replace('\n',' | '))
+    print('cards', pg.evaluate("[...document.querySelectorAll('#tab-settings .set-grid > .card')].map(c=>c.dataset.sg+':'+(c.querySelector('h3')?.textContent||'').slice(0,28)).join(' ; ')"))
+    pg.screenshot(path=O+'1.png')
+    # cảnh báo
+    pg.click('.sg-b[data-k=warn]'); pg.wait_for_timeout(400)
+    print('visible', pg.evaluate("[...document.querySelectorAll('#tab-settings .set-grid > .card')].filter(c=>c.offsetParent).length"))
+    pg.locator('.set-grid .card:visible').first.screenshot(path=O+'2.png')
+    w0 = pg.evaluate("window.__app ? 1:0")
+    pg.click('#tabs button[data-tab=summary]'); pg.wait_for_timeout(900)
+    t0 = pg.locator('#tab-summary').inner_text().count('SIÊU ÂM')
+    pg.click('#tabs button[data-tab=settings]'); pg.wait_for_timeout(600)
+    pg.locator('[data-ruleon=saOn]').uncheck(); pg.wait_for_timeout(500)
+    pg.click('#tabs button[data-tab=summary]'); pg.wait_for_timeout(900)
+    t1 = pg.locator('#tab-summary').inner_text().count('SIÊU ÂM')
+    print('SA warn before/after', t0, t1)
+    pg.click('#tabs button[data-tab=settings]'); pg.wait_for_timeout(600)
+    pg.click('[data-act=resetRules]'); pg.wait_for_timeout(400)
+    print('saOn after reset', pg.locator('[data-ruleon=saOn]').is_checked())
+    # 3D
+    pg.click('.sg-b[data-k=v3d]'); pg.wait_for_timeout(300)
+    pg.select_option('[data-v3d=quality]','low'); pg.wait_for_timeout(300)
+    print('PR', pg.evaluate("window.__app?.S?.project?.view3d && JSON.stringify(window.__app.S.project.view3d)"))
+    # sao chép
+    pg.click('.sg-b[data-k=struct]'); pg.wait_for_timeout(300)
+    n = pg.locator('[data-cpto]').count(); print('copy targets', n)
+    pg.locator('[data-cpto]').first.check(); pg.click('[data-act=cpCfg]'); pg.wait_for_timeout(1200)
+    pg.locator('.set-grid .card:visible').last.screenshot(path=O+'3.png')
+    pg.click('.sg-b[data-k=all]')
+    print('ERRS',errs); b.close()

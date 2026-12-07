@@ -1,0 +1,20 @@
+from playwright.sync_api import sync_playwright
+URL='file:///home/claude/cau-app/dist/index.html'; out='/home/claude/test/v35_'
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    pg=b.new_context(viewport={'width':1440,'height':900}).new_page()
+    errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto(URL); pg.wait_for_timeout(1800); pg.keyboard.press('Escape')
+    pg.evaluate("window.__app.use('GR1')")
+    pg.click('#tabs button[data-tab=model]'); pg.wait_for_timeout(800)
+    pg.screenshot(path=out+'1_header.png')
+    pg.click('#fsBtn'); pg.wait_for_timeout(1000)
+    print('fs', pg.evaluate("!!document.fullscreenElement || document.body.classList.contains('pseudo-fs')"), pg.inner_text('#fsBtn'), pg.evaluate("document.querySelector('.viewer-canvas').clientWidth+'x'+document.querySelector('.viewer-canvas').clientHeight"))
+    pg.screenshot(path=out+'2_fs.png')
+    pg.click('#fsBtn'); pg.wait_for_timeout(600)
+    print('after exit', pg.inner_text('#fsBtn'), pg.evaluate("document.querySelector('.viewer-canvas').clientWidth"))
+    pg.click('#tabs button[data-tab=report]'); pg.wait_for_timeout(600); pg.screenshot(path=out+'3_report.png')
+    m=b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True); mp=m.new_page(); mp.on('pageerror',lambda e:errs.append('M '+str(e)))
+    mp.goto(URL); mp.wait_for_timeout(1500); mp.keyboard.press('Escape'); mp.click('#tabs button[data-tab=model]'); mp.wait_for_timeout(800)
+    mp.click('#fsBtn'); mp.wait_for_timeout(800); mp.screenshot(path=out+'4_mobile_fs.png')
+    print('ERRS',errs); b.close()
