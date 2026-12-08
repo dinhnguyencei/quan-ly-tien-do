@@ -1,4 +1,6 @@
 import './style.css';
+import './shell.css';
+import './shell-dark.css';
 import {
   APP_VERSION, CATS, CAT_NAME, STATUS, DOC_STATUS, SRC_LABEL, BRIDGE_IDS,
   defaultBridge, defaultBridges, defaultProject, defaultPileTests, sampleData, buildComponents, uid, pileNames, pileRangeText, saSecOf, pileFmtNames, bodySegs,
@@ -6,6 +8,7 @@ import {
 } from './data.js';
 import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num } from './logic.js';
 import { LAYERS, TCOL, RCOL, STATE_COL } from './viz-consts.js';
+import { initShell, shellSync, shellBell, uiCardHTML } from './shell.ts';
 import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts';
 import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
@@ -167,7 +170,7 @@ function remapTab(t) {
 }
 // huy hiệu số việc quá hạn trên nút "Công việc"
 let TB_T = 0;
-function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden) return; const n = openRedCount(); b.innerHTML = '⚠️ Công việc' + (n ? ` <span class="tk-badge">${n}</span>` : ''); }, 300); }
+function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden) return; const n = openRedCount(); b.innerHTML = '⚠️ Công việc' + (n ? ` <span class="tk-badge">${n}</span>` : ''); shellBell(n); }, 300); }
 const PTN_TABS = { ptnhome: 'any', staff: 'staff.r', equip: 'equip.r', tasks: 'tasks.r', samples: 'smp.r', pay: 'pay.r' };
 const canTab = c => c === 'any' ? ptnRole() !== 'none' : can(c);
 function applyStaffTab() { for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !canTab(c); } const sp = $('#ptnSep'); if (sp) sp.hidden = ptnRole() === 'none'; }
@@ -180,6 +183,7 @@ function setTab(t) {
   tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t || (t === 'route' && !b.hidden && (b.dataset.tab === 'model' || b.dataset.tab === 't3d'))));
   $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  shellSync(t);
   const v = $('#viewer');
   if (t === 'model') $('#host-model').appendChild(v);
   else if (t === 'table') $('#host-table').appendChild(v);
@@ -2278,7 +2282,7 @@ function settingsExtras() {
   const host = $('#tab-settings'), grid = host.querySelector('.set-grid'); if (!grid) return;
   if (!ONLINE || isAdmin()) {
     const extra = document.createElement('div');
-    extra.innerHTML = warnCardHTML() + v3dCardHTML() + (!TUNP() && !LIN() && NB() > 1 ? copyCardHTML() : '') + ctrCatCardHTML();
+    extra.innerHTML = uiCardHTML() + warnCardHTML() + v3dCardHTML() + (!TUNP() && !LIN() && NB() > 1 ? copyCardHTML() : '') + ctrCatCardHTML();
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
     if (dataCard) { let lb = null; try { lb = JSON.parse(localStorage.getItem('cau-last-backup') || 'null'); } catch (e) { } const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
@@ -3703,6 +3707,7 @@ async function init() {
 function bootUI() {
   $('#viewDate').value = D;
   setTimeout(() => checkNewWarnings(0), 2500);
+  initShell({ setTab: t => setTab(t), tab: () => tab, redCount: () => { try { return can('tasks.r') ? openRedCount() : 0; } catch (e) { return 0; } }, canTasks: () => can('tasks.r') });
   viewer = lazyBridgeViewer(onPick, LAYERS); prefetch3d();
   apply3D();
   UNDO.snap = progSnap(); undoBtn();
