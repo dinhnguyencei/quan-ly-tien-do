@@ -1,0 +1,16 @@
+{
+  "name": "Quản lý tiến độ – PTN LAS-XD 58.042",
+  "short_name": "Tiến độ PTN",
+  "description": "Theo dõi tiến độ thi công và quản lý phòng thí nghiệm LAS-XD 58.042 – Công ty CP TVXD Hoàng Long",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b3b66",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
