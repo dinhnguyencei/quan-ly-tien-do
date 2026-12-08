@@ -65,16 +65,27 @@ class FirebaseBackend {
   async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
-  set(path, data) { return setDoc(this.ref(path), conv(data)); }
-  merge(path, data) { return setDoc(this.ref(path), conv(data), { merge: true }); }
-  del(path) { return deleteDoc(this.ref(path)); }
+  set(path, data) { return trackW(setDoc(this.ref(path), conv(data))); }
+  merge(path, data) { return trackW(setDoc(this.ref(path), conv(data), { merge: true })); }
+  del(path) { return trackW(deleteDoc(this.ref(path))); }
   async addLogs(list, col = 'logs') {
     for (let i = 0; i < list.length; i += 400) {
       const b = writeBatch(this.db);
       for (const l of list.slice(i, i + 400)) b.set(doc(collection(this.db, ...col.split('/'))), { ...l, t: serverTimestamp() });
-      await b.commit();
+      await trackW(b.commit());
     }
   }
+}
+// v5.33 – dùng khi mất mạng: Firestore giữ thay đổi trong bộ nhớ máy (persistentLocalCache) và tự gửi khi có mạng lại.
+// Lúc mất mạng lời hứa của setDoc chỉ xong khi máy chủ xác nhận → không chờ (trả về ngay), đếm số thay đổi chờ gửi,
+// lỗi về sau (VD hết quyền) báo qua sự kiện 'cloud-write-error'.
+export const PENDING = { n: 0 };
+const emitP = () => { try { window.dispatchEvent(new CustomEvent('cloud-pending', { detail: PENDING.n })); } catch (e) { } };
+function trackW(p) {
+  const off = typeof navigator !== 'undefined' && navigator.onLine === false;
+  PENDING.n++; emitP();
+  p.then(() => { PENDING.n--; emitP(); }, e => { PENDING.n--; emitP(); if (off) try { window.dispatchEvent(new CustomEvent('cloud-write-error', { detail: e })); } catch (x) { } });
+  return off ? Promise.resolve() : p;
 }
 // chuyển DELETE → deleteField()
 function conv(o) {

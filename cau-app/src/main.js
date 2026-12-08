@@ -6,7 +6,7 @@ import {
 import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num } from './logic.js';
 import { BridgeViewer, LAYERS } from './model3d.js';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
-import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE } from './cloud.js';
+import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDING } from './cloud.js';
 import qrcode from 'qrcode-generator';
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
@@ -3726,3 +3726,30 @@ function bootUI() {
   window.__app = { get S() { return S; }, get E() { return E; }, get ME() { return ME; }, comps: () => comps, viewer: () => viewer, setDate: d => { D = d; $('#viewDate').value = d; recompute(); }, use: id => useBridge(id), sync: () => syncNow(), rv: () => RV };
 }
 init();
+
+// ================================================================ v5.33 – CÀI NHƯ ỨNG DỤNG (PWA), DÙNG KHI MẤT MẠNG (GĐ9)
+(function initPWA() {
+  // service worker: lưu sẵn giao diện để mở được khi mất mạng (chỉ khi chạy trên https / localhost, có tệp sw.js cạnh index.html)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/[?&]nosw=1/.test(location.search))
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Đã có bản cập nhật – tải lại trang (F5) để dùng bản mới.', 6000); }); });
+    }).catch(() => { });
+  // chip trạng thái mạng + số thay đổi chờ gửi
+  const chip = document.createElement('div'); chip.id = 'netChip'; chip.hidden = true; document.body.appendChild(chip);
+  const upd = () => {
+    const off = navigator.onLine === false, n = PENDING.n;
+    chip.hidden = !off && !n; chip.className = off ? 'off' : 'sync';
+    chip.textContent = off ? `📴 Mất mạng – vẫn xem và nhập được${n ? ` · ${n} thay đổi chờ gửi` : ''}` : `⏳ Đang gửi ${n} thay đổi lên máy chủ…`;
+  };
+  addEventListener('online', () => { upd(); if (PENDING.n) toast('Đã có mạng lại – đang gửi các thay đổi đã nhập khi mất mạng.'); });
+  addEventListener('offline', () => { upd(); toast('Mất mạng: dữ liệu đã tải vẫn xem được, thay đổi sẽ tự gửi khi có mạng.', 5000); });
+  addEventListener('cloud-pending', upd);
+  addEventListener('cloud-write-error', e => toast('Một thay đổi nhập lúc mất mạng không lưu được lên máy chủ: ' + (e.detail?.message || e.detail), 8000));
+  upd();
+  // nút "Cài ứng dụng" (Chrome / Edge / Android); iPhone: Chia sẻ → Thêm vào MH chính
+  let ev = null; const btn = document.createElement('button'); btn.id = 'installBtn'; btn.className = 'btn sm'; btn.hidden = true; btn.textContent = '📲 Cài ứng dụng'; btn.title = 'Cài lên màn hình chính / máy tính, mở như ứng dụng riêng';
+  document.body.appendChild(btn);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; if (!localStorage.getItem('pwa-no')) btn.hidden = false; });
+  btn.onclick = async () => { if (!ev) return; ev.prompt(); const r = await ev.userChoice.catch(() => null); if (r?.outcome !== 'accepted') localStorage.setItem('pwa-no', '1'); btn.hidden = true; ev = null; };
+  addEventListener('appinstalled', () => { btn.hidden = true; toast('Đã cài ứng dụng.'); });
+})();
