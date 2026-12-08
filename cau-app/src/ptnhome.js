@@ -1,7 +1,7 @@
 // ================================================================ TỔNG QUAN PHÒNG THÍ NGHIỆM + THÔNG TIN PTN (v5.31) – GĐ2
 // ptnInfo/main: { ten, ma, congTy, diaChi, soQD, coQuan, ngayQD, ngayHetHan, truongPTN, dienThoai, email, tram: [{ten, diaChi, phuTrach}] }
 // Chỉ đọc dữ liệu các module khác; mỗi khối chỉ hiện khi người dùng có quyền xem module đó.
-import { can, ptnRole, PTN_ROLES } from './perms.js';
+import { can, ptnRole, PTN_ROLES } from './perms.ts';
 import { staffData, staffEnsure, certStatus } from './staff.js';
 import { equipData, equipEnsure, calStatus } from './equipment.js';
 import { samplesData, samplesEnsure } from './samples.js';

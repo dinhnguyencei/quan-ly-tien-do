@@ -1,4 +1,4 @@
-import { can } from './perms.js';
+import { can } from './perms.ts';
 // ================================================================ QUẢN LÝ NHÂN SỰ (v5.25) – module PTN LAS-XD 58.042
 // Dữ liệu (collection mới, không đụng dữ liệu tiến độ cũ):
 //   staff/{maNV}               – hồ sơ: họ tên, chức vụ, trình độ, ngày vào, dự án hiện tại, trạng thái, bằng cấp – chứng chỉ (không kèm số hiệu)

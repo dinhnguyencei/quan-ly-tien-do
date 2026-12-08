@@ -1,4 +1,4 @@
-import { can } from './perms.js';
+import { can } from './perms.ts';
 // ================================================================ HỒ SƠ NGHIỆM THU – THANH TOÁN (v5.29) – module PTN LAS-XD 58.042
 // prices/{projectId}: { items: { <STT danh mục>: { donGia, dvt } }, vat }  – đơn giá theo hợp đồng từng dự án (chỉ Quản trị)
 // payments/{id}: đợt nghiệm thu – thanh toán: projectId, soDot, tuNgay, denNgay, rows [{catId, chiTieu, tieuChuan, dvt, kl, donGia, samples[]}],

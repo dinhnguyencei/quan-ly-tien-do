@@ -1,4 +1,4 @@
-import { can } from './perms.js';
+import { can } from './perms.ts';
 // ================================================================ QUẢN LÝ PHÉP THỬ – SỔ NHẬN MẪU (v5.28) – module PTN LAS-XD 58.042
 // samples/{maMau}: mẫu / phiếu yêu cầu thí nghiệm
 //   maMau tự sinh <DỰ ÁN>-<NHÓM>-<NĂM>-<STT 4 số>, VD QNPLK-BT-2026-0001

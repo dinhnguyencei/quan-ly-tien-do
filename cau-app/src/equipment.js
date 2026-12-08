@@ -1,4 +1,4 @@
-import { can } from './perms.js';
+import { can } from './perms.ts';
 // ================================================================ QUẢN LÝ THIẾT BỊ (v5.26) – module PTN LAS-XD 58.042
 // Collection mới:
 //   equipment/{maTB}            – lý lịch thiết bị + hiệu chuẩn gần nhất (ngày hết hạn tự tính) + vị trí hiện tại

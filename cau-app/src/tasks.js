@@ -1,4 +1,4 @@
-import { can } from './perms.js';
+import { can } from './perms.ts';
 // ================================================================ CÔNG VIỆC CẦN XỬ LÝ (v5.27) – trung tâm cảnh báo
 // Cảnh báo luôn được TÍNH LẠI từ dữ liệu gốc (tiến độ cọc, chứng chỉ, hiệu chuẩn, điều chuyển, lịch nén mẫu) → không lệch số liệu.
 // Collection tasks/{key} chỉ lưu phần người dùng ghi: người xử lý, ghi chú, đã xử lý (ai, lúc nào), hoãn nhắc đến ngày.

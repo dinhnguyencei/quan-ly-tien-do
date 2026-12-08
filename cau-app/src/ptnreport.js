@@ -1,6 +1,6 @@
 // ================================================================ BÁO CÁO THÁNG PHÒNG THÍ NGHIỆM (v5.32) – GĐ8
 // Gom số liệu các module (theo quyền người xem) → in / PDF, Word (.doc), Excel. Chỉ đọc, không ghi dữ liệu.
-import { can } from './perms.js';
+import { can } from './perms.ts';
 import { staffData, certStatus } from './staff.js';
 import { equipData, calStatus, locName } from './equipment.js';
 import { samplesData } from './samples.js';
