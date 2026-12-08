@@ -17,6 +17,7 @@ import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarni
 import { initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData } from './samples.js';
 import { initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData } from './payments.js';
 import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole } from './perms.js';
+import { initPtnReport } from './ptnreport.js';
 import { initPtnHome, renderPtnHome, ptnHomeClick } from './ptnhome.js';
 import { initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } from './tasks.js';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
@@ -3703,6 +3704,7 @@ function bootUI() {
     itemsOf: pid => pid === PID ? ALLIDS().filter(id => S.bridges[id] && !isSec(id)).map(id => [id, S.bridges[id].config.name]) : [],
     compsOf: id => { const b = id && S.bridges[id]; if (!b) return []; if (KIND(b.config) === 'bridge') return modelOf(id).comps.map(c => c.code); if (b.config.type === 'tunnel') return layoutBlocks(b.config).filter(x => !x.pre).map(x => x.name); return []; },
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
+  initPtnReport({ esc, toast, todayISO, fmtDate, download, toXLSX, projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '') });
   initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || ['admin', 'editor', 'viewer'].includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag(); applyStaffTab(); setTimeout(taskBadge, 3000);

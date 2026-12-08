@@ -7,8 +7,9 @@ import { equipData, equipEnsure, calStatus } from './equipment.js';
 import { samplesData, samplesEnsure } from './samples.js';
 import { paymentsData, paymentsEnsure } from './payments.js';
 import { collectTasks } from './tasks.js';
+import { reportPrint, reportWord, reportXlsx } from './ptnreport.js';
 let C = null;
-const H = { info: null, loaded: false, loading: false };
+const H = { info: null, loaded: false, loading: false, rm: '', rp: '' };
 const LS = 'ptn-db';
 export const DEFAULT_INFO = { ten: 'Phòng thí nghiệm chuyên ngành xây dựng', ma: 'LAS-XD 58.042', congTy: 'Công ty CP TVXD Hoàng Long', diaChi: '', soQD: '', coQuan: 'Sở Xây dựng TP.HCM', ngayQD: '', ngayHetHan: '', truongPTN: '', dienThoai: '', email: '',
   tram: ['Quảng Ngãi', 'Gia Lai', 'Khánh Hòa', 'Vĩnh Long', 'Tây Ninh'].map(t => ({ ten: t, diaChi: '', phuTrach: '' })) };
@@ -50,7 +51,7 @@ export function renderPtnHome() {
     <div class="small muted">${i.soQD ? 'QĐ số ' + esc(i.soQD) + (i.ngayQD ? ' ngày ' + C.fmtDate(i.ngayQD) : '') + ' – ' + esc(i.coQuan) : 'Cơ quan quản lý: ' + esc(i.coQuan)}</div>
     ${i.truongPTN ? `<div class="small">Trưởng PTN: <b>${esc(i.truongPTN)}</b></div>` : ''}
     <div class="small">Vai trò của bạn: <b>${role === 'admin' ? 'Quản trị' : PTN_ROLES[role] || 'chưa được cấp'}</b></div>
-    ${C.isAdmin() ? '<button class="btn xs ghost" data-act="phEdit">✎ Sửa thông tin PTN</button>' : ''}</div></div>
+    ${C.isAdmin() || !C.ONLINE() ? '<button class="btn xs ghost" data-act="phEdit">✎ Sửa thông tin PTN</button>' : ''}</div></div>
     <div class="ph-tram">${i.tram.map(t => { const ne = can('equip.r') ? equipData().list.filter(e => e.viTri === 'tram:' + t.ten && e.tinhTrang !== 'Thanh lý').length : null; return `<div class="ph-t"><b>📍 Trạm ${esc(t.ten)}</b><span class="small muted">${esc(t.diaChi || '')}</span>${t.phuTrach ? `<span class="small">Phụ trách: ${esc(t.phuTrach)}</span>` : ''}${ne != null ? `<span class="small">${ne} thiết bị</span>` : ''}</div>`; }).join('')}</div></section>`);
   if (role === 'none') { out.push('<div class="card"><p class="muted">Bạn chưa được cấp vai trò trong phòng thí nghiệm. Liên hệ Quản trị để được cấp (Cài đặt → Người dùng → Vai trò PTN).</p></div>'); host.innerHTML = out.join(''); return; }
   const grid = [];
@@ -83,6 +84,18 @@ export function renderPtnHome() {
     const P = paymentsData().pays.filter(p => !p.deleted), tot = f => P.filter(f).reduce((s, p) => s + (+p.tongVat || 0), 0), m = n => Math.round(n).toLocaleString('vi-VN');
     grid.push(card('💰 Nghiệm thu – thanh toán', 'pay', `<div class="kpis">${kpi(P.length, 'đợt', '', 'pay')}${kpi(m(tot(p => p.status === 'submitted')), 'đang chờ duyệt (đ)', '', 'pay')}${kpi(m(tot(p => p.status === 'approved')), 'đã duyệt, chưa thu (đ)', '', 'pay')}${kpi(m(P.filter(p => p.status === 'paid').reduce((s, p) => s + (+p.soTienTT || +p.tongVat || 0), 0)), 'đã thanh toán (đ)', '', 'pay')}</div>`));
   }
+  if (!H.rm) { const d = new Date(today()); d.setDate(1); if (+today().slice(8) <= 10) d.setMonth(d.getMonth() - 1); H.rm = d.toISOString().slice(0, 7); }
+  grid.push(card('📄 Báo cáo tháng', '', `<div class="filters"><label class="small">Tháng <input type="month" id="phRm" value="${H.rm}"></label><select id="phRp"><option value="">Toàn PTN</option>${C.regList().map(p => `<option value="${esc(p.id)}" ${H.rp === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</select></div>
+    <div class="btns"><button class="btn sm" data-act="phRep" data-k="print">🖨 Xem / In (PDF)</button><button class="btn sm ghost" data-act="phRep" data-k="word">⬇ Word</button><button class="btn sm ghost" data-act="phRep" data-k="xlsx">⬇ Excel</button></div>
+    <p class="tiny muted">Gồm: mẫu nhận theo dự án và nhóm vật liệu, mẫu không đạt, mẫu đến hạn chưa có kết quả, hiệu chuẩn, thiết bị sắp đến hạn, điều chuyển, chứng chỉ nhân sự, thanh toán – chỉ những mục bạn có quyền xem.</p>`));
+  if (C.isAdmin() || !C.ONLINE()) {
+    const st = [['Nhập thông tin PTN (số quyết định, hạn công nhận)', !!(H.info?.soQD && H.info?.ngayHetHan), 'phEdit'],
+      ['Nhập danh sách nhân sự', staffData().list.length > 0, 'staff'], ['Nhập danh mục phép thử', equipData().cat.length > 0, 'equip'],
+      ['Nhập danh sách thiết bị', equipData().list.length > 0, 'equip'], ['Nhập đơn giá hợp đồng', Object.keys(paymentsData().prices || {}).length > 0, 'pay'],
+      ['Cấp vai trò PTN cho người dùng', null, 'settings']];
+    const done = st.filter(x => x[1]).length;
+    if (done < st.length - 1) grid.unshift(card(`🚀 Bắt đầu nhanh (${done}/${st.length - 1})`, '', `<ol class="ph-steps">${st.map(([t, ok, go]) => `<li class="${ok ? 'ok' : ''}">${ok ? '✅' : ok === null ? '👉' : '⬜'} <a href="#" data-act="${go === 'phEdit' ? 'phEdit' : 'phGo'}" data-k="${go}">${t}</a></li>`).join('')}</ol><p class="tiny muted">Khung này tự ẩn khi đã nhập đủ các bước.</p>`));
+  }
   out.push(`<div class="ph-grid">${grid.join('')}</div>`);
   host.innerHTML = out.join('');
 }
@@ -106,6 +119,7 @@ function editInfo() {
 export function ptnHomeClick(a) {
   const k = a.dataset.act; if (!/^ph/.test(k)) return false;
   if (k === 'phGo') { C.setTab(a.dataset.k); return true; }
-  if (k === 'phEdit') { if (C.isAdmin()) editInfo(); return true; }
+  if (k === 'phEdit') { if (C.isAdmin() || !C.ONLINE()) editInfo(); return true; }
+  if (k === 'phRep') { const m = C.$('#phRm')?.value || H.rm, p = C.$('#phRp')?.value || ''; H.rm = m; H.rp = p; if (!m) { C.toast('Chọn tháng.'); return true; } (a.dataset.k === 'word' ? reportWord : a.dataset.k === 'xlsx' ? reportXlsx : reportPrint)(m, p); return true; }
   return false;
 }
