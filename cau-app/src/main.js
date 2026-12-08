@@ -8,6 +8,7 @@ import {
 } from './data.js';
 import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num } from './logic.js';
 import { LAYERS, TCOL, RCOL, STATE_COL } from './viz-consts.js';
+import { initDataTables } from './datatable.ts';
 import { initShell, shellSync, shellBell, uiCardHTML } from './shell.ts';
 import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts';
 import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
@@ -3709,6 +3710,7 @@ function bootUI() {
   setTimeout(() => checkNewWarnings(0), 2500);
   initShell({ setTab: t => setTab(t), tab: () => tab, redCount: () => { try { return can('tasks.r') ? openRedCount() : 0; } catch (e) { return 0; } }, canTasks: () => can('tasks.r') });
   viewer = lazyBridgeViewer(onPick, LAYERS); prefetch3d();
+  initDataTables();
   apply3D();
   UNDO.snap = progSnap(); undoBtn();
   viewer.setColors(S.project.colors);

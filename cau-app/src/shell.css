@@ -126,3 +126,16 @@ body.shell .top .btn.ghost{height:36px;border-radius:10px}
 :root[data-theme=dark] .kpi.bad{background:#2a1212;border-color:#5b1d1d}
 :root[data-theme=dark] .kpi.warn{background:#2a2008;border-color:#5a4512}
 :root[data-theme=dark] .filters{color:var(--text)}
+/* bảng dữ liệu dùng chung (datatable.ts) */
+th.dt-th{cursor:pointer;user-select:none;white-space:nowrap}
+th.dt-th:hover{color:var(--accent)}
+th.dt-th::after{content:'↕';opacity:.25;font-size:.85em;margin-left:4px}
+th.dt-asc::after{content:'▲';opacity:.9;color:var(--accent)}th.dt-desc::after{content:'▼';opacity:.9;color:var(--accent)}
+.dt-count{font-size:11.5px;color:var(--muted);margin:4px 2px 0;text-align:right}
+.tbl-wrap table.grid thead th{position:sticky;top:0;z-index:2}
+/* thanh công cụ thống nhất: tìm kiếm · bộ lọc · (khoảng trống) · nút thao tác; nút "＋" nổi bật */
+body.shell .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+body.shell .filters input[type=search]{min-width:240px;padding-left:30px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:9px 50%;border-radius:9px;height:36px}
+body.shell .filters select{height:36px;border-radius:9px}
+body.shell .filters .btn{height:36px;border-radius:9px}
+@media (max-width:640px){body.shell .filters input[type=search]{min-width:0;flex:1 1 100%}}
