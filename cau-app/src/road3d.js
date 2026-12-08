@@ -8,7 +8,8 @@ import { fmtKm, mergeSegs, minusSegs } from './tunnel.js';
 import { routeXY, routeSamples, ROUTE_CH0, ROUTE_CH1, UNDERPASSES, INTERCHANGES, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, ctrTracked, ctrName, ctrIntervals } from './route.js';
 
 // màu các lớp kết cấu đường (dưới → trên)
-export const RCOL = { hco: '#6d4c41', k90: '#e53935', k95: '#fb8c00', k98: '#fdd835', cpdd: '#1e40af', ctb: '#00a99d', btn: '#111827' };
+import { RCOL, STATE_COL } from './viz-consts.js';
+export { RCOL, STATE_COL };
 // mặt cắt minh họa (m): y = 0 là mặt đất tự nhiên; mái taluy 1:1,5
 const SEC = {
   hco: [-0.3, 0, 'emb'], k90: [0, 1.5, 'emb'], k95: [1.5, 2.3, 'emb'], k98: [2.3, 2.8, 'emb'],
@@ -51,7 +52,6 @@ function sprite(text, { size = 28, color = '#0b3b66', bg = 'rgba(255,255,255,.93
 // ---------------------------------------------------------------- TOÀN TUYẾN (mặt bằng theo bình đồ)
 // thứ tự "mức hoàn thành" của 1 đoạn hầm: hạng mục làm sau cùng đã có
 const TUN_ORDER = ['exc', 'shot', 'wp', 'lining', 'ctb', 'btmd'];
-export const STATE_COL = { none: '#c3cbd4', ...TCOL, exc: '#6e7681', shot: '#8e7cc3' };
 export class RouteViewer extends TunnelViewer {
   constructor(onPick) {
     super(onPick);

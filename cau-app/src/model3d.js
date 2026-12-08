@@ -4,11 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const mergeGeoms = (arr) => { const n = arr.map(g => g.index ? g.toNonIndexed() : g); n.forEach(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); }); return mergeGeometries(n, false); };
 
-export const LAYERS = [
-  ['pile', 'Cọc khoan nhồi'], ['cap', 'Bệ'], ['body', 'Thân mố, trụ (3 đốt)'], ['capbeam', 'Xà mũ'],
-  ['girder', 'Dầm đã lắp'], ['deck', 'Bản mặt cầu'], ['yard', 'Bãi đúc dầm'],
-  ['checks', 'Đánh dấu siêu âm / PDA / khoan mùn'], ['labels', 'Nhãn mố, trụ, nhịp'], ['pileLabels', 'Nhãn tên cọc'], ['grid', 'Lưới nền'],
-];
+import { LAYERS } from './viz-consts.js';
+export { LAYERS };
 
 export class BridgeViewer {
   constructor(onPick) {

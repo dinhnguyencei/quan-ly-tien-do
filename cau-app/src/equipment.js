@@ -227,8 +227,8 @@ async function receive(id) {
 }
 function printWin(title, body) {
   const w = window.open('', '_blank'); if (!w) { C.toast('Trình duyệt chặn cửa sổ in – cho phép cửa sổ bật lên.'); return; }
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:'Times New Roman',serif;margin:18mm;font-size:13pt;color:#000}h2{text-align:center;margin:6px 0}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #000;padding:4px 6px;font-size:12pt}.hd{display:flex;justify-content:space-between;font-size:12pt}.sg{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:24px}.sg div{min-height:90px}.qrs{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm}.qr{border:1px dashed #555;padding:4mm;text-align:center;font-family:Arial,sans-serif;font-size:10pt;break-inside:avoid}.qr b{display:block;font-size:12pt}@page{size:A4}</style></head><body>${body}<script>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:'Times New Roman',serif;margin:18mm;font-size:13pt;color:#000}h2{text-align:center;margin:6px 0}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #000;padding:4px 6px;font-size:12pt}.hd{display:flex;justify-content:space-between;font-size:12pt}.sg{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:24px}.sg div{min-height:90px}.qrs{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm}.qr{border:1px dashed #555;padding:4mm;text-align:center;font-family:Arial,sans-serif;font-size:10pt;break-inside:avoid}.qr b{display:block;font-size:12pt}@page{size:A4}</style></head><body>${body}</body></html>`);
+  w.document.close(); printLater(w);
 }
 function printTransfer(t) {
   const org = C.org();
@@ -350,3 +350,5 @@ export const equipEnsure = () => { if (!C) return; if (can('equip.r')) load(); e
 export const equipShowTransfers = () => { EQ.view = 'transfers'; };
 export { locName };
 export { openEquip };
+// in sau khi trang in đã dựng xong – gọi từ trang mẹ để tương thích Content-Security-Policy (không dùng script nội tuyến)
+function printLater(w) { setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 350); }

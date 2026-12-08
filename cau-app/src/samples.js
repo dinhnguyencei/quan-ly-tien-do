@@ -197,8 +197,8 @@ function printResult(id) {
   <table><tr><th>Chỉ tiêu</th><th>Tiêu chuẩn</th><th>Lần thử</th><th>Ngày thử</th><th>Kết quả</th><th>Đánh giá</th></tr>${(s.chiTieu || []).map(i => catOf(i)).filter(Boolean).flatMap(c => planOf(s).map(([a, d], k) => `<tr>${k ? '' : `<td rowspan="${planOf(s).length}">${esc(c.chiTieu)}</td><td rowspan="${planOf(s).length}">${esc(c.tieuChuan.split(';')[0])}</td>`}<td>${a === '_' ? '' : a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td>${esc(s.kq?.[a]?.giaTri || '')}</td><td>${s.kq?.[a]?.dat === true ? 'Đạt' : s.kq?.[a]?.dat === false ? 'Không đạt' : ''}</td></tr>`)).join('')}</table>
   <p><b>Kết luận:</b> ${s.ketLuan === 'dat' ? 'Mẫu ĐẠT yêu cầu.' : s.ketLuan === 'kd' ? 'Mẫu KHÔNG ĐẠT yêu cầu.' + (s.xuLy ? ' Biện pháp xử lý: ' + esc(s.xuLy) : '') : '…'}</p>
   <p style="font-size:10.5pt"><i>Kết quả chỉ có giá trị trên mẫu thử. Quét mã QR để tra cứu phiếu trên hệ thống.</i></p>
-  <div class="sg"><div><b>Thí nghiệm viên</b><br><br><br><br>${esc(tnv?.hoTen || '')}</div><div><b>Kiểm tra</b></div><div><b>Phụ trách PTN</b><br><br><br><br>${esc(s.nguoiDuyet || '')}</div></div><script>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+  <div class="sg"><div><b>Thí nghiệm viên</b><br><br><br><br>${esc(tnv?.hoTen || '')}</div><div><b>Kiểm tra</b></div><div><b>Phụ trách PTN</b><br><br><br><br>${esc(s.nguoiDuyet || '')}</div></div></body></html>`);
+  w.document.close(); printLater(w);
 }
 function exportXlsx() {
   const rows = [['SỔ NHẬN MẪU – PHÒNG THÍ NGHIỆM LAS-XD 58.042'], [`Ngày xuất ${C.fmtDate(today())}`], [], ['Mã mẫu', 'Dự án', 'Hạng mục', 'Cấu kiện', 'Vị trí', 'Loại mẫu', 'Chỉ tiêu', 'Ngày lấy', 'Lịch thử', 'Kết quả', 'TNV', 'Thiết bị', 'Trạng thái', 'Kết luận', 'Biện pháp xử lý'],
@@ -223,3 +223,5 @@ export function samplesChange(t) { const m = { smProj: 'proj', smGrp: 'grp', smS
 export function samplesInput(t) { if (t.id !== 'smQ') return false; SM.q = t.value; const p = t.selectionStart; C.rerender('samples'); const n = C.$('#smQ'); if (n) { n.focus(); n.setSelectionRange(p, p); } return true; }
 export const samplesData = () => SM;
 export { openSample };
+// in sau khi trang in đã dựng xong – gọi từ trang mẹ để tương thích Content-Security-Policy (không dùng script nội tuyến)
+function printLater(w) { setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 350); }

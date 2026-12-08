@@ -62,9 +62,9 @@ function html(m, pid, forWord) {
   <h1>BÁO CÁO HOẠT ĐỘNG PHÒNG THÍ NGHIỆM ${mLabel(m).toUpperCase()}</h1><p class="c">${pid ? 'Dự án: ' + esc(C.projName(pid)) : 'Toàn phòng thí nghiệm'} · Lập ngày ${C.fmtDate(C.todayISO())}</p>
   ${S.map(s => `<h2>${esc(s.title)}</h2>${s.note ? `<p class="note"><i>${esc(s.note)}</i></p>` : ''}${s.rows.length ? `<table><tr>${s.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${s.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>` : ''}`).join('')}
   ${S.length ? '' : '<p>Bạn chưa có quyền xem mục nào của báo cáo.</p>'}
-  <table class="hd sg"><tr><td>NGƯỜI LẬP</td><td>TRƯỞNG PHÒNG THÍ NGHIỆM<br><br><br><br><br>${esc(i.truongPTN)}</td></tr></table>${forWord ? '' : '<script>setTimeout(()=>print(),300)<\/script>'}</body></html>`;
+  <table class="hd sg"><tr><td>NGƯỜI LẬP</td><td>TRƯỞNG PHÒNG THÍ NGHIỆM<br><br><br><br><br>${esc(i.truongPTN)}</td></tr></table></body></html>`;
 }
-export function reportPrint(m, pid) { const w = window.open('', '_blank'); if (!w) { C.toast('Trình duyệt chặn cửa sổ in.'); return; } w.document.write(html(m, pid, false)); w.document.close(); }
+export function reportPrint(m, pid) { const w = window.open('', '_blank'); if (!w) { C.toast('Trình duyệt chặn cửa sổ in.'); return; } w.document.write(html(m, pid, false)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 350); }
 export function reportWord(m, pid) {
   const blob = new Blob(['﻿', html(m, pid, true).replace('<html lang="vi">', '<html lang="vi" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">')], { type: 'application/msword' });
   C.download(`bao-cao-PTN_${m}${pid ? '_' + C.projShort(pid).replace(/\W+/g, '') : ''}.doc`, blob);

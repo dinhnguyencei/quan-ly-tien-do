@@ -1,0 +1,22 @@
+# Security headers cho Cloudflare Pages (gói Free) – tệp này được chép nguyên vào dist/ khi build.
+# Cloudflare Pages đọc tệp _headers ở thư mục gốc của bản triển khai. Kiểm tra: https://securityheaders.com
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com; frame-src https://tien-do-9-cau.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  X-Frame-Options: DENY
+
+# Tệp có mã băm trong tên: lưu lâu, không bao giờ đổi nội dung
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Trang, cấu hình, service worker: luôn kiểm tra bản mới
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/cau-config.js
+  Cache-Control: no-cache

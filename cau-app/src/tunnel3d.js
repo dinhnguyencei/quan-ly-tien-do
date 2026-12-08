@@ -15,7 +15,8 @@ function setSection(sec = {}) {
   Y_FILL = Y_CTB0 = YB + 0.08; Y_CTB1 = Y_CTB0 + ctb; Y_BT1 = Y_CTB1 + bt;
   ROAD_HW = sec.roadHW || 3.75; WALK_W = sec.walk || 0.75; WALK_H = 0.30;
 }
-export const TCOL = { lining: '#d62828', wp: '#0f8b8d', ctb: '#c9a227', btmd: '#3b4250', none: '#b8c1cb', shot: '#9aa6b2', shotOn: '#8e7cc3', exc: '#6e7681', walk: '#d9dee5', fill: '#b59b76' };
+import { TCOL } from './viz-consts.js';
+export { TCOL };
 
 // đường biên trong của mặt cắt (từ chân tường phải → đỉnh → chân tường trái), lệch ra ngoài một khoảng off
 function contour(off, n = 34) {

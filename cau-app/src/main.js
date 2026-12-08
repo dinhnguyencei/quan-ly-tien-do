@@ -1,17 +1,18 @@
+import './style.css';
 import {
   APP_VERSION, CATS, CAT_NAME, STATUS, DOC_STATUS, SRC_LABEL, BRIDGE_IDS,
   defaultBridge, defaultBridges, defaultProject, defaultPileTests, sampleData, buildComponents, uid, pileNames, pileRangeText, saSecOf, pileFmtNames, bodySegs,
   setBridgeIds, DEFAULT_IDS, pileTestsFor,
 } from './data.js';
 import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num } from './logic.js';
-import { BridgeViewer, LAYERS } from './model3d.js';
+import { LAYERS, TCOL, RCOL, STATE_COL } from './viz-consts.js';
+import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts';
+import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
 import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDING } from './cloud.js';
 import qrcode from 'qrcode-generator';
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
-import { TunnelViewer, TCOL } from './tunnel3d.js';
-import { RoadViewer, RouteViewer, RCOL, STATE_COL } from './road3d.js';
 import { initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff } from './staff.js';
 import { initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, locName as eqLocName } from './equipment.js';
 import { initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData } from './samples.js';
@@ -184,7 +185,7 @@ function setTab(t) {
   else if (t === 'table') $('#host-table').appendChild(v);
   viewer.resize();
   if (t === 't3d' && TV) { TV.attach($('#host-t3d')); }
-  if (t === 'route') routeAttach();
+  if (t === 'route' && M3.road) routeAttach();
   render();
   try { localStorage.setItem('cau-tab', t); } catch (e) { }
 }
@@ -1427,7 +1428,9 @@ const TUNIT = { wp: 'm', lining: 'm', ctb: 'm', btmd: 'm' };
 let TVt = null, TVr = null;
 function tunnelBuild() {
   const pick = code => { TSEL = code; TV.update(TST, TSEL); if (tab === 't3d') renderT3DSide(); };
-  if (ROADK()) TV = TVr ||= new RoadViewer(pick); else TV = TVt ||= new TunnelViewer(pick);
+  const need = ROADK() ? 'road' : 'tunnel';
+  if (!M3[need]) { load3d(need).then(() => { tunnelBuild(); if (tab === 't3d') render(); }).catch(() => toast('Không tải được mô hình 3D – kiểm tra kết nối mạng.')); return; }
+  if (ROADK()) TV = TVr ||= new M3.road.RoadViewer(pick); else TV = TVt ||= new M3.tunnel.TunnelViewer(pick);
   if (TV) TV.ctrOn = CTR_ON();
   apply3D();
   // ống hầm song song (Hầm An Khê: hầm trái / hầm phải) – vẽ cùng khung, cách tim theo cfg.gap
@@ -1602,11 +1605,12 @@ function routeData() {
   return { road, tunnels, tgroups, bridges };
 }
 function routeAttach() {
-  if (!RV) { RV = new RouteViewer(ud => { RSEL = ud; renderRouteSide(); }); let own = ''; try { own = localStorage.getItem('rBase') || ''; } catch (e) { } RV.base = RW.base = own || V3().base; if (V3().labels === 'off') RV.layers.labels = false; RV.ctrOn = CTR_ON(); RV.ctrMode = RW.cm; RV.ctrFilter = RW.cf; apply3D(); RV.build(routeData()); }
+  if (!RV) { RV = new M3.road.RouteViewer(ud => { RSEL = ud; renderRouteSide(); }); let own = ''; try { own = localStorage.getItem('rBase') || ''; } catch (e) { } RV.base = RW.base = own || V3().base; if (V3().labels === 'off') RV.layers.labels = false; RV.ctrOn = CTR_ON(); RV.ctrMode = RW.cm; RV.ctrFilter = RW.cf; apply3D(); RV.build(routeData()); }
   RV.attach($('#host-route'));
 }
 let RSIG = '';
 function renderRoute() {
+  if (!M3.road) { const h = $('#host-route'); if (h && !h.querySelector('canvas')) h.innerHTML = '<p class="muted" style="padding:24px">Đang tải mô hình 3D…</p>'; load3d('road').then(() => { if (h) h.innerHTML = ''; if (tab === 'route') render(); }).catch(() => toast('Không tải được mô hình 3D – kiểm tra kết nối mạng.')); return; }
   const fresh = !RV;
   routeAttach();
   const d = routeData();
@@ -2266,7 +2270,7 @@ async function backupAll() {
     const col = async n => (await CLOUD.getCol(n).catch(e => ({ error: e.message })));
     out.collections = { users: await col('users'), invites: await col('invites'), meta: await col('meta'), logs: await col('logs'), samples: await col('samples'), payments: await col('payments'), prices: await col('prices'), tasks: await col('tasks'), staff: await col('staff'), assignments: await col('assignments'), auditLogs: await col('auditLogs'), equipment: await col('equipment'), calibrations: await col('calibrations'), equipmentTransfers: await col('equipmentTransfers'), testCatalog: await col('testCatalog') };
     if (Array.isArray(out.collections.staff)) { out.collections.staffPrivate = {}; for (const x of out.collections.staff) out.collections.staffPrivate[x.id] = await CLOUD.get(`staff/${x.id}/private/info`).catch(() => null); }
-    download(`sao-luu-tat-ca-du-an_${todayISO()}.json`, JSON.stringify(out, null, 1), 'application/json');
+    if (!await saveBackupFile(`sao-luu-tat-ca-du-an_${todayISO()}`, out, 'all-projects')) return;
     toast(`Đã sao lưu ${Object.keys(out.projects).length} dự án`);
   } catch (e) { alert('Không sao lưu được: ' + (AUTH_ERR[e.code] || e.message)); }
 }
@@ -2277,6 +2281,8 @@ function settingsExtras() {
     extra.innerHTML = warnCardHTML() + v3dCardHTML() + (!TUNP() && !LIN() && NB() > 1 ? copyCardHTML() : '') + ctrCatCardHTML();
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
+    if (dataCard) { let lb = null; try { lb = JSON.parse(localStorage.getItem('cau-last-backup') || 'null'); } catch (e) { } const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
+      dataCard.insertAdjacentHTML('beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`); }
     if (dataCard && ONLINE && isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button>`);
   }
   const cards = [...grid.children].filter(c => c.classList.contains('card'));
@@ -2531,17 +2537,36 @@ function doExport(kind) {
   sheets.push({ name: 'Thi nghiem coc', rows: tests, widths: [18, 8, 10, 12, 14, 14, 14, 10, 12, 12, 18, 24, 14, 24] });
   download(`tien-do-9-cau-QNPK_${stamp}.xlsx`, toXLSX(sheets));
 }
-function backup() {
-  download(`sao-luu-tien-do-9-cau_${todayISO()}.json`, JSON.stringify({ app: 'cau-tien-do', version: APP_VERSION, exportedAt: new Date().toISOString(), ...S }, null, 1), 'application/json');
-  toast('Đã tạo tệp sao lưu JSON');
+// v5.34 – sao lưu có mã hóa bằng mật khẩu (AES-GCM, src/crypto.ts); file cũ không mã hóa vẫn khôi phục được
+async function saveBackupFile(name, obj, kind) {
+  const pw = await askPassword('set', 'Mã hóa file sao lưu', 'File sao lưu chứa toàn bộ dữ liệu (có thể gồm thông tin nhân sự, giá trị thanh toán). Đặt mật khẩu để chỉ người biết mật khẩu mở được.');
+  if (pw === null) return false;
+  const meta = { kind, version: APP_VERSION, exportedAt: new Date().toISOString() };
+  const body = pw ? await encryptJSON(obj, pw, meta) : obj;
+  download(`${name}${pw ? '_mahoa' : ''}.json`, JSON.stringify(body, null, pw ? 0 : 1), 'application/json');
+  try { localStorage.setItem('cau-last-backup', JSON.stringify({ at: meta.exportedAt, kind, enc: !!pw })); } catch (e) { }
+  return true;
+}
+async function backup() {
+  if (await saveBackupFile(`sao-luu-tien-do_${todayISO()}`, { app: 'cau-tien-do', version: APP_VERSION, exportedAt: new Date().toISOString(), ...S }, 'project')) toast('Đã tạo tệp sao lưu');
 }
 function restore(file) {
   const fr = new FileReader();
-  fr.onload = () => {
+  fr.onload = async () => {
     try {
-      const d = JSON.parse(fr.result);
+      let d = JSON.parse(fr.result);
+      if (isEncrypted(d)) {
+        let ok = false;
+        for (let k = 0; k < 3 && !ok; k++) {
+          const pw = await askPassword('ask', 'Mở file sao lưu đã mã hóa', `${d.exportedAt ? 'Tạo lúc ' + new Date(d.exportedAt).toLocaleString('vi-VN') + '. ' : ''}${k ? 'Sai mật khẩu – thử lại.' : ''}`);
+          if (pw === null) return;
+          try { d = await decryptJSON(d, pw); ok = true; } catch (e) { if (k === 2) throw e; }
+        }
+      }
+      if (d.kind === 'all-projects') throw new Error('Đây là file sao lưu TẤT CẢ dự án (bản online). File này dùng để lưu trữ / khôi phục bởi Quản trị trên Firebase, không khôi phục vào một dự án được.');
       if (!d.bridges && !d.config) throw new Error('Tệp không đúng định dạng sao lưu của ứng dụng.');
-      if (!confirm(`Khôi phục dữ liệu từ tệp sao lưu ${d.exportedAt ? new Date(d.exportedAt).toLocaleString('vi-VN') : ''}?\nDữ liệu hiện tại trên thiết bị sẽ bị thay thế.`)) return;
+      const nb = Object.keys(d.bridges || {}).length;
+      if (!confirm(`Khôi phục dữ liệu từ tệp sao lưu?\n• Tạo lúc: ${d.exportedAt ? new Date(d.exportedAt).toLocaleString('vi-VN') : 'không rõ'} · phiên bản ${d.version || '?'}\n• Dự án: ${d.project?.projectName || '?'} · ${nb} hạng mục\n\nDữ liệu hiện tại trên thiết bị sẽ bị thay thế.`)) return;
       S = migrate(d); compCache.clear(); viewer.setColors(S.project.colors); fillBridgeSel(); useBridge(S.active); persist(); toast('Đã khôi phục dữ liệu');
     } catch (e) { alert('Không khôi phục được: ' + e.message); }
   };
@@ -2870,7 +2895,7 @@ function bind() {
       case 'uninvite': if (confirm('Xóa lời mời ' + a.dataset.id + '? (không ảnh hưởng tài khoản đã đăng nhập)')) CLOUD.del('invites/' + a.dataset.id).catch(e => toast(AUTH_ERR[e.code] || e.message)); break;
       case 'qr': showQR(); break;
       case 'copyLink': navigator.clipboard?.writeText(appLink()).then(() => toast('Đã sao chép link'), () => toast(appLink())); break;
-      case 'printQR': { const w = window.open('', '_blank'); if (!w) { toast('Trình duyệt chặn cửa sổ in'); break; } w.document.write(`<html><head><meta charset="utf-8"><title>Mã QR – Quản lý tiến độ</title></head><body style="font-family:Arial;text-align:center;padding:40px"><img src="${$('#hdrLogo').src}" style="height:90px"><h2>QUẢN LÝ TIẾN ĐỘ – ${esc((S.project.shortName || S.project.projectName).toUpperCase())}</h2><div style="width:340px;margin:20px auto">${$('.qr').innerHTML}</div><p style="font-size:20px">Quét mã → <b>Đăng nhập bằng Google</b> → nhập tiến độ</p><p>${esc(appLink())}</p><p style="color:#666">LAS-XD 58.042 · Công ty CP TVXD Hoàng Long</p><script>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close(); break; }
+      case 'printQR': { const w = window.open('', '_blank'); if (!w) { toast('Trình duyệt chặn cửa sổ in'); break; } w.document.write(`<html><head><meta charset="utf-8"><title>Mã QR – Quản lý tiến độ</title></head><body style="font-family:Arial;text-align:center;padding:40px"><img src="${$('#hdrLogo').src}" style="height:90px"><h2>QUẢN LÝ TIẾN ĐỘ – ${esc((S.project.shortName || S.project.projectName).toUpperCase())}</h2><div style="width:340px;margin:20px auto">${$('.qr').innerHTML}</div><p style="font-size:20px">Quét mã → <b>Đăng nhập bằng Google</b> → nhập tiến độ</p><p>${esc(appLink())}</p><p style="color:#666">LAS-XD 58.042 · Công ty CP TVXD Hoàng Long</p></body></html>`); w.document.close(); printLater(w); break; }
       case 'logout': if (confirm('Đăng xuất khỏi tài khoản này?')) CLOUD.signOut().then(() => location.reload()); break;
       case 'fbSave': try { const c = parseConfigSnippet($('#fbCfg').value); localStorage.setItem('cau-fb-config', JSON.stringify(c)); toast('Đã lưu cấu hình – đang kết nối…'); setTimeout(() => location.reload(), 600); } catch (e) { alert(e.message); } break;
       case 'fbFile': { let c = null; try { c = ONLINE ? (window.CAU_FIREBASE_CONFIG?.apiKey ? window.CAU_FIREBASE_CONFIG : JSON.parse(localStorage.getItem('cau-fb-config'))) : parseConfigSnippet($('#fbCfg').value); } catch (e) { alert(e.message); break; }
@@ -3357,7 +3382,7 @@ function hideAuth() { $('#authScreen').hidden = true; document.body.classList.re
 
 async function startOnline(cfg) {
   ONLINE = true;
-  CLOUD = createBackend(cfg);
+  CLOUD = await createBackend(cfg);
   document.body.classList.add('online');
   $('#authScreen').addEventListener('click', async e => {
     const a = e.target.closest('[data-auth]'); if (!a) return; e.preventDefault();
@@ -3678,7 +3703,7 @@ async function init() {
 function bootUI() {
   $('#viewDate').value = D;
   setTimeout(() => checkNewWarnings(0), 2500);
-  viewer = new BridgeViewer(onPick);
+  viewer = lazyBridgeViewer(onPick, LAYERS); prefetch3d();
   apply3D();
   UNDO.snap = progSnap(); undoBtn();
   viewer.setColors(S.project.colors);
@@ -3753,3 +3778,5 @@ init();
   btn.onclick = async () => { if (!ev) return; ev.prompt(); const r = await ev.userChoice.catch(() => null); if (r?.outcome !== 'accepted') localStorage.setItem('pwa-no', '1'); btn.hidden = true; ev = null; };
   addEventListener('appinstalled', () => { btn.hidden = true; toast('Đã cài ứng dụng.'); });
 })();
+// in sau khi trang in đã dựng xong – gọi từ trang mẹ để tương thích Content-Security-Policy (không dùng script nội tuyến)
+function printLater(w) { setTimeout(() => { try { w.focus(); w.print(); } catch (e) { } }, 350); }
