@@ -1,0 +1,267 @@
+// Tự tách từ main.js (v5.38 – GĐ4) bằng công cụ split.mjs: chỉ tải khi mở tab tương ứng.
+// Tham chiếu tới biến / hàm còn ở main.js đi qua đối tượng E (getter/setter), giữ nguyên hành vi.
+import { pileNames, pileRangeText, bodySegs, saSecOf, BRIDGE_IDS, APP_VERSION } from './data.js';
+import { todayISO } from './logic.js';
+import { AUTH_ERR } from './cloud.js';
+import { uiCardHTML } from './shell.ts';
+let E = null;
+export function init(env) { E = env; }
+function renderSettings() {
+  renderSettings0();
+  settingsExtras();
+}
+function renderSettings0() {
+  if (E.TUNP() || E.LIN()) {
+    E.renderTunnelSettings();
+    return;
+  }
+  const c = E.CF,
+    G = E.S.project.global;
+  const pend = [];
+  if (c.widthSrc === 'minhhoa') pend.push('Bề rộng cầu / đơn nguyên');
+  if (c.girdersSrc === 'minhhoa') pend.push('Số phiến dầm/nhịp');
+  c.supports.forEach(s => {
+    if (s.src.H === 'minhhoa') pend.push(`Chiều cao ${s.kind === 'abutment' ? 'mố' : 'trụ'} ${s.id}`);
+    if (s.src.L === 'minhhoa') pend.push(`Chiều dài cọc ${s.id}`);
+  });
+  c.spans.forEach(s => s.src === 'minhhoa' && pend.push(`Chiều dài nhịp ${s.id}`));
+  const GL = {
+    girderH: 'Chiều cao dầm (m)',
+    capBeamH: 'Chiều cao xà mũ trụ (m)',
+    capBeamL: 'Bề rộng xà mũ theo dọc cầu (m)',
+    pileCapH: 'Chiều dày bệ (m)',
+    topLevel: 'Cao độ đỉnh xà mũ trong mô hình (m)'
+  };
+  if (E.ONLINE && !E.isAdmin()) {
+    E.$('#tab-settings').innerHTML = `<div class="set-grid">${E.onlineSettingsHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
+      <div class="btns"><button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="backup">💾 Tải bản sao JSON</button></div></div></div>`;
+    return;
+  }
+  E.$('#tab-settings').innerHTML = `<div class="set-grid">${E.onlineSettingsHTML()}
+  ${E.importCardHTML()}
+  ${E.projectCardHTML()}
+    <h3 style="margin-top:14px">Màu trạng thái</h3>
+    <div class="colors">${[['done', 'Đã thi công'], ['tested', 'Cọc đã thí nghiệm'], ['none', 'Chưa thi công'], ['cast', 'Dầm đã đúc – tại bãi']].map(([k, n]) => `<label class="clr"><input type="color" data-color="${k}" value="${E.S.project.colors[k]}"> ${n}</label>`).join('')}</div>
+    <button class="btn ghost sm" data-act="resetColors">Khôi phục màu mặc định</button></div>
+  <div class="card"><h3>Trọng số tính % hoàn thành</h3>
+    <div class="row3">${Object.entries(E.S.weights).map(([k, v]) => `<label>${E.WEIGHT_LABELS[k]}<input type="number" min="0" data-w="${k}" value="${v}"></label>`).join('')}</div>
+    <div class="small muted">Tổng: ${Object.values(E.S.weights).reduce((a, b) => a + (+b || 0), 0)} (tự chuẩn hóa). Áp dụng cho cả ${E.NB()} cầu. <button class="btn ghost xs" data-act="resetWeights">Khôi phục mặc định</button></div>
+    <h3 style="margin-top:14px">Kích thước chung (minh họa, cả ${E.NB()} cầu)</h3>
+    <div class="row3">${Object.entries(G).map(([k, v]) => `<label>${GL[k]}<input type="number" step="any" data-g="${k}" value="${v}"></label>`).join('')}</div></div>
+  <div class="card wide"><h3>${E.esc(c.name)} – ${E.esc(c.km)}</h3>
+    <div class="row3">
+      <label>Tên cầu<input data-cf="name" value="${E.esc(c.name)}"></label>
+      <label>Lý trình<input data-cf="km" value="${E.esc(c.km)}"></label>
+      <label>Bề rộng ${c.split ? '1 đơn nguyên' : 'mặt cầu'} (m) ${E.srcBadge(c.widthSrc)}<input type="number" step="0.1" data-cf="lineWidth" value="${c.lineWidth}"></label>
+      ${Object.entries(c.girders).map(([side, n]) => `<label>Số phiến dầm/nhịp${side ? side === 'T' ? ' – đơn nguyên trái' : ' – đơn nguyên phải' : ''} ${E.srcBadge(c.girdersSrc)}<input type="number" min="1" data-gside="${side}" value="${n}"></label>`).join('')}
+      <label>Loại dầm (hình minh họa)<select data-cf="girderType">${[['I', 'Dầm I'], ['superT', 'Dầm Super T'], ['box', 'Dầm hộp / bản rỗng lớn'], ['slab', 'Dầm bản (nhỏ)']].map(([k, n]) => `<option value="${k}" ${k === c.girderType ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    </div>
+    <p class="small muted">Ghi chú số dầm theo bảng: ${E.esc(c.girderNote)}. Đổi số phiến dầm sẽ tạo lại danh sách dầm của cầu.</p>
+    <h4>Mố, trụ và cọc khoan nhồi</h4>
+    <div class="pn-bar"><b>Cách đặt tên cọc cả cầu:</b>
+      <select data-pn="mode"><option value="cont" ${E.PN.mode === 'cont' ? 'selected' : ''}>Cách 1 – Tịnh tiến (M1-C1…C5; T1-C6…C10)</option><option value="per" ${E.PN.mode === 'per' ? 'selected' : ''}>Cách 2 – Theo STT từng mố/trụ (M1-C1…C5; T1-C1…C5)</option></select>
+      <label class="pn-tpl">Mẫu tiền tố <input data-pn="tpl" value="${E.esc(E.PN.tpl)}" style="width:90px" title="{MT} = tên mố/trụ (M1, T1, T1-T…). VD: {MT}-C → M1-C1; C → C1; {MT}-CKN → M1-CKN1"></label>
+      <span class="small muted" id="pnPrev">Xem trước: ${E.esc(E.pileSchemePreview(c))}</span>
+      <button class="btn sm" data-act="pnApply">Áp dụng cho cả cầu</button></div>
+    <div class="tbl-wrap"><table class="grid compact">
+    <thead><tr><th>Mố/trụ</th><th>Số cọc</th><th>Tên cọc <span class="muted small">(sửa tên cọc đầu tiên)</span></th><th>Đường kính (m)</th><th>Chiều dài cọc dự kiến (m)</th><th>Nguồn</th><th>Chiều cao thân (m)</th><th>Nguồn</th><th>Số đốt thân</th><th>Mặt cắt SA/cọc</th><th>Cọc thử PDA</th></tr></thead>
+    <tbody>${c.supports.map((s, i) => `<tr><td><b>${s.id}</b></td><td>${s.piles} ${E.srcBadge(s.src.piles)}</td><td class="small pnm"><input data-pfmt="${i}" value="${E.esc(s.pileFmt || pileNames(s)[0] || '')}" title="Tên cọc đầu tiên – cụm số cuối là số thứ tự tăng dần" style="width:92px"><div class="tiny muted">${E.esc(pileRangeText(s))}</div></td>
+      <td><input type="number" step="0.1" data-s="${i}" data-k="d" value="${s.d}" style="width:70px"></td>
+      <td><input type="number" step="0.1" data-s="${i}" data-k="L" value="${s.L}" style="width:80px"></td><td>${E.srcBadge(s.src.L)}</td>
+      <td><input type="number" step="0.1" data-s="${i}" data-k="H" value="${s.H}" style="width:80px"></td><td>${E.srcBadge(s.src.H)}</td>
+      <td><input type="number" min="1" max="12" step="1" data-s="${i}" data-k="segs" value="${bodySegs(s)}" style="width:56px" title="Số đốt đổ bê tông thân ${s.kind === 'abutment' ? 'mố' : 'trụ'} (đốt 1 ở dưới)"></td>
+      <td><select data-s="${i}" data-k="saSec">${[3, 4, 6].map(n => `<option ${saSecOf(E.S.active, s) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+      <td class="c nw">${(() => {
+    const on = E.pdaSupportsOf(c).has(s.id),
+      tr = on ? E.S.tests.find(t => t.bridge === E.S.active && (t.loc === s.id || (t.loc || '').replace(/-(T|P)$/, '') === s.id)) : null,
+      pc = (tr?.pileCode || '').trim().toUpperCase();
+    return `<input type="checkbox" data-pdasup="${s.id}" ${on ? 'checked' : ''}> <select data-pdapile="${s.id}" ${on ? '' : 'disabled'} title="Cọc thử PDA chính xác (Tự động = cọc thi công đầu tiên)" style="max-width:110px"><option value="">Tự động</option>${pileNames(s).map(n => `<option ${n === pc ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  })()}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row3"><label>Số cọc khoan mùn (tổng, theo hồ sơ)<input type="number" min="0" data-km="${E.S.active}" data-k="total" value="${+c.khoanMun?.total || 0}"></label></div>
+    <p class="small muted"><b>Tên cọc:</b> nhập tên cọc đầu tiên của mố/trụ – cụm số cuối cùng là số thứ tự tăng dần (VD: <b>C15</b> → C15, C16…; <b>T1-C01</b> → T1-C01, T1-C02…; <b>C1-T</b> → C1-T, C2-T…; <b>CM1-</b> → CM1-1, CM1-2…). Đổi tên sẽ chuyển theo toàn bộ tiến độ, siêu âm, PDA, khoan mùn đã nhập của cọc. <b>Số đốt thân</b>: số đợt đổ bê tông thân mố/trụ (đốt 1 ở dưới). <b>Cọc thử PDA</b>: tích mố/trụ có thí nghiệm, rồi chọn chính xác cọc ở ô xổ (để "Tự động" = cọc thi công đầu tiên). Bố trí cọc trong bệ là sơ đồ minh họa.</p>
+    <h4>Nhịp</h4>
+    <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Nhịp</th><th>Từ – đến</th><th>Chiều dài (m)</th><th>Nguồn</th></tr></thead>
+    <tbody>${c.spans.map((s, i) => `<tr><td>${s.id}</td><td>${s.from}–${s.to}</td><td><input type="number" step="0.01" data-sp="${i}" value="${s.L}" style="width:90px"></td><td>${E.srcBadge(s.src)}</td></tr>`).join('')}</tbody></table></div>
+    <h4>Phần minh họa cần cập nhật (${pend.length})</h4><div class="pending">${pend.map(p => `<span class="src src-minhhoa">${E.esc(p)}</span>`).join(' ') || 'Không còn.'}</div>
+    <p class="small muted">Ngoài ra: hình dạng dầm, tường cánh mố, cao độ, vị trí cọc trong bệ, vị trí bãi đúc dầm là minh họa.</p>
+    ${c.custom ? '<p class="small muted">Cầu nhập từ file mẫu: muốn đổi số cọc / tên cọc / mố trụ → sửa file mẫu rồi nhập lại (số liệu tiến độ được giữ).</p>' : '<button class="btn ghost danger sm" data-act="resetBridge">Khôi phục cấu hình cầu này theo bảng tổng hợp</button>'}</div>
+  <div class="card wide"><h3>Dữ liệu</h3>
+    <p class="small">Nơi lưu: <b>${E.ONLINE ? 'máy chủ trực tuyến (có bản tạm trên trình duyệt khi mất mạng)' : (E.storageWhere || 'IndexedDB của trình duyệt') + '</b> trên thiết bị này<b>'}</b> · <span id="storeEst"></span> · lần lưu cuối ${E.S.savedAt ? new Date(E.S.savedAt).toLocaleString('vi-VN') : '–'}.</p>
+    <div class="btns">
+      <button class="btn" data-act="backup">💾 Sao lưu (JSON)</button><button class="btn ghost" data-act="restore">📂 Khôi phục từ JSON</button>
+      <button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="csv">⬇ CSV (cầu đang chọn)</button>
+      ${E.ONLINE || !['GR1', 'SB', 'CT1'].every(x => BRIDGE_IDS.includes(x)) ? '' : '<button class="btn ghost" data-act="loadSample">Nạp dữ liệu mẫu</button>'}
+      <button class="btn ghost danger" data-act="clearProg">Xóa tiến độ cầu đang chọn</button></div></div>
+  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${E.ONLINE ? 'chế độ trực tuyến – dữ liệu lưu trên máy chủ ' + (E.CLOUD.kind === 'mock' ? 'giả (chạy thử)' : 'Firebase') : 'chế độ máy đơn – chạy hoàn toàn trên trình duyệt, không gửi dữ liệu ra ngoài'}.</p>`;
+  if (navigator.storage?.estimate) navigator.storage.estimate().then(e => {
+    const el = E.$('#storeEst');
+    if (el) el.textContent = `đã dùng ~${(e.usage / 1048576).toFixed(1)} MB`;
+  });
+}
+
+// ================================================================ CÀI ĐẶT – NHÓM, CẢNH BÁO, 3D, SAO CHÉP CẤU HÌNH (v5.17)
+function warnCardHTML() {
+  const items = E.TUNP() || E.LIN() ? [['seqOn', 'Trình tự thi công (vỏ hầm khi chưa phòng nước, lớp trên khi chưa có lớp dưới)']] : [['saOn', `Siêu âm quá hạn (${E.CHECK_RULES.saDays} ngày sau cọc cuối của mố/trụ)`], ['pdaOn', `PDA quá hạn (${E.CHECK_RULES.pdaDays} ngày từ cọc đầu tiên)`], ['kmOn', 'Khoan mùn chậm so với tiến độ cọc'], ['kdOn', 'Cọc có kết quả siêu âm / PDA / khoan mùn KHÔNG ĐẠT']];
+  if (E.MIXED()) items.push(['seqOn', 'Trình tự thi công hầm / đường']);
+  if (E.CTR_ON()) items.push(['ctrOn', 'Nhà thầu chậm tiến độ so với kế hoạch']);
+  const uniq = [...new Map(items.map(x => [x[0], x])).values()];
+  return `<div class="card"><h3>⚠ Cảnh báo</h3><p class="small muted">Bỏ tích để tắt loại cảnh báo đó trên Tổng quan, Báo cáo và Tiến độ tổng thể. Số ngày hạn siêu âm / PDA sửa ở thẻ <b>Dự án</b>.</p>
+    ${uniq.map(([k, n]) => `<label class="chk"><input type="checkbox" data-ruleon="${k}" ${E.RON(k) ? 'checked' : ''}> ${n}</label>`).join('')}
+    <label>Báo thiết bị sắp hết hạn hiệu chuẩn trước (ngày)<input type="number" min="1" max="365" data-rule="calDays" value="${E.S.project.rules?.calDays || 30}" style="width:90px"></label>
+    <label>Báo chứng chỉ nhân sự sắp hết hạn trước (ngày)<input type="number" min="1" max="365" data-rule="certDays" value="${E.S.project.rules?.certDays || 90}" style="width:90px"></label>
+    <h4>Thông báo cảnh báo mới</h4><label class="chk"><input type="checkbox" data-ruleon="notifyOn" ${E.RON('notifyOn') ? 'checked' : ''}> Báo khi có cảnh báo quá hạn mới kể từ lần mở trước</label>
+    ${window.Notification ? Notification.permission === 'granted' ? '<p class="small muted">🔔 Máy này đã bật thông báo trình duyệt (báo cả khi ứng dụng đang ở tab nền).</p>' : '<button class="btn ghost sm" data-act="notifyAsk">🔔 Bật thông báo trên máy này</button>' : ''}
+    <div class="btns"><button class="btn ghost sm" data-act="resetRules">Khôi phục mặc định</button></div></div>`;
+}
+function v3dCardHTML() {
+  const v = E.V3(),
+    sel = (k, opts) => `<select data-v3d="${k}">${opts.map(([a, b]) => `<option value="${a}" ${v[k] === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  return `<div class="card"><h3>🧊 Hiển thị 3D</h3>
+    <div class="row3"><label>Chất lượng hình${sel('quality', [['low', 'Thấp – máy yếu, điện thoại cũ'], ['auto', 'Tự động (mặc định)'], ['high', 'Cao – giữ nét cả khi xoay']])}</label>
+    <label>Nền 3D toàn tuyến${sel('base', [['terrain', 'Địa hình'], ['grid', 'Lưới – không địa hình']])}</label>
+    <label>Nhãn tên${sel('labels', [['normal', 'Bình thường'], ['few', 'Thưa – ít nhãn'], ['off', 'Ẩn (bật lại ở chú giải)']])}</label></div>
+    <h4>Phóng đại – 3D toàn tuyến</h4>
+    <div class="row3">${[['sw', 'Bề rộng tuyến (đường, hầm)'], ['sy', 'Chiều cao công trình'], ['sx', 'Chiều dài cầu dọc tuyến']].map(([k, n]) => `<label>${n} <b id="v3${k}">×${(+v[k]).toFixed(2)}</b><input type="range" min="0.5" max="2" step="0.05" data-v3d="${k}" value="${v[k]}"></label>`).join('')}</div>
+    <p class="small muted">×1 = mặc định (đường đã phóng rộng ~6 lần, cầu cao ×3, dài ×1,6 so với thực tế để nhìn rõ trên tuyến 20 km). Tuyến giữ đúng hình dạng bình đồ.</p>
+    <p class="small muted">Áp dụng cho mọi người dùng của dự án này. Nền đã chọn riêng trên máy bằng nút "Chế độ xem" được ưu tiên.</p>
+    <div class="btns"><button class="btn ghost sm" data-act="reset3d">Khôi phục mặc định</button></div></div>`;
+}
+const CPK = [['gt', 'Loại dầm'], ['segs', 'Số đốt thân'], ['saSec', 'Mặt cắt siêu âm / cọc'], ['d', 'Đường kính cọc'], ['names', 'Cách đặt tên cọc (theo lựa chọn ở thẻ cầu)']];
+function copyCardHTML() {
+  return `<div class="card"><h3>📋 Sao chép cấu hình sang cầu khác</h3>
+    <p class="small muted">Lấy từ <b>${E.esc(E.CF.name)}</b>. Mố/trụ khớp theo tên (M1, T1, T1-T…); mố/trụ không có ở cầu đích được bỏ qua. Số liệu tiến độ của cầu đích giữ nguyên.</p>
+    <h4>Cầu đích</h4><div class="brs">${BRIDGE_IDS.filter(id => id !== E.S.active).map(id => `<label class="chk sm"><input type="checkbox" data-cpto value="${id}"> ${E.esc(E.S.bridges[id].config.name)}</label>`).join('')}</div>
+    <h4>Nội dung sao chép</h4><div class="brs">${CPK.map(([k, n]) => `<label class="chk sm"><input type="checkbox" data-cpk value="${k}" ${k === 'names' ? '' : 'checked'}> ${n}</label>`).join('')}</div>
+    <div class="btns"><button class="btn sm" data-act="cpCfg">Sao chép</button></div></div>`;
+}
+function copyConfig() {
+  const to = E.$$('[data-cpto]:checked').map(x => x.value),
+    ks = new Set(E.$$('[data-cpk]:checked').map(x => x.value));
+  if (!to.length || !ks.size) {
+    E.toast('Chọn cầu đích và nội dung cần sao chép.');
+    return;
+  }
+  if (!confirm(`Sao chép ${[...ks].map(k => CPK.find(x => x[0] === k)[1].toLowerCase()).join(', ')} từ ${E.CF.name} sang ${to.length} cầu?`)) return;
+  const src = E.CF;
+  let n = 0;
+  for (const id of to) {
+    const C2 = E.S.bridges[id].config;
+    if (ks.has('gt')) C2.girderType = src.girderType;
+    for (const s2 of C2.supports) {
+      const s1 = src.supports.find(x => x.id === s2.id);
+      if (!s1) continue;
+      n++;
+      if (ks.has('segs')) s2.segs = bodySegs(s1);
+      if (ks.has('saSec') && s1.saSec != null) s2.saSec = s1.saSec;
+      if (ks.has('d')) {
+        s2.d = s1.d;
+        if (s2.src) s2.src.d = 'nguoidung';
+      }
+    }
+    if (ks.has('names')) E.renameAllPiles(id, E.pileSchemeFmts(C2));
+  }
+  E.compCache.clear();
+  E.changed(true);
+  renderSettings();
+  E.toast(`Đã sao chép sang ${to.length} cầu (${n} mố/trụ khớp tên).`, 4000);
+}
+async function backupAll() {
+  if (!E.ONLINE) {
+    E.backup();
+    return;
+  }
+  E.toast('Đang tải dữ liệu tất cả dự án…', 6000);
+  const out = {
+    app: 'cau-tien-do',
+    kind: 'all-projects',
+    version: APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    registry: E.REG,
+    projects: {}
+  };
+  try {
+    for (const p of E.regList()) {
+      const pd = await E.CLOUD.get(E.P.proj(p.id)).catch(() => null);
+      if (!pd) continue;
+      const ids = [...(pd.bridgeIds || []), ...(pd.extraIds || [])];
+      const docs = await Promise.all(ids.flatMap(id => [E.CLOUD.get(E.P.br(id, p.id)).catch(() => null), E.CLOUD.get(E.P.pg(id, p.id)).catch(() => null)]));
+      out.projects[p.id] = {
+        project: pd,
+        bridges: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i]])),
+        progress: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i + 1]]))
+      };
+    }
+    // toàn bộ dữ liệu dùng chung + module PTN (sao lưu trước khi nhập / migration)
+    const col = async n => await E.CLOUD.getCol(n).catch(e => ({
+      error: e.message
+    }));
+    out.collections = {
+      users: await col('users'),
+      invites: await col('invites'),
+      meta: await col('meta'),
+      logs: await col('logs'),
+      samples: await col('samples'),
+      payments: await col('payments'),
+      prices: await col('prices'),
+      tasks: await col('tasks'),
+      staff: await col('staff'),
+      assignments: await col('assignments'),
+      auditLogs: await col('auditLogs'),
+      equipment: await col('equipment'),
+      calibrations: await col('calibrations'),
+      equipmentTransfers: await col('equipmentTransfers'),
+      testCatalog: await col('testCatalog')
+    };
+    if (Array.isArray(out.collections.staff)) {
+      out.collections.staffPrivate = {};
+      for (const x of out.collections.staff) out.collections.staffPrivate[x.id] = await E.CLOUD.get(`staff/${x.id}/private/info`).catch(() => null);
+    }
+    if (!(await E.saveBackupFile(`sao-luu-tat-ca-du-an_${todayISO()}`, out, 'all-projects'))) return;
+    E.toast(`Đã sao lưu ${Object.keys(out.projects).length} dự án`);
+  } catch (e) {
+    alert('Không sao lưu được: ' + (AUTH_ERR[e.code] || e.message));
+  }
+}
+function settingsExtras() {
+  const host = E.$('#tab-settings'),
+    grid = host.querySelector('.set-grid');
+  if (!grid) return;
+  if (!E.ONLINE || E.isAdmin()) {
+    const extra = document.createElement('div');
+    extra.innerHTML = uiCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML();
+    const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
+    [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
+    if (dataCard) {
+      let lb = null;
+      try {
+        lb = JSON.parse(localStorage.getItem('cau-last-backup') || 'null');
+      } catch (e) {}
+      const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
+      dataCard.insertAdjacentHTML('beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`);
+    }
+    if (dataCard && E.ONLINE && E.isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button>`);
+  }
+  const cards = [...grid.children].filter(c => c.classList.contains('card'));
+  cards.forEach(c => {
+    c.dataset.sg = E.sgOf(c);
+  });
+  const have = new Set(cards.map(c => c.dataset.sg));
+  if (E.SG.k !== 'all' && !have.has(E.SG.k)) E.SG.k = 'all';
+  const nav = document.createElement('div');
+  nav.className = 'sg-nav';
+  nav.innerHTML = E.SG_LIST.filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="sg-b ${E.SG.k === k ? 'on' : ''}" data-act="sg" data-k="${k}">${n}</button>`).join('');
+  host.insertBefore(nav, host.firstChild);
+  cards.forEach(c => c.classList.toggle('sg-hide', E.SG.k !== 'all' && c.dataset.sg !== E.SG.k));
+}
+
+// ================================================================ BÁO CÁO NÂNG CAO (v5.22): biểu đồ, đường cong S, ảnh 3D, Excel, nhiều dự án
+// % hoàn thành 1 hạng mục (cầu / hầm – gộp các ống / đường) tại ngày d
+
+// danh sách hạng mục + % chung của dự án đang mở: hầm từng hầm, cầu trung bình các cầu, đường; dự án hầm: trung bình các hầm
+
+// đường cong S: % chung cuối mỗi tháng (thực tế) + kế hoạch dạng chữ S theo ngày khởi công – hoàn thành (Cài đặt → Dự án)
+
+// ---- Excel báo cáo (nhiều sheet)
+
+// ---- BÁO CÁO NHIỀU DỰ ÁN (chỉ quản trị): đọc dữ liệu từng dự án, tính % bằng cùng công thức
+export { renderSettings, copyConfig, backupAll };

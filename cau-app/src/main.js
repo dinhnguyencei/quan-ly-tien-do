@@ -1455,77 +1455,10 @@ const preLen = c => c.pres?.length ? c.pres.reduce((a, p) => a + p.to - p.from, 
 const preTxt = c => c.pres?.length ? c.pres.map(p => `${fmtKm(p.from)} – ${fmtKm(p.to)}`).join('; ') : c.pre?.len ? `${fmtM(c.pre.len, 2)} m ở ${c.pre.at === 'end' ? 'cuối' : 'đầu'} hầm` : '';
 const preCodes = c => layoutBlocks(c).filter(b => b.pre).map(b => b.code);
 const fmtM = (v, d = 1) => (+v || 0).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
-function tKpiHTML(st) {
-  const Q = st.Q, k = (key, extra) => `<div class="ovx-k"><b>${st.pct(key).toFixed(1)}%</b><span>${NM(key)} · ${fmtM(Q[key].doneLen)}/${fmtM(Q[key].len, 0)} m${extra || ''}</span><i class="kb t" style="--c:${TCOLS()[key]}"><i style="width:${st.pct(key)}%"></i></i></div>`;
-  return `<div class="ovx-k main"><b>${st.project.toFixed(1)}%</b><span>hoàn thành TB ${st.items.length} hạng mục</span><i class="kb"><i style="width:${st.project}%"></i></i></div>
-    ${st.items.map(key => k(key, isBlockItem(key) ? ` · ${Q[key].done}/${Q[key].total} block` : '')).join('')}`;
-}
+
 // chuỗi sự kiện thi công (ngày, hạng mục, khối lượng m, vị trí)
-function tEvents(id = S.active) {
-  const b = S.bridges[id], cfg = b.config, ev = [];
-  const ks = TK(cfg);
-  if (cfg.type !== 'road') for (const bl of layoutBlocks(cfg)) for (const [k, store] of [['lining', b.prog], ['wp', b.wp || {}]]) { if (!ks.includes(k)) continue; const e = store[bl.code]; if (e?.done && e.date) ev.push({ d: e.date, k, m: bl.e - bl.s, where: bl.name, code: bl.code }); }
-  for (const k of ks.filter(k => !isBlockItem(k))) for (const [eid, e] of Object.entries(b[k] || {})) ev.push({ d: e.date, k, m: Math.abs(e.to - e.from), where: `${fmtKm(Math.min(e.from, e.to), 0)} – ${fmtKm(Math.max(e.from, e.to), 0)}`, id: eid });
-  return ev.filter(e => e.d && e.d <= D).sort((a, b) => b.d.localeCompare(a.d));
-}
-function renderTOver() {
-  // hầm nhiều ống (Hầm An Khê: trái + phải) → 1 hạng mục, khối lượng cộng dồn
-  const tubes = TUBES(S.active), sts = tubes.map(id => id === S.active ? TST : tubeState(id)), st = combState(sts), cfg = S.bridges[tubes[0]].config;
-  const tn = id => S.bridges[id].config.tubeName || S.bridges[id].config.name;
-  const ev = tubes.flatMap(id => tEvents(id).map(e => tubes.length > 1 ? { ...e, where: tn(id) + ' · ' + e.where } : e));
-  const warns = tubes.flatMap((id, i) => tunnelWarnings(S.bridges[id].config, sts[i]).map(w => tubes.length > 1 ? { ...w, text: tn(id) + ': ' + w.text } : w));
-  const last7 = ev.filter(e => e.d >= addDays(D, -6));
-  // sản lượng 14 ngày gần nhất (m/ngày) – cột nhóm
-  const days = Array.from({ length: 14 }, (_, i) => addDays(D, i - 13));
-  const TIT = TI(cfg);
-  const per = days.map(d => Object.fromEntries(TIT.map(([k]) => [k, ev.filter(e => e.d === d && e.k === k).reduce((a, e) => a + e.m, 0)])));
-  const mx = Math.max(12, ...per.flatMap(o => Object.values(o)));
-  const CW = 560, CH = 200, L = 34, Bt = 22, Tp = 8, cw = (CW - L - 6) / 14, bw = (cw - 6) / TIT.length;
-  const Y = v => Tp + (1 - v / mx) * (CH - Tp - Bt);
-  const c1 = `<svg viewBox="0 0 ${CW} ${CH}" class="sc-svg">${[0, mx / 2, mx].map(t => `<line x1="${L}" x2="${CW - 4}" y1="${Y(t)}" y2="${Y(t)}" class="gl"/><text x="${L - 4}" y="${Y(t) + 4}" text-anchor="end" class="ax">${Math.round(t)}</text>`).join('')}
-    ${per.map((o, i) => `<g class="hov"><title>${fmtDate(days[i])}\n${TIT.map(([k, n]) => `${n}: ${fmtM(o[k])} m`).join('\n')}</title>${TIT.map(([k], j) => o[k] ? `<rect x="${L + i * cw + 3 + j * bw}" y="${Y(o[k])}" width="${bw - 1}" height="${CH - Bt - Y(o[k])}" fill="${TCOLS()[k]}"/>` : '').join('')}<rect x="${L + i * cw}" y="${Tp}" width="${cw}" height="${CH - Tp - Bt}" fill="transparent"/>${i % 2 ? '' : `<text x="${L + i * cw + cw / 2}" y="${CH - 6}" text-anchor="middle" class="ax">${fmtDate(days[i]).slice(0, 5)}</text>`}</g>`).join('')}</svg>`;
-  // lũy kế (%) theo thời gian
-  const evA = ev.slice().sort((a, b) => a.d.localeCompare(b.d));
-  let c2 = '<p class="muted small">Chưa có số liệu thi công có ngày.</p>';
-  if (evA.length) {
-    const a = addDays(evA[0].d, -1), n = Math.max(1, daysBetween(a, D)), step = Math.max(1, Math.ceil(n / 60));
-    const ds = []; for (let i = 0; i <= n; i += step) ds.push(addDays(a, i)); if (ds[ds.length - 1] !== D) ds.push(D);
-    const pre = Object.fromEntries(TIT.map(([k]) => [k, isBlockItem(k) ? st.blocks.filter(b => b.pre && st[k].get(b.code)).reduce((x, b) => x + b.e - b.s, 0) : 0]));
-    const ser = TIT.map(([k]) => ({ k, v: ds.map(d => { if (!isBlockItem(k)) return 100 * tubes.reduce((x, id) => x + segLen(mergeSegs(Object.values(S.bridges[id][k] || {}).filter(e => e.date <= d).map(e => [e.from, e.to]), cfg.ch0, cfg.ch1)), 0) / st.len; return 100 * (pre[k] + evA.filter(e => e.k === k && e.d <= d).reduce((x, e) => x + e.m, 0)) / st.len; }) }));
-    const m3 = Math.max(10, Math.ceil(Math.max(...ser.flatMap(x => x.v)) / 10) * 10);
-    const X = i => L + i / (ds.length - 1 || 1) * (CW - L - 8), Y2 = v => Tp + (1 - v / m3) * (CH - Tp - Bt);
-    c2 = `<svg viewBox="0 0 ${CW} ${CH}" class="sc-svg">${[0, m3 / 2, m3].map(t => `<line x1="${L}" x2="${CW - 4}" y1="${Y2(t)}" y2="${Y2(t)}" class="gl"/><text x="${L - 4}" y="${Y2(t) + 4}" text-anchor="end" class="ax">${t}%</text>`).join('')}
-      ${[0, ds.length - 1].map(i => `<text x="${X(i)}" y="${CH - 6}" text-anchor="${i ? 'end' : 'start'}" class="ax">${fmtDate(ds[i])}</text>`).join('')}
-      ${ser.map(x => `<path d="${x.v.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y2(v).toFixed(1)).join('')}" fill="none" stroke="${TCOLS()[x.k]}" stroke-width="2"/><circle cx="${X(ds.length - 1)}" cy="${Y2(x.v[x.v.length - 1])}" r="4" fill="${TCOLS()[x.k]}" stroke="#fff" stroke-width="2"><title>${TNAME[x.k]}: ${x.v[x.v.length - 1].toFixed(1)}%</title></circle>`).join('')}</svg>`;
-  }
-  const leg = `<div class="chart-legend">${TIT.map(([k, n]) => `<span><i style="background:${TCOLS()[k]}"></i>${n.replace(/ \(.*\)/, '')}</span>`).join('')}</div>`;
-  const byDay = []; for (const r of ev.slice(0, 60)) { const g = byDay.find(x => x.d === r.d); if (g) g.l.push(r); else byDay.push({ d: r.d, l: [r] }); }
-  const multi = TUNP() && BRIDGE_IDS.length > 1;
-  const C = TCOLS(), rd = cfg.type === 'road', u = v => rd ? fmtM(v / 1000, 2) : fmtM(v, 0), U = rd ? 'km' : 'm';
-  const info = rd ? `<table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${esc(cfg.km)}</td></tr><tr><td>Chiều dài tuyến</td><td>${fmtM((cfg.ch1 - cfg.ch0) / 1000, 2)} km</td></tr><tr><td>Tính khối lượng</td><td><b>${fmtM(st.len / 1000, 2)} km</b></td></tr></tbody></table>
-      <div class="small"><b>Không tính (${(cfg.excl || []).length} công trình):</b></div><div class="ex-list">${(cfg.excl || []).map(x => `<span>${x.kind === 'tunnel' ? '🚇' : '🌉'} ${esc(x.name)} <small class="muted">${fmtKm(x.from, 0)}–${fmtKm(x.to, 0)}</small></span>`).join('')}</div>`
-    : `<table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${esc(cfg.km)}</td></tr><tr><td>Chiều dài</td><td><b>${tubes.length > 1 ? `${tubes.length} ống × ${fmtM(cfg.ch1 - cfg.ch0, 0)} m` : fmtM(st.len, 2) + ' m'}</b></td></tr><tr><td>Block vỏ hầm</td><td>${st.blocks.filter(b => !b.pre).length} block${preLen(cfg) ? ` + ${fmtM(preLen(cfg), 2)} m đã TC trước` : ''}</td></tr>
-      <tr><td>Vỏ hầm đã đổ</td><td>${st.Q.lining ? `${st.Q.lining.done}/${st.Q.lining.total} block` : '–'}</td></tr>${tubes.map((id, i) => `<tr><td>Mặt đào${tubes.length > 1 ? ' – ' + esc(tn(id)) : ''}</td><td>${sts[i].exc?.length ? sts[i].exc.map(x => fmtKm(x[1], 0)).join(', ') : 'chưa đào'}</td></tr>`).join('')}${tubes.length > 1 ? `<tr><td>Ngách ngang</td><td>${(cfg.cross || []).length} ngách</td></tr>` : ''}</tbody></table>${cfg.blocksNote ? `<p class="tiny muted">${esc(cfg.blocksNote)}</p>` : ''}`;
-  $('#tab-tover').innerHTML = `
-  <div class="lov-head">
-    <div class="lov-t"><div class="tiny muted">${esc(S.project.shortName || S.project.projectName)}</div><h2>${rd ? '🛣️' : '🚇'} ${esc(cfg.name)}</h2><div class="muted small">${esc(cfg.km)} · ${rd ? `${fmtM(st.len / 1000, 2)} km tính khối lượng` : tubes.length > 1 ? `${tubes.length} ống × ${fmtM(cfg.ch1 - cfg.ch0, 0)} m, ${(cfg.cross || []).length} ngách ngang` : `${fmtM(st.len, 0)} m`} · đến <b>${fmtDate(D)}</b></div></div>
-    <div class="lov-main"><b>${st.project.toFixed(1)}%</b><span>hoàn thành trung bình ${st.items.length} hạng mục</span><i class="kb"><i style="width:${st.project}%"></i></i></div>
-  </div>
-  <div class="lov-kpis" style="--n:${st.items.length}">${TIT.map(([k]) => `<div class="lk" style="--c:${C[k]}"><span class="lk-n">${NM(k)}</span><b>${st.pct(k).toFixed(1)}<small>%</small></b><span class="lk-v">${u(st.Q[k].doneLen)} / ${u(st.Q[k].len)} ${U}${isBlockItem(k) ? ` · ${st.Q[k].done}/${st.Q[k].total} block` : ''}</span><i class="lk-b"><i style="width:${st.pct(k)}%"></i></i></div>`).join('')}</div>
-  <section class="card tstrip-card"><h3>Sơ đồ tiến độ dọc ${LNAME()} <span class="muted small">· ${rd ? 'lớp trên cùng ở hàng trên; vùng xám = cầu, hầm (không tính)' : 'duỗi thẳng theo lý trình'} · rê chuột để xem đoạn</span></h3>${tubes.map((id, i) => (tubes.length > 1 ? `<div class="tube-h">${esc(tn(id))}</div>` : '') + stripSVG(S.bridges[id].config, sts[i], C, { w: 1500, rowH: tubes.length > 1 ? 16 : 20, labelW: 150 })).join('')}</section>
-  <div class="lov-grid">
-    <section class="card ovm"><h3>Khối lượng hạng mục <span class="muted small">(${U})</span></h3><div class="bd">
-      <table class="grid compact lq"><thead><tr><th>Hạng mục</th><th class="r">Đã TC</th><th class="r">Còn lại</th><th class="r">${rd ? 'Ngày TC' : 'Ngày / block'}</th></tr></thead><tbody>
-      ${TIT.map(([k]) => `<tr><td><i class="sw" style="background:${C[k]}"></i>${NM(k)}</td><td class="r"><b>${u(st.Q[k].doneLen)}</b></td><td class="r">${u(st.Q[k].len - st.Q[k].doneLen)}</td><td class="r">${!isBlockItem(k) ? st.Q[k].days : st.Q[k].done + '/' + st.Q[k].total}</td></tr>`).join('')}</tbody></table></div></section>
-    <section class="card ovm"><h3>Sản lượng 14 ngày gần nhất <span class="muted small">(m/ngày)</span></h3>${leg}<div class="bd">${c1}</div></section>
-    <section class="card ovm"><h3>Lũy kế theo thời gian <span class="muted small">(%)</span></h3>${leg}<div class="bd">${c2}</div></section>
-    <section class="card ovm"><h3>Cảnh báo trình tự <span class="cnt ${warns.some(w => w.level === 'late') ? 'bad' : ''}">${warns.length}</span></h3><div class="bd">${warns.length ? `<div class="warns">${warns.map(w => `<div class="warn-item ${w.level}"><span class="wi-tag pda">TRÌNH TỰ</span><div><b>${esc(w.text)}</b><div class="small">${esc(w.sub)}</div></div></div>`).join('')}</div>` : '<div class="ok-box">✔ Không có cảnh báo trình tự thi công.</div>'}
-      <p class="small muted">${cfg.type === 'road' ? 'Kiểm tra: mỗi lớp chỉ thi công trên đoạn đã có lớp ngay bên dưới (cào bóc → K90 → K95 → K98 → CPĐD → CTB → BTN).' : `Kiểm tra: vỏ hầm phải có lớp phòng nước trước${TK(cfg).includes('shot') ? '; phun bê tông trên đoạn đã đào' : ''}; bê tông mặt đường phải trên đoạn đã có CTB.`}</p></div></section>
-    <section class="card ovm"><h3>Thi công gần đây <span class="muted small">· 7 ngày: ${fmtM(last7.reduce((a, e) => a + e.m, 0))} m</span></h3><div class="bd">${byDay.length ? byDay.map(g => `<div class="rday"><div class="rd">${fmtDate(g.d)}</div>${g.l.map(r => `<div class="rc" ${r.code ? `data-act="tGo" data-code="${r.code}"` : ''}><span class="sw" style="background:${TCOLS()[r.k]}"></span><b>${esc(r.where)}</b><span class="muted">${TNAME[r.k].replace(/ \(.*\)/, '')} · ${fmtM(r.m)} m</span></div>`).join('')}</div>`).join('') : '<p class="muted">Chưa có số liệu.</p>'}</div></section>
-    ${multi ? '' : `<section class="card ovm"><h3>Thông tin ${rd ? 'tuyến' : 'hầm'}</h3><div class="bd">${info}</div></section>`}
-    ${multi ? `<section class="card ovm"><h3>Các ống hầm</h3><div class="bd"><table class="grid compact"><thead><tr><th>Ống hầm</th>${TIT.map(([, n]) => `<th class="r">${n.replace(/ \(.*\)/, '')}</th>`).join('')}</tr></thead><tbody>${BRIDGE_IDS.map(id => { const s2 = tunnelState(S.bridges[id].config, S.bridges[id], D); return `<tr class="click" data-act="openBridge" data-id="${id}"><td><b>${esc(S.bridges[id].config.name)}</b></td>${TIT.map(([k]) => `<td class="r">${s2.pct(k).toFixed(1)}%</td>`).join('')}</tr>`; }).join('')}</tbody></table></div></section>` : ''}
-  </div>`;
-}
+
+
 // ---- 3D
 function renderT3D() {
   const host = $('#host-t3d'); if (!host) return;
@@ -1550,40 +1483,7 @@ function renderT3D() {
     <div class="v-zoom"><button data-tnav="in" title="Phóng to">＋</button><button data-tnav="out" title="Thu nhỏ">－</button></div></div>`);
   renderT3DSide();
 }
-function renderT3DSide() {
-  const el = $('#t3dSide'); if (!el || !TST) return;
-  const st = TST, road = ROADK(), b = !road && TSEL && st.blocks.find(x => x.code === TSEL), BR = S.bridges[S.active], ed = canEdit(S.active), keys = TK();
-  const sg = CF.twin && S.bridges[CF.twin] ? groupState(S.active) : st;      // khối lượng cả hạng mục (2 ống)
-  const lay = [...TI().map(([k, n]) => [k, NM(k), TCOLS()[k]]),
-    ['none', 'Chưa thi công', TCOL.none],
-    ['other', road ? 'Cầu, hầm' : keys.includes('shot') ? 'Lề, đắp trả' : 'BT phun, lề', road ? '#7f93a8' : TCOL.walk],
-    ['labels', 'Nhãn lý trình', '#0b3b66'],
-    ...(!road && (CF.twin || CF.mountain) ? [['mountain', 'Khối núi (mặt cắt)', '#6d8f3a']] : [])];
-  const dIn = (k, code) => { const e = (k === 'lining' ? BR.prog : BR.wp || {})[code]; return `<input type="date" data-tb="${k}" data-code="${code}" value="${e?.date || ''}" ${ed ? '' : 'disabled'}>${e?.done && !e.date ? ' <span class="small muted">(đã TC)</span>' : ''}`; };
-  const at = (k, x) => (st[k] || []).some(([s, e]) => x >= s && x <= e);
-  let pickCard;
-  if (road) {
-    const P = TSEL && typeof TSEL === 'object' ? TSEL : null, ex = P && (CF.excl || []).find(x => P.ch >= x.from && P.ch <= x.to);
-    pickCard = `<div class="card"><h3>${P ? 'Tại ' + fmtKm(P.ch, 0) : 'Chọn vị trí'}</h3>${P ? `${ex ? `<p class="small"><b>${esc(ex.name)}</b> – không tính khối lượng đường</p>` : ''}
-      <table class="grid compact kv"><tbody>${TI().slice().reverse().map(([k]) => `<tr><td><i class="sw" style="background:${TCOLS()[k]}"></i>${NM(k)}</td><td class="${at(k, P.ch) ? 'okc' : 'muted'}">${at(k, P.ch) ? '✓ đã thi công' : 'chưa'}</td></tr>`).join('')}</tbody></table>
-      <div class="btns"><button class="btn sm ghost" data-act="tGoKm" data-v="${P.ch}">🔍 Xem cận 150 m</button>${ed ? `<button class="btn sm ghost" data-act="rAddAt" data-k="${P.k}" data-v="${P.ch}">＋ Nhập ${NM(P.k)} tại đây</button>` : ''}</div>`
-      : '<p class="small muted">Chạm vào một lớp kết cấu trên mô hình để xem tình trạng các lớp tại lý trình đó.</p>'}</div>`;
-  } else pickCard = `<div class="card"><h3>${b ? esc(b.name) : 'Chọn block'}</h3>
-      <select id="tBlockSel"><option value="">— chọn block —</option>${st.blocks.map(x => `<option value="${x.code}" ${x.code === TSEL ? 'selected' : ''}>${esc(x.name)} · ${fmtKm(x.s, 0)}</option>`).join('')}</select>
-      ${b ? `<table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${fmtKm(b.s)} – ${fmtKm(b.e)}</td></tr><tr><td>Chiều dài</td><td>${fmtM(b.e - b.s, 2)} m</td></tr><tr><td>Chiều dày vỏ</td><td>${b.t} cm</td></tr>
-        ${keys.filter(k => !isBlockItem(k) && !['ctb', 'btmd'].includes(k)).map(k => `<tr><td>${NM(k)} tại block</td><td>${fmtM(segLen(mergeSegs(st[k], b.s, b.e)))} / ${fmtM(b.e - b.s)} m</td></tr>`).join('')}
-        <tr><td>Lớp phòng nước</td><td>${dIn('wp', b.code)}</td></tr><tr><td>Bê tông vỏ hầm</td><td>${dIn('lining', b.code)}</td></tr>
-        <tr><td>CTB tại đoạn</td><td>${fmtM(segLen(mergeSegs(st.ctb, b.s, b.e)))} / ${fmtM(b.e - b.s)} m</td></tr><tr><td>BT mặt đường</td><td>${fmtM(segLen(mergeSegs(st.btmd, b.s, b.e)))} / ${fmtM(b.e - b.s)} m</td></tr></tbody></table>
-        <div class="btns"><button class="btn sm ghost" data-act="tFocus">🔍 Xem cận block này</button></div>` : '<p class="small muted">Chạm vào vỏ hầm trên mô hình hoặc chọn trong danh sách.</p>'}</div>`;
-  el.innerHTML = `
-    <div class="card"><h3>Chú giải & lớp hiển thị</h3><div class="lay2">${lay.map(([k, n, c]) => `<label class="lay-c ${keys.includes(k) ? '' : 'aux'}"><input type="checkbox" data-tlayer="${k}" ${TV?.layers[k] !== false ? 'checked' : ''}><i class="sw" style="background:${c}"></i><span>${n}</span>${keys.includes(k) ? `<b>${sg.pct(k).toFixed(0)}%</b>` : ''}</label>`).join('')}</div>
-      <p class="tiny muted">${road ? 'Màu = lớp đã thi công · mờ = chưa thi công · toàn tuyến được phóng đại bề rộng, chiều cao.' : `${CF.twin ? '2 ống song song cách tim 30 m, tuyến cong dần sang phải (minh họa), nối bằng 9 ngách ngang; ống đang chọn ở phía trước. Khối núi cắt dọc theo tim ống phía sau – bỏ tích "Khối núi" để ẩn. Cửa hầm: mái taluy giật cấp có cơ (bóng mờ) – thuộc lớp "Lề, đắp trả". ' : ''}${keys.includes('exc') ? 'Khối đá xám mờ = phần chưa đào; ⛏ = gương đào. ' : ''}Bỏ tích để ẩn lớp.`}</p></div>
-    <div class="card tsum"><h3>Khối lượng đã thi công <span class="muted small">${sg !== st ? 'cả 2 ống · ' : ''}đến ${fmtDate(D)}</span></h3>
-      <table class="grid compact"><thead><tr><th>Hạng mục</th><th class="r">Đã TC</th><th class="r">Tổng</th><th class="r">%</th></tr></thead><tbody>
-      ${TI().map(([k]) => `<tr><td><i class="sw" style="background:${TCOLS()[k]}"></i>${NM(k)}</td><td class="r"><b>${fmtM(sg.Q[k].doneLen)}</b> m${isBlockItem(k) ? `<div class="tiny muted">${sg.Q[k].done}/${sg.Q[k].total} block</div>` : ''}</td><td class="r">${fmtM(sg.Q[k].len, 0)} m</td><td class="r"><b>${sg.pct(k).toFixed(1)}</b></td></tr>`).join('')}
-      </tbody><tfoot><tr><td><b>Trung bình</b></td><td></td><td></td><td class="r"><b>${sg.project.toFixed(1)}</b></td></tr></tfoot></table></div>
-    ${pickCard}`;
-}
+
 // ---- ô chọn hạng mục 3D (dự án cầu kèm hầm, đường): Toàn tuyến | Hầm | Cầu | Đường
 function cat3dHTML(compact = false) {
   if (!MIXED()) return '';
@@ -1619,67 +1519,12 @@ function routeAttach() {
   RV.attach($('#host-route'));
 }
 let RSIG = '';
-function renderRoute() {
-  if (!M3.road) { const h = $('#host-route'); if (h && !h.querySelector('canvas')) h.innerHTML = '<p class="muted" style="padding:24px">Đang tải mô hình 3D…</p>'; load3d('road').then(() => { if (h) h.innerHTML = ''; if (tab === 'route') render(); }).catch(() => toast('Không tải được mô hình 3D – kiểm tra kết nối mạng.')); return; }
-  const fresh = !RV;
-  routeAttach();
-  const d = routeData();
-  const sig = JSON.stringify([D, d.road && d.road.st.items.map(k => d.road.st[k]), d.tunnels.map(t => [t.st.project, t.st.items.map(k => isBlockItem(k) ? t.st.Q[k].done : t.st[k])]), d.bridges.map(b => [b.id, b.pct]), RV.layers]);
-  if (fresh) { RSIG = sig; RV._ctrDirty = false; } else if (sig !== RSIG || RV._ctrDirty) { RSIG = sig; RV._ctrDirty = false; RV.update(d); }
-  const VIEWS = [['iso', '🧊 Phối cảnh 3D'], ['top', '⬇ Mặt bằng (bình đồ)']];
-  $('#routeBar').innerHTML = `<div class="tb3">${cat3dHTML()}
-    <div class="tg"><span class="tl">Góc nhìn</span><select id="rViewSel">${VIEWS.map(([v, n]) => `<option value="${v}" ${RW.view === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    ${CTR_ON() ? `<div class="tg"><span class="tl">Tô màu</span><select id="rCtrMode"><option value="mix" ${RW.cm === 'mix' ? 'selected' : ''}>Kết hợp (tiến độ + dải nhà thầu)</option><option value="prog" ${RW.cm === 'prog' ? 'selected' : ''}>Theo tiến độ</option><option value="ctr" ${RW.cm === 'ctr' ? 'selected' : ''}>Theo nhà thầu</option></select></div>
-    <div class="tg"><span class="tl">Nhà thầu</span><select id="rCtrF"><option value="">Tất cả</option>${ctrMain().map(k => `<option value="${k}" ${RW.cf === k ? 'selected' : ''}>${esc(CTR[k].n)}</option>`).join('')}</select></div>` : ''}
-    <div class="tg"><span class="tl">Chế độ xem</span><select id="rBaseSel"><option value="terrain" ${RW.base !== 'grid' ? 'selected' : ''}>⛰ Phối cảnh đồi núi</option><option value="grid" ${RW.base === 'grid' ? 'selected' : ''}>▦ Chỉ công trình (nền lưới)</option></select></div>
-    <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn" data-fs="host-route">${fsBtnTxt()}</button></div>
-    <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn ghost2" data-act="rSide" title="Ẩn/hiện bảng tiến độ bên phải để mở rộng khung mô hình">${RW.side ? '⇥ Ẩn bảng' : '⇤ Hiện bảng'}</button></div></div>`;
-  $('#tab-route .split').classList.toggle('noside', !RW.side);
-  if (!$('#rNav')) { $('#host-route').insertAdjacentHTML('beforeend', navHTML('rNav')); $$('#rNav .v-mode button').forEach(b => b.classList.toggle('on', b.dataset.tnav === 'pan')); $('#host-route').insertAdjacentHTML('beforeend', '<div class="r-help">Kéo: rê · Lăn chuột: zoom · Chuột phải: xoay · Nhấp đúp: phóng tới điểm</div>'); }
-  renderRouteSide();
-}
-function renderRouteSide() {
-  const el = $('#routeSide'); if (!el) return;
-  const d = routeData(), r = d.road;
-  const pRow = (id, name, sub, p, c, km, span = 650) => `<tr><td class="click" data-act="routeOpen" data-id="${id}"><b>${esc(name)}</b><div class="tiny muted">${sub}</div></td><td class="rbar">${bar(p, c)}<b>${p.toFixed(1)}%</b></td><td>${km ? `<button class="btn xs ghost" data-act="routeGo" data-v="${km}" data-s="${span}" title="Phóng tới cầu trên mô hình">🔍</button>` : ''}</td></tr>`;
-  const bOrder = d.bridges.slice().sort((a, b) => a.km - b.km);
-  const cb = (k, n) => `<label class="chk lay"><input type="checkbox" data-rlayer="${k}" ${RV?.layers[k] !== false ? 'checked' : ''}>${n}</label>`;
-  el.innerHTML = `
-    ${RSEL ? routeCardHTML(RSEL) : ''}
-    <div class="card"><h3>Toàn tuyến <span class="muted small">Km39+740 – Km60+000 · đến ${fmtDate(D)}</span></h3>
-      <table class="grid compact rt-list"><tbody>
-      ${d.tgroups.map(t => pRow(t.id, t.cfg.name, esc(t.cfg.km) + (t.n > 1 ? ` · ${t.n} ống` : ''), t.st.project, TCOL.lining)).join('')}
-      ${r ? pRow(r.cfg.id, r.cfg.name, `${fmtM(r.st.len / 1000, 2)} km tính khối lượng`, r.st.project, RCOL.k98) : ''}
-      ${bOrder.map(b => pRow(b.id, b.name, fmtKm(b.km) + (b.over ? ' · cầu vượt' : ''), b.pct, col('done'), b.km, Math.round(Math.max(550, (b.to - b.from) * 2.3)))).join('')}
-      </tbody></table><p class="tiny muted">Chạm vào một dòng hoặc công trình trên mô hình để xem chi tiết.</p></div>
-    <div class="card rt-ov" id="rLeg"></div>`;
-  renderRouteLegend(d);
-}
+
+
 // thẻ thông tin khi bấm công trình / đoạn đường trên 3D toàn tuyến
-function routeCardHTML(u) {
-  if (u.kind === 'ctrseg') return ctrSegCardHTML(u);
-  const mid = u.a != null ? (u.a + u.b) / 2 : null, rows = [];
-  if (u.a != null) rows.push(['Lý trình', `${fmtKm(u.a, 0)} – ${fmtKm(u.b, 0)}${u.kind === 'road' ? ` (${fmtM(u.b - u.a, 0)} m)` : ''}`]);
-  if (u.kind === 'road') { rows.push(['Làn', u.lane === 'T' ? 'Trái tuyến' : u.lane === 'P' ? 'Phải tuyến' : 'Cả 2 làn']); rows.push(['Hiện trạng', u.layer ? 'Đã thi công đến lớp ' + NM(u.layer) : 'Chưa thi công']); }
-  else if (u.info) rows.push(['Hiện trạng', u.info]);
-  if (CTR_ON() && mid != null && u.kind !== 'hc') { const iv = ctrIntervalsAt(mid, u); if (iv) rows.push(['Nhà thầu', iv]); }
-  return `<div class="card rt-card"><h3>${esc(u.name)}</h3><table class="grid compact kv"><tbody>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-    <div class="btns">${S.bridges[u.id] ? `<button class="btn sm" data-act="routeInput" data-id="${u.id}" data-v="${u.kind === 'road' ? Math.round(u.a) : ''}" data-lane="${u.lane || ''}">✏ Mở trang nhập</button><button class="btn sm ghost" data-act="routeOpen" data-id="${u.id}">🧊 3D chi tiết</button>` : ''}${mid != null ? `<button class="btn sm ghost" data-act="routeGo" data-v="${mid}" data-s="${BRIDGE_IDS.includes(u.id) ? 650 : u.kind === 'hc' ? 400 : 0}">🔍 Phóng tới</button>` : ''}</div></div>`;
-}
+
 // thẻ phân đoạn nhà thầu: phạm vi, liên hệ, % từng lớp đường trên đoạn đó (theo làn)
-function ctrSegCardHTML(u) {
-  const r = routeData().road, rows = [['Phạm vi', `${fmtKm(u.a, 0)} – ${fmtKm(u.b, 0)} (${fmtM(u.b - u.a, 0)} m) · ${u.lane === 'T' ? 'làn trái' : 'làn phải'}`]];
-  if (u.code) rows.push(['Hạng mục', u.code]);
-  for (const k of [...new Set(u.list.map(x => CTR[x]?.partner || x))]) { const c = CTR[k]; if (c && (c.contact || c.phone)) rows.push([`Liên hệ ${c.n}`, [c.contact, c.phone].filter(Boolean).join(' · ')]); }
-  let pk = '';
-  if (u.seg === 'road' && r) {
-    const base = [[u.a, u.b]], ex = mergeSegs((r.cfg.excl || []).map(x => [x.from, x.to]).concat(EXT_EXCL.ROAD || []), r.cfg.ch0, r.cfg.ch1), bl = minusSegs(base, ex), L = segLen(bl);
-    const segs = k => (r.st.lane?.[u.lane]?.[k]) || r.st[k] || [];
-    pk = L ? `<h4>Tiến độ trên đoạn (${fmtM(L, 0)} m tính khối lượng)</h4><table class="grid compact rt-list"><tbody>${r.st.items.map(k => { const p = 100 * segLen(minusSegs(bl, minusSegs(bl, segs(k)))) / L; return `<tr><td>${esc(NM(k))}</td><td class="rbar">${bar(p, TCOLS()[k])}<b>${p.toFixed(1)}%</b></td></tr>`; }).join('')}</tbody></table>` : '<p class="small muted">Đoạn này nằm trong cầu / hầm – không tính khối lượng đường.</p>';
-  }
-  return `<div class="card rt-card"><h3>👷 ${esc(u.name)}</h3><table class="grid compact kv"><tbody>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>${pk}
-    <div class="btns">${u.seg === 'road' && S.bridges.ROAD ? `<button class="btn sm" data-act="routeInput" data-id="ROAD" data-v="${Math.round(u.a)}" data-lane="${u.lane}">✏ Mở trang nhập</button>` : ''}<button class="btn sm ghost" data-act="routeGo" data-v="${(u.a + u.b) / 2}" data-s="0">🔍 Phóng tới</button></div></div>`;
-}
+
 // ---- DANH MỤC & PHÂN ĐOẠN NHÀ THẦU (Cài đặt) – sửa trên bản nháp CW, bấm Lưu mới kiểm tra & ghi
 let CW = null, cwT = 0;
 function ctrCatCardHTML() {
@@ -1733,19 +1578,7 @@ function ctrIntervalsAt(ch, u) {
   return list ? ctrName(list) + (ctrTracked(list) ? '' : ' (không theo dõi)') : '';
 }
 // chú giải gọn ở bảng bên phải, dưới danh sách % thi công (thu gọn được)
-function renderRouteLegend(d) {
-  const el = $('#rLeg'); if (!el) return;
-  const r = d.road, cb = (k, n) => `<label class="chk"><input type="checkbox" data-rlayer="${k}" ${RV?.layers[k] !== false ? 'checked' : ''}>${n}</label>`;
-  const sw = (c, n, o = 1) => `<span><i class="sw" style="background:${c};opacity:${o}"></i>${n}</span>`;
-  el.classList.toggle('min', !RW.leg);
-  el.innerHTML = `<div class="rt-ov-h" data-act="rLeg"><b>Chú giải</b><span>${RW.leg ? '▾' : '▸'}</span></div>${RW.leg ? `
-    <div class="rt-ov-b"><div class="rt-g"><b>Đường</b>${r ? r.st.items.map(k => sw(TCOLS()[k], NM(k))).join('') : ''}${sw('#e4e9ef', 'Chưa TC')}</div>
-    <div class="rt-g"><b>Hầm</b>${(d.tunnels[0]?.st.items || []).map(k => sw(STATE_COL[k === 'shot' ? 'shot' : k], NM(k))).join('')}${sw('#9aa1a8', 'Chưa đào')}</div>
-    <div class="rt-g"><b>Cầu</b>${sw(col('done'), 'Đã TC')}${sw('#a9bccf', 'Cọc chưa TC', .5)}</div>
-    ${CTR_ON() ? `<div class="rt-g"><b>Nhà thầu (dải màu 2 bên tuyến)</b>${Object.entries(CTR).filter(([, c]) => !c.partner).map(([k, c]) => `<span><i class="sw" style="background:${c.c};opacity:${c.ext ? .55 : 1}"></i>${esc(c.n)}${c.ext ? ' (không theo dõi)' : ''}</span>`).join('')}</div>` : ''}
-    <div class="rt-g lay">${cb('road', 'Đường')}${cb('tunnel', 'Hầm')}${cb('bridge', 'Cầu')}${cb('hc', 'Hầm chui')}${CTR_ON() ? cb('ctr', 'Nhà thầu') : ''}${cb('labels', 'Nhãn')}</div>
-    <p class="tiny muted">Đường: 2 đơn nguyên trái / phải tuyến (theo chiều lý trình tăng), màu theo lớp cao nhất đã thi công của từng làn. Bề rộng, chiều cao phóng đại (chỉnh ở Cài đặt → 3D). Kéo thanh lý trình hoặc bấm bản đồ thu nhỏ ở góc phải để di chuyển.</p></div>` : ''}`;
-}
+
 // ---- nhập tiến độ
 // ---- nhập tiến độ hầm: 4 hạng mục tách riêng
 const TSEG = 20;                                        // số block / phân đoạn
@@ -1758,93 +1591,8 @@ function tRuns(k) {
   return out;
 }
 // bảng ô block (như file Excel) – tô màu block đã thi công
-function blockGridHTML(k, activeSeg) {
-  const st = TST, segs = tSegs();
-  const cell = b => { const w = st.wp.get(b.code), l = st.lining.get(b.code); const on = k === 'wp' ? w : l;
-    return `<i class="bc ${on ? 'on ' + k : ''} ${b.t >= 40 ? 'thick' : ''}" title="${esc(b.name)} · ${fmtKm(b.s, 0)} · ${fmtM(b.e - b.s, 2)} m · dày ${b.t} cm\nLớp phòng nước: ${w ? 'đã TC' : 'chưa'} · Vỏ hầm: ${l ? 'đã TC' : 'chưa'}" data-act="tSegGo" data-code="${b.code}"></i>`; };
-  return `<div class="bgrid">${segs.map((g, i) => `<div class="bseg ${i === activeSeg ? 'cur' : ''}" data-act="tSeg" data-v="${i}" title="Phân đoạn ${i + 1}"><span>${i + 1}</span>${g.map(cell).join('')}</div>`).join('')}</div>
-    <div class="bgrid-leg"><span><i class="bc on ${k}"></i>Đã thi công</span><span><i class="bc"></i>Chưa thi công</span><span><i class="bc thick"></i>Block dày 40 cm</span><span class="muted">Mỗi hàng = 1 phân đoạn ${TSEG} block · chạm ô để mở phân đoạn</span></div>`;
-}
-function renderTInput() {
-  const st = TST, BR = S.bridges[S.active], ed = canEdit(S.active);
-  const keys = TK(); if (!keys.includes(TF.sub)) TF.sub = keys.includes('lining') ? 'lining' : keys[0];
-  const sub = TF.sub, segs = tSegs();
-  if (TF.seg == null || TF.seg >= segs.length) TF.seg = Math.max(0, segs.findIndex(g => g.some(b => !st[sub === 'wp' ? 'wp' : 'lining'].get(b.code))));
-  const tabs = TI().map(([k]) => [k, NM(k)]);
-  const head = (CF.twin && S.bridges[CF.twin] ? `<div class="tube-sw"><b>Nhập cho:</b>${TUBES(S.active).map(id => `<button data-act="tube" data-v="${id}" class="btn sm ${id === S.active ? '' : 'ghost'}">🚇 ${esc(S.bridges[id].config.tubeName)}</button>`).join('')}<span class="muted small">Hầm An Khê gồm 2 ống, tiến độ nhập riêng từng ống</span></div>` : '') + `<div class="tin-tabs">${tabs.map(([k, n]) => `<button data-act="tSub" data-k="${k}" class="${sub === k ? 'on' : ''}"><i class="sw" style="background:${TCOLS()[k]}"></i>${n}<small>${st.pct(k).toFixed(1)}%</small></button>`).join('')}</div>`;
-  let body = '';
-  if (sub === 'wp' || sub === 'lining') {
-    const k = sub, store = k === 'lining' ? BR.prog : (BR.wp || {}), L = tIdxBlocks();
-    const runs = tRuns(k);
-    const runTxt = runs.length ? runs.map(r => `<b>${esc(r[0].name)}</b> → <b>${esc(r[r.length - 1].name)}</b> <span class="muted">(${r.length} block · ${fmtM(r.reduce((a, b) => a + b.e - b.s, 0))} m)</span>`).join('<br>') : '<span class="muted">Chưa có block nào.</span>';
-    const g = segs[TF.seg] || [];
-    const opt = (sel) => L.map(b => `<option value="${b.code}" ${b.code === sel ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
-    const lastDone = [...L].reverse().find(b => st[k].get(b.code));
-    body = `
-    <div class="tin2">
-      <section class="card">
-        <h3>${k === 'wp' ? 'Lớp phòng nước – phạm vi đã thi công' : 'Bê tông vỏ hầm – tình trạng các block'}</h3>
-        <div class="tin-kpi"><div><b>${st.Q[k].done}</b>/${st.Q[k].total}<span>block</span></div><div><b>${fmtM(st.Q[k].doneLen)}</b>/${fmtM(st.Q[k].len, 0)}<span>m</span></div><div><b>${st.pct(k).toFixed(1)}%</b><span>hoàn thành</span></div></div>
-        <div class="tin-runs"><div class="small muted">Hiện tại đã thi công:</div>${runTxt}</div>
-        ${ed ? `<div class="tin-range">
-          <div class="small"><b>${k === 'wp' ? 'Cập nhật: tính đến hiện tại đã thi công' : 'Ghi nhanh nhiều block cùng ngày'}</b></div>
-          <label>Từ block<select id="tR1">${opt(k === 'wp' ? (runs[0]?.find(b => !b.pre) || L[0]).code : (lastDone ? L[L.indexOf(lastDone) + 1] || lastDone : L[0]).code)}</select></label>
-          <label>Đến block<select id="tR2">${opt(k === 'wp' ? (lastDone || L[0]).code : (lastDone ? L[L.indexOf(lastDone) + 1] || lastDone : L[0]).code)}</select></label>
-          <label>Ngày thi công<input type="date" id="tRd" value="${D}"></label>
-          ${k === 'wp' ? '<label class="chk"><input type="checkbox" id="tRx"> Đây là toàn bộ phạm vi đã làm (bỏ ghi nhận các block ngoài phạm vi)</label>' : ''}
-          <button class="btn" data-act="tRange" data-k="${k}">✔ ${k === 'wp' ? 'Cập nhật phạm vi' : 'Ghi nhận đã thi công'}</button>
-          <p class="tiny muted">Block đã có ngày giữ nguyên ngày cũ; block mới được ghi theo ngày chọn.</p></div>` : ''}
-      </section>
-      <section class="card">
-        <h3>Bảng block ${k === 'wp' ? 'lớp phòng nước' : 'vỏ hầm'} <span class="muted small">· ${L.length} block chia ${segs.length} phân đoạn</span></h3>
-        ${blockGridHTML(k, TF.seg)}
-      </section>
-    </div>
-    <section class="card">
-      <div class="seg-bar"><button class="btn sm ghost" data-act="tSeg" data-v="${TF.seg - 1}" ${TF.seg ? '' : 'disabled'}>◀</button>
-        <select id="tSegSel">${segs.map((gg, i) => `<option value="${i}" ${i === TF.seg ? 'selected' : ''}>Phân đoạn ${i + 1}: ${esc(gg[0].name)} – ${esc(gg[gg.length - 1].name)} · ${fmtKm(gg[0].s, 0)} – ${fmtKm(gg[gg.length - 1].e, 0)} · ${gg.filter(b => st[k].get(b.code)).length}/${gg.length} đã TC</option>`).join('')}</select>
-        <button class="btn sm ghost" data-act="tSeg" data-v="${TF.seg + 1}" ${TF.seg < segs.length - 1 ? '' : 'disabled'}>▶</button>
-        ${ed ? `<span class="grow"></span><button class="btn sm ghost" data-act="tSegAll" data-k="${k}" data-v="1">Cả phân đoạn: đã thi công (ngày ${fmtDate(D).slice(0, 5)})</button><button class="btn sm ghost danger" data-act="tSegAll" data-k="${k}" data-v="0">Cả phân đoạn: chưa</button>` : ''}</div>
-      <div class="tbl-wrap"><table class="grid compact tseg"><thead><tr><th>Block</th><th>Lý trình</th><th class="r">Dài (m)</th><th class="r">Dày (cm)</th><th>${k === 'wp' ? 'Lớp phòng nước' : 'Bê tông vỏ hầm'}</th><th>Ngày thi công</th><th>${k === 'wp' ? 'Vỏ hầm' : 'Lớp phòng nước'}</th><th></th></tr></thead><tbody>
-      ${g.map(b => { const e = store[b.code], on = !!e?.done, o = k === 'wp' ? st.lining.get(b.code) : st.wp.get(b.code);
-        return `<tr class="${on ? 'dn ' + k : ''}"><td><b>${esc(b.name)}</b></td><td class="nowrap small">${fmtKm(b.s)} – ${fmtKm(b.e)}</td><td class="r">${fmtM(b.e - b.s, 2)}</td><td class="r">${b.t}</td>
-        <td><select data-tst="${k}" data-code="${b.code}" ${ed ? '' : 'disabled'} class="${on ? 'on' : ''}"><option value="0">Chưa thi công</option><option value="1" ${on ? 'selected' : ''}>Đã thi công</option></select></td>
-        <td><input type="date" data-tb="${k}" data-code="${b.code}" value="${e?.date || ''}" ${ed ? '' : 'disabled'}></td>
-        <td class="small ${o ? 'okc' : 'muted'}">${o ? '✓ đã TC' : 'chưa'}</td><td><button class="btn xs ghost" data-act="tGo" data-code="${b.code}" title="Xem trên mô hình 3D">🧊</button></td></tr>`; }).join('')}</tbody></table></div>
-    </section>`;
-  } else {
-    const k = sub, ents = Object.entries(BR[k] || {}).map(([id, e]) => ({ id, ...e })).sort((a, b) => b.date.localeCompare(a.date) || b.from - a.from);
-    const lastTo = ents.length ? Math.max(...ents.filter(e => e.date === ents[0].date).map(e => Math.max(e.from, e.to))) : CF.ch0;
-    const days = new Set(ents.map(e => e.date)).size, tot = ents.reduce((a, e) => a + Math.abs(e.to - e.from), 0);
-    body = `<div class="tin2">
-      <section class="card"><h3>${TNAME[k]} – nhập theo ngày thi công</h3>
-        <div class="tin-kpi"><div><b>${fmtM(st.Q[k].doneLen)}</b>/${fmtM(st.Q[k].len, 0)}<span>m lũy kế</span></div><div><b>${st.pct(k).toFixed(1)}%</b><span>hoàn thành</span></div><div><b>${days}</b><span>ngày thi công</span></div><div><b>${days ? fmtM(tot / days) : 0}</b><span>m / ngày TB</span></div></div>
-        ${ed ? `<div class="tin-form">
-          <label>Ngày thi công<input type="date" id="tD" value="${D}"></label>
-          <label>Km đầu<input id="tFrom" value="${fmtKm(TF.at ?? lastTo)}" placeholder="${fmtKm(CF.ch0 + 60)}"></label>
-          <label>Km cuối<input id="tTo" placeholder="${fmtKm(CF.ch0 + 110)}"></label>
-          <label>hoặc chiều dài (m)<input id="tLen" type="number" step="0.01" min="0" placeholder="50"></label>
-          ${CF.type === 'road' ? `<label>Làn<select id="tLane"><option value="">Cả 2 làn</option><option value="T" ${TF.lane === 'T' ? 'selected' : ''}>Trái tuyến</option><option value="P" ${TF.lane === 'P' ? 'selected' : ''}>Phải tuyến</option></select></label>` : ''}
-          <label class="w2">Ghi chú<input id="tNote" placeholder="VD: ca đêm…"></label>
-          <button class="btn" data-act="tAdd" data-k="${k}">＋ Thêm ngày thi công</button></div>
-          ${ctrRange() ? `<p class="small" style="color:#9333ea">👷 Phạm vi nhập của ${esc(CTR[ME.ctr]?.n || ME.ctr)}: ${ctrRange().map(([x, y]) => fmtKm(x, 0) + '–' + fmtKm(y, 0)).join(', ')}</p>` : ''}
-          <p class="tiny muted">Km đầu tự điền theo Km cuối của ngày gần nhất. Nhập Km dạng ${fmtKm(CF.ch0 + 110)} hoặc ${fmtKm(CF.ch0 + 110).replace('Km', '').replace(/,.*/, '')} hoặc ${Math.round(CF.ch0 + 110)}.${CF.type === 'road' ? ' Đoạn qua cầu, hầm tự động không tính khối lượng.' : ''}</p>` : ''}
-      </section>
-      <section class="card"><h3>Đoạn đã thi công dọc ${LNAME()}</h3>${stripSVG(CF, st, TCOLS(), { w: 900, rowH: 26, labelW: 10, only: k }).replace(/<text[^>]*class="lb"[^>]*>[^<]*<\/text>/g, '')}
-        <p class="tiny muted">${st[k].length} đoạn liên tục: ${st[k].slice(0, 6).map(([a, b]) => fmtKm(a, 0) + '–' + fmtKm(b, 0)).join(', ')}${st[k].length > 6 ? '…' : ''}</p></section>
-    </div>
-    <section class="card"><h3>Bảng theo dõi ${TNAME[k]} <span class="muted small">(${ents.length} lượt)</span></h3>
-      <div class="tbl-wrap tin-tbl"><table class="grid compact"><thead><tr><th>Ngày thi công</th><th>Km đầu</th><th>Km cuối</th>${CF.type === 'road' ? '<th>Làn</th>' : ''}<th class="r">Khối lượng (m)</th><th>Ghi chú</th><th></th></tr></thead><tbody>
-      ${ents.map(e => `<tr><td><input type="date" data-tseg="${e.id}" data-k="${k}" data-f="date" value="${e.date}" ${ed ? '' : 'disabled'}></td>
-        <td><input class="km" data-tseg="${e.id}" data-k="${k}" data-f="from" value="${fmtKm(Math.min(e.from, e.to))}" ${ed ? '' : 'disabled'}></td>
-        <td><input class="km" data-tseg="${e.id}" data-k="${k}" data-f="to" value="${fmtKm(Math.max(e.from, e.to))}" ${ed ? '' : 'disabled'}></td>
-        ${CF.type === 'road' ? `<td><select data-tseg="${e.id}" data-k="${k}" data-f="lane" ${ed ? '' : 'disabled'}>${[['', 'Cả 2'], ['T', 'Trái'], ['P', 'Phải']].map(([v, n]) => `<option value="${v}" ${(e.lane || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></td>` : ''}
-        <td class="r"><b>${fmtM(Math.abs(e.to - e.from), 2)}</b></td><td><input data-tseg="${e.id}" data-k="${k}" data-f="note" value="${esc(e.note || '')}" ${ed ? '' : 'disabled'}></td>
-        <td class="nowrap"><button class="btn xs ghost" data-act="tGoKm" data-v="${(e.from + e.to) / 2}" title="Xem 3D">🧊</button>${ed ? `<button class="btn xs ghost danger" data-act="tDel" data-k="${k}" data-id="${e.id}">🗑</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có ngày thi công nào.</td></tr>'}</tbody>
-      ${ents.length ? `<tfoot><tr><td><b>Cộng</b></td><td></td><td></td><td class="r"><b>${fmtM(tot, 2)}</b></td><td colspan="2" class="small muted">lũy kế không trùng lặp: ${fmtM(st.Q[k].doneLen, 2)} m</td></tr></tfoot>` : ''}</table></div></section>`;
-  }
-  $('#tab-tinput').innerHTML = head + body;
-}
+
+
 function setTEntry(k, code, date) {
   if (!guard(S.active)) return;
   const BR = S.bridges[S.active], store = k === 'lining' ? BR.prog : (BR.wp ||= {});
@@ -1852,135 +1600,18 @@ function setTEntry(k, code, date) {
   changed();
 }
 // ---- BÁO CÁO TỔNG THỂ: hầm, cầu, đường (dự án QN-PLK)
-function renderTotalReport(bar_) {
-  const d = routeData(), sg = (S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  const per = (cfg, from = RP.from, to = RP.to) => tunnelState(cfg, S.bridges[cfg.id], D, from, to);
-  const tuns = d.tgroups.map(t => ({ ...t, p: groupState(t.id, RP.from, RP.to) })), road = d.road && { ...d.road, p: per(d.road.cfg) };
-  const brows = BRIDGE_IDS.map(id => ({ id, c: S.bridges[id].config, s: bridgeStats(id), Q: buildQty(id), w: warningsFor(id) }));
-  const bPct = brows.reduce((a, r) => a + r.s.project, 0) / (brows.length || 1);
-  const TT = Object.fromEntries(['pile', 'cap', 'body', 'capbeam', 'cast', 'girder', 'deck'].map(k => [k, brows.reduce((a, r) => ({ total: a.total + r.Q[k].total, done: a.done + r.Q[k].done, period: a.period + r.Q[k].period }), { total: 0, done: 0, period: 0 })]));
-  const linPer = x => itemsOf(x.cfg).filter(([k]) => x.p.Q[k].periodLen > 0.05).map(([k]) => `${NM(k)} +${fmtM(x.p.Q[k].periodLen, 0)} m`).join('; ') || '–';
-  const brPer = [['pile', 'cọc'], ['cap', 'bệ'], ['body', 'đốt thân'], ['capbeam', 'xà mũ'], ['cast', 'dầm đúc'], ['girder', 'dầm lắp'], ['deck', 'BMC']].filter(([k]) => TT[k]?.period).map(([k, n]) => `+${TT[k].period} ${n}`).join('; ') || '–';
-  const wN = (c, st) => tunnelWarnings(c, st).length;
-  const twarn = t => (t.st.tubes || [t.st]).flatMap((s2, i) => { const id = TUBES(t.id)[i], c = S.bridges[id].config; return tunnelWarnings(c, s2).map(w => ({ ...w, text: (t.n > 1 ? (c.tubeName || '') + ': ' : '') + w.text })); });
-  const cats = [
-    ...tuns.map(t => ['🚇 ' + esc(t.cfg.name), `${t.n > 1 ? t.n + ' ống × ' : ''}${fmtM((t.cfg.ch1 - t.cfg.ch0) / 1000, 2)} km`, t.st.project, linPer(t), twarn(t).length]),
-    ['🌉 Cầu (' + NB() + ' cầu)', `${TT.pile.total} cọc · ${TT.girder.total} dầm`, bPct, brPer, brows.reduce((a, r) => a + r.w.filter(w => w.level === 'late').length, 0)],
-    ...(road ? [['🛣️ ' + esc(road.cfg.name), `${fmtM(road.st.len / 1000, 2)} km`, road.st.project, linPer(road), wN(road.cfg, road.st)]] : []),
-  ];
-  const tP = tuns.length ? tuns.reduce((a, t) => a + t.st.project, 0) / tuns.length : null, mainP = [...(tP != null ? [tP] : []), bPct, ...(road ? [road.st.project] : [])], tot = mainP.reduce((a, x) => a + x, 0) / mainP.length;
-  const linTable = x => `<table class="grid compact rpt"><thead><tr><th>Hạng mục</th><th class="r">Tổng (m)</th><th class="r">Trong kỳ</th><th class="r">Lũy kế</th><th class="r">Còn lại</th><th>% lũy kế</th></tr></thead><tbody>
-    ${itemsOf(x.cfg).map(([k]) => { const Q = x.p.Q[k], pc = x.p.pct(k); return `<tr><td><i class="sw" style="background:${COLS(x.cfg)[k]}"></i>${NM(k)}</td><td class="r">${fmtM(Q.len, 0)}</td><td class="r">${Q.periodLen ? '+' + fmtM(Q.periodLen, 1) : '–'}</td><td class="r"><b>${fmtM(Q.doneLen, 1)}</b></td><td class="r">${fmtM(Q.len - Q.doneLen, 1)}</td><td class="rbar">${bar(pc, COLS(x.cfg)[k])}<b>${pc.toFixed(1)}%</b></td></tr>`; }).join('')}</tbody></table>`;
-  const f = o => `${o.done}/${o.total}`;
-  let n = 0, m = 0; const H = t => { m = 0; return `<h3>${['I', 'II', 'III', 'IV', 'V', 'VI'][n++]}. ${t}</h3>`; }, H2 = t => `<h4 class="rp-h4">${n}.${++m}. ${t}</h4>`;
-  // cảnh báo gộp theo nhóm (không lặp lại số liệu đã có ở các bảng)
-  const WG = [...tuns.map(t => ['🚇 ' + t.cfg.name, twarn(t).map(w => w.text)]), ...(road ? [['🛣️ ' + road.cfg.name, tunnelWarnings(road.cfg, road.st).map(w => w.text)]] : []),
-    ['🌉 Cầu – siêu âm, PDA, khoan mùn quá hạn', brows.flatMap(r => r.w.filter(w => w.level === 'late').map(w => `${r.c.name}: ${w.text}`))], ...(CTR_ON() ? [['👷 Nhà thầu chậm tiến độ', ctrWarnings().map(w => w.text)]] : [])].filter(g => g[1].length);
-  const nW = WG.reduce((a, g) => a + g[1].length, 0);
-  $('#tab-report').innerHTML = bar_ + `<div id="report" class="report">
-   ${reportHead(`BÁO CÁO TIẾN ĐỘ TỔNG THỂ${PTX()}`, esc(S.project.projectName) + ' · Km39+740 – Km60+000')}
-   ${H('Tổng hợp chung')}
-   <p class="rp-lead">Đến ngày <b>${fmtDate(D)}</b>, toàn dự án đạt <b>${tot.toFixed(1)}%</b> (trung bình ${mainP.length} hạng mục chính)${RP.from ? `; kỳ báo cáo ${fmtDate(RP.from)} – ${fmtDate(RP.to)}` : ''}. ${nW ? `Có <b class="late">${nW} cảnh báo</b> cần xử lý (mục ${['I', 'II', 'III', 'IV', 'V'][CTR_ON() ? 3 : 2]}).` : 'Không có cảnh báo quá hạn.'}</p>
-   <table class="grid compact rpt"><thead><tr><th>Hạng mục chính</th><th>Quy mô</th><th>% lũy kế</th><th>Thi công trong kỳ</th><th class="c">Cảnh báo</th></tr></thead><tbody>
-   ${cats.map(c => `<tr><td><b>${c[0]}</b></td><td class="small">${c[1]}</td><td class="rbar">${bar(c[2])}<b>${c[2].toFixed(1)}%</b></td><td class="small">${c[3]}</td><td class="c">${c[4] ? `<b class="late">${c[4]}</b>` : '✓'}</td></tr>`).join('')}
-   <tr class="tot"><td><b>Toàn dự án</b></td><td></td><td class="rbar">${bar(tot)}<b>${tot.toFixed(1)}%</b></td><td></td><td></td></tr></tbody></table>
-   <div class="rp-strip">${routeStripSVG(d)}</div>
-   ${H('Chi tiết theo hạng mục')}
-   ${tuns.map(t => H2(esc(t.cfg.name) + ` <span class="muted small">· ${esc(t.cfg.km)}${t.n > 1 ? ' · ' + t.n + ' ống' : ''}</span>`) + linTable(t)).join('')}
-   ${H2(`Cầu – ${NB()} cầu <span class="muted small">· đã làm/tổng, <em class="inper">+</em> trong kỳ</span>`)}
-   <table class="grid compact rpt"><thead><tr><th>Cầu</th><th class="c">Cọc</th><th class="c">Bệ</th><th class="c">Thân (đốt)</th><th class="c">Xà mũ</th><th class="c">Đúc dầm</th><th class="c">Lắp dầm</th><th class="c">BMC</th><th>% hoàn thành</th></tr></thead><tbody>
-   ${brows.map(r => `<tr><td><b>${esc(r.c.name)}</b></td>${['pile', 'cap', 'body', 'capbeam', 'cast', 'girder', 'deck'].map(k => `<td class="c">${f(r.Q[k])}${r.Q[k].period ? ` <em class="inper">+${r.Q[k].period}</em>` : ''}</td>`).join('')}<td class="rbar">${bar(r.s.project)}<b>${r.s.project.toFixed(1)}%</b></td></tr>`).join('')}
-   <tr class="tot"><td><b>Cộng</b></td>${['pile', 'cap', 'body', 'capbeam', 'cast', 'girder', 'deck'].map(k => `<td class="c"><b>${f(TT[k])}</b>${TT[k].period ? ` <em class="inper">+${TT[k].period}</em>` : ''}</td>`).join('')}<td class="rbar">${bar(bPct)}<b>${bPct.toFixed(1)}%</b></td></tr></tbody></table>
-   ${road ? H2(esc(road.cfg.name) + ` <span class="muted small">· ${esc(road.cfg.km)} · tính ${fmtM(road.st.len / 1000, 2)} km${CTR_ON() ? ' (không gồm đoạn NBM, Dacinco)' : ''}</span>`) + linTable(road) : ''}
-   ${CTR_ON() ? H('Tiến độ theo nhà thầu') + ctrHTML(false) : ''}
-   ${H('Cảnh báo và kiến nghị')}
-   ${nW ? WG.map(([g, L]) => `<div class="rp-wg"><b>${esc(g)}</b> <span class="muted small">(${L.length})</span><ul class="rp-warn">${L.slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}${L.length > 8 ? `<li class="muted">… và ${L.length - 8} cảnh báo khác</li>` : ''}</ul></div>`).join('') : '<p>Không có cảnh báo quá hạn tại ngày báo cáo.</p>'}
-   ${(() => { const K = []; if (CTR_ON()) for (const w of ctrWarnings()) K.push(`Đề nghị ${CTR[w.k].full} bổ sung nhân lực, thiết bị, lập biện pháp đẩy nhanh tiến độ${w.level === 'late' ? ' (chậm tiến độ)' : ''}.`);
-      const lb = brows.filter(r => r.w.some(w => w.level === 'late')); if (lb.length) K.push(`Hoàn thành thí nghiệm kiểm tra cọc (siêu âm, PDA, khoan mùn) quá hạn tại: ${lb.map(r => r.c.name).join(', ')}.`);
-      if (tuns.some(t => twarn(t).length) || (road && tunnelWarnings(road.cfg, road.st).length)) K.push('Rà soát trình tự thi công các đoạn có cảnh báo trình tự (hầm, đường); bổ sung nghiệm thu lớp dưới trước khi thi công lớp trên.');
-      return K.length ? `<p class="rp-k"><b>Kiến nghị:</b></p><ol class="rp-warn">${K.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''; })()}
-   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
-}
+
 // ---- báo cáo hầm
-function renderTunnelReport(bar_, ids = BRIDGE_IDS) {
-  const rows = ids.map(id => ({ id, c: S.bridges[id].config, s: tunnelState(S.bridges[id].config, S.bridges[id], D, RP.from, RP.to) }));
-  const sg = (S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  const twin = rows.length > 1 && !TUNP(), tnm = r => twin ? (r.c.tubeName || r.c.name) : r.c.name;
-  const det = rows.flatMap(r => tEvents(r.id).filter(e => e.d >= RP.from && e.d <= RP.to).map(e => ({ ...e, tube: tnm(r) }))).sort((a, b) => a.d.localeCompare(b.d) || a.k.localeCompare(b.k));
-  $('#tab-report').innerHTML = bar_ + `<div id="report" class="report">
-   ${reportHead(`BÁO CÁO TIẾN ĐỘ${PTX()} – ${esc((TUNP() ? S.project.shortName || S.project.projectName : rows[0].c.name).toUpperCase())}`, esc(S.project.projectName) + (TUNP() ? '' : ' · ' + esc(rows[0].c.km)))}
-   ${twin ? (() => { const all = combState(rows.map(r => r.s)), its = TI(rows[0].c), C = COLS(rows[0].c);
-      const cell = (Q, p) => `<td class="r">${Q.periodLen ? '+' + fmtM(Q.periodLen, 1) : '–'}</td><td class="r"><b>${fmtM(Q.doneLen, 1)}</b></td><td class="r">${p.toFixed(1)}%</td>`;
-      return `<h3>Khối lượng theo ống hầm <span class="muted small">· đơn vị m · mỗi ống ${fmtM(rows[0].s.len, 0)} m</span></h3>
-      <table class="grid compact rpt tube-cmp"><thead><tr><th rowspan="2">Hạng mục</th>${rows.map(r => `<th colspan="3" class="c">${esc(tnm(r))}</th>`).join('')}<th colspan="4" class="c">Cả hầm (${rows.length} ống)</th></tr>
-        <tr>${rows.map(() => '<th class="r">Trong kỳ</th><th class="r">Lũy kế</th><th class="r">%</th>').join('')}<th class="r">Tổng</th><th class="r">Trong kỳ</th><th class="r">Lũy kế</th><th>%</th></tr></thead><tbody>
-      ${its.map(([k, n]) => `<tr><td><i class="sw" style="background:${C[k]}"></i>${n}</td>${rows.map(r => cell(r.s.Q[k], r.s.pct(k))).join('')}<td class="r">${fmtM(all.Q[k].len, 0)}</td><td class="r">${all.Q[k].periodLen ? '+' + fmtM(all.Q[k].periodLen, 1) : '–'}</td><td class="r"><b>${fmtM(all.Q[k].doneLen, 1)}</b></td><td class="rbar">${bar(all.pct(k), C[k])}<b>${all.pct(k).toFixed(1)}%</b></td></tr>`).join('')}
-      <tr class="tot"><td><b>Trung bình</b></td>${rows.map(r => `<td></td><td></td><td class="r"><b>${r.s.project.toFixed(1)}%</b></td>`).join('')}<td></td><td></td><td></td><td class="rbar">${bar(all.project)}<b>${all.project.toFixed(1)}%</b></td></tr></tbody></table>`; })() : ''}
-   ${rows.map(r => `<h3>${esc(tnm(r))} <span class="muted small">· ${esc(r.c.km)} · ${fmtM(r.s.len, 2)} m</span></h3>
-    <div class="rp-kpis lin" style="--n:${TI(r.c).length}"><div class="rk-main"><b>${r.s.project.toFixed(1)}%</b><span>trung bình ${TI(r.c).length} hạng mục</span><em>+${fmtM(TI(r.c).reduce((a, [k]) => a + r.s.Q[k].periodLen, 0))} m trong kỳ</em></div>${TI(r.c).map(([k]) => `<div style="--c:${COLS(r.c)[k]}"><span>${NM(k)}</span><b>${r.s.pct(k).toFixed(1)}%</b>${r.s.Q[k].periodLen ? `<em>+${fmtM(r.s.Q[k].periodLen)} m</em>` : '<em class="muted">–</em>'}</div>`).join('')}</div>
-    <table class="grid compact rpt"><thead><tr><th>Hạng mục</th><th>ĐVT</th><th class="r">Tổng</th><th class="r">Trong kỳ</th><th class="r">Lũy kế</th><th class="r">Còn lại</th><th>% lũy kế</th><th class="r">${r.c.type === 'road' ? 'Ngày TC' : 'Block / ngày TC'}</th></tr></thead><tbody>
-    ${TI(r.c).map(([k, n]) => { const Q = r.s.Q[k], p = r.s.pct(k); return `<tr><td><i class="sw" style="background:${COLS(r.c)[k]}"></i>${n}</td><td>m</td><td class="r">${fmtM(Q.len, 2)}</td><td class="r">${Q.periodLen ? '+' + fmtM(Q.periodLen, 2) : '–'}</td><td class="r"><b>${fmtM(Q.doneLen, 2)}</b></td><td class="r">${fmtM(Q.len - Q.doneLen, 2)}</td><td class="rbar">${bar(p, COLS(r.c)[k])}<b>${p.toFixed(1)}%</b></td><td class="r">${!isBlockItem(k) ? Q.days + ' ngày' : `${Q.done}/${Q.total}${Q.period ? ` (+${Q.period})` : ''}`}</td></tr>`; }).join('')}</tbody></table>
-    <div class="rp-strip">${stripSVG(r.c, r.s, COLS(r.c))}</div>`).join('')}
-   <h3>Chi tiết thi công trong kỳ (${det.length})</h3>
-   ${det.length ? `<table class="grid compact small"><thead><tr><th>Ngày</th>${rows.length > 1 ? '<th>Ống hầm</th>' : ''}<th>Hạng mục</th><th>Vị trí</th><th class="r">Khối lượng (m)</th></tr></thead><tbody>${det.map(e => `<tr><td>${fmtDate(e.d)}</td>${rows.length > 1 ? `<td>${esc(e.tube)}</td>` : ''}<td>${TNAME[e.k]}</td><td>${esc(e.where)}</td><td class="r">${fmtM(e.m, 2)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Không có khối lượng thi công trong kỳ.</p>'}
-   ${rows.flatMap(r => tunnelWarnings(r.c, r.s)).length ? `<h3>Cảnh báo trình tự</h3>${rows.flatMap(r => tunnelWarnings(r.c, r.s).map(w => `<p class="${w.level === 'late' ? 'late' : ''}">⚠ ${esc(tnm(r))}: ${esc(w.text)} – <span class="small">${esc(w.sub)}</span></p>`)).join('')}` : ''}
-   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
-}
+
 // ---- cài đặt dự án hầm
-function renderTunnelSettings() {
-  const c = CF, ad = !ONLINE || isAdmin(), road = ROADK(), mixed = MIXED();
-  const exTxt = (c.excl || []).map(x => `${fmtKm(x.from)} - ${fmtKm(x.to)} ${x.name}`).join('\n');
-  const itemCard = road ? `<div class="card"><h3>Tuyến đường đang chọn</h3>
-    <label class="full">Tên<input data-tcfg="name" value="${esc(c.name)}" ${ad ? '' : 'disabled'}></label>
-    <table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${esc(c.km)}</td></tr><tr><td>Chiều dài tuyến</td><td>${fmtM(c.ch1 - c.ch0, 2)} m</td></tr>
-    <tr><td>Tính khối lượng</td><td>${fmtM(TST?.len || 0, 2)} m (đã trừ cầu, hầm)</td></tr>
-    <tr><td>Kết cấu (dưới → trên)</td><td>${TI().map(([k]) => NM(k)).join(' → ')}</td></tr></tbody></table>
-    <label class="full">Đoạn không tính khối lượng đường (cầu, hầm) – mỗi dòng: Km đầu - Km cuối Tên
-      <textarea id="rExcl" rows="${Math.min(12, (c.excl || []).length + 2)}" ${ad ? '' : 'disabled'}>${esc(exTxt)}</textarea></label>
-    <p class="small muted">Lý trình cầu lấy theo lý trình tim cầu ± ½ tổng chiều dài nhịp + 8 m mỗi đầu (ước tính). Cầu Gròi 2 (Km45+882,55), Gròi 3 (Km48+047,78) chưa có trong danh sách theo dõi – thêm dòng nếu cần trừ.</p></div>`
-    : `<div class="card"><h3>${mixed ? 'Hầm đang chọn' : 'Ống hầm đang chọn'}</h3>
-    <label class="full">Tên ${mixed ? 'hầm' : 'ống hầm'}<input data-tcfg="name" value="${esc(c.name)}" ${ad ? '' : 'disabled'}></label>
-    <table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${esc(c.km)}</td></tr><tr><td>Chiều dài</td><td>${fmtM(c.ch1 - c.ch0, 2)} m</td></tr>
-    <tr><td>Hạng mục theo dõi</td><td>${TI().map(([k]) => NM(k)).join(', ')}</td></tr>
-    <tr><td>Số block vỏ hầm</td><td>${c.blocks.length} block (dày ${[...new Set(c.blocks.map(b => b.t))].join(' / ')} cm)${c.blocksNote ? `<div class="small muted">${esc(c.blocksNote)}</div>` : ''}</td></tr>
-    <tr><td>Đoạn vỏ đã thi công trước</td><td>${preLen(c) ? `${fmtM(preLen(c), 2)} m: ${esc(preTxt(c))}` : 'không'}</td></tr></tbody></table>
-    ${mixed && ad ? `<label>Chia lại block đều, dài (m)<input type="number" id="akBlockL" min="4" max="30" step="0.5" value="${(+(c.blocks[0]?.L || 12)).toFixed(1)}"></label><p class="tiny muted">Tiến độ block giữ theo mã B1, B2… Khi có bảng block thiết kế, gửi file để cập nhật chính xác.</p>` : ''}
-    ${TUNP() ? '<p class="small muted">Muốn đổi lý trình, danh sách block hoặc vị trí đoạn đã thi công: tải "File mẫu của dự án đang mở", sửa rồi chọn "Cập nhật dự án đang mở" (tiến độ các block giữ nguyên mã được giữ lại).</p>' : ''}</div>`;
-  $('#tab-settings').innerHTML = `<div class="set-grid">${onlineSettingsHTML()}
-  ${ad ? importCardHTML() + projectCardHTML() + '</div>' : ''}
-  ${itemCard}
-  <div class="card wide"><h3>Dữ liệu</h3><div class="btns">
-    <button class="btn" data-act="backup">💾 Sao lưu (JSON)</button>${ad ? '<button class="btn ghost" data-act="restore">📂 Khôi phục từ JSON</button>' : ''}
-    <button class="btn ghost" data-act="xlsx">⬇ Xuất Excel tiến độ ${road ? 'đường' : 'hầm'}</button></div>
-    ${mixed ? '<p class="small muted">Cài đặt riêng của từng cầu (mố trụ, nhịp, dầm, quy tắc siêu âm / PDA): chọn cầu ở ô "Hạng mục" đầu trang.</p>' : ''}</div>
-  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${mixed ? 'dự án cầu – hầm – đường' : 'dự án hầm'}</p>`;
-}
-function tunnelXlsx(ids = BRIDGE_IDS) {
-  const cfg0 = S.bridges[ids[0]].config, items = TI(cfg0), road = cfg0.type === 'road';
-  const sheets = [], sum = [[road ? 'Tuyến' : 'Ống hầm', 'Lý trình', 'Chiều dài tính KL (m)', ...items.flatMap(([, n]) => [n + ' đã TC (m)', '%'])]];
-  sheets.push({ name: 'Tong hop', rows: sum, widths: [24, 30, 14, ...Array(items.length * 2).fill(14)] });
-  for (const id of ids) {
-    const b = S.bridges[id], c = b.config, s2 = tunnelState(c, b, D), its = TI(c);
-    sum.push([c.name, c.km, +s2.len.toFixed(2), ...its.flatMap(([k]) => [+s2.Q[k].doneLen.toFixed(2), +s2.pct(k).toFixed(1)])]);
-    if (its.some(([k]) => isBlockItem(k))) {
-      const bl = [['Block', 'Từ lý trình', 'Đến lý trình', 'Dài (m)', 'Dày (cm)', 'Lớp phòng nước – ngày', 'BT vỏ hầm – ngày']];
-      for (const x of s2.blocks) bl.push([x.name, fmtKm(x.s), fmtKm(x.e), +(x.e - x.s).toFixed(2), x.t, b.wp?.[x.code]?.done ? fmtDate(b.wp[x.code].date) || 'Đã TC' : '', b.prog[x.code]?.done ? fmtDate(b.prog[x.code].date) || 'Đã TC' : '']);
-      sheets.push({ name: sheetName(c.name + ' - block'), rows: bl, widths: [16, 14, 14, 9, 9, 18, 18] });
-    }
-    const sg = [['Ngày', 'Hạng mục', 'Từ lý trình', 'Đến lý trình', 'Dài (m)', 'Ghi chú']];
-    for (const [k] of its.filter(([k]) => !isBlockItem(k))) for (const e of Object.values(b[k] || {}).sort((x, y) => x.date.localeCompare(y.date))) sg.push([fmtDate(e.date), TNAME[k], fmtKm(Math.min(e.from, e.to)), fmtKm(Math.max(e.from, e.to)), +Math.abs(e.to - e.from).toFixed(2), e.note || '']);
-    sheets.push({ name: sheetName(c.name + ' - theo ngay'), rows: sg, widths: [12, 30, 14, 14, 10, 30] });
-  }
-  download(`tien-do-${road ? 'duong' : 'ham'}_${D.replace(/-/g, '')}.xlsx`, toXLSX(sheets));
-}
+
+
 
 // ================================================================ BÁO CÁO
-function reportHead(title, sub) {
-  return `<div class="rp-head"><img class="rp-logo" src="${$('#hdrLogo').src}" alt="Logo"><div class="grow"><div class="rp-lab">${esc(S.project.orgReport || '')}</div><h2>${title}</h2><div>${sub}</div></div><div class="r">${RP.period && RP.period !== 'custom' ? `<b class="rp-plh">${periodLabel()}</b><br>` : ''}Kỳ báo cáo: <b>${fmtDate(RP.from)} – ${fmtDate(RP.to)}</b><br>Lũy kế đến ngày: <b>${fmtDate(D)}</b></div></div>`;
-}
+
 // dòng có thanh tiến độ: hạng mục | ĐVT | tổng | trong kỳ | lũy kế | còn lại | % + thanh
-const qRow = (n, u, o, c) => `<tr><td>${n}</td><td>${u}</td><td class="r">${o.total.toLocaleString('vi-VN')}</td><td class="r">${o.period ? '+' + o.period.toLocaleString('vi-VN') : '–'}</td><td class="r"><b>${o.done.toLocaleString('vi-VN')}</b></td><td class="r">${(o.total - o.done).toLocaleString('vi-VN')}</td><td class="rbar">${bar(pct(o.done, o.total), c)}<b>${pct(o.done, o.total).toFixed(0)}%</b></td></tr>`;
-const qHead = '<thead><tr><th>Hạng mục</th><th>ĐVT</th><th class="r">Tổng</th><th class="r">Trong kỳ</th><th class="r">Lũy kế</th><th class="r">Còn lại</th><th>% lũy kế</th></tr></thead>';
+
+
 // khối lượng thi công của 1 cầu, có số trong kỳ
 function buildQty(id) {
   const b = S.bridges[id], m = id === S.active ? { comps } : modelOf(id);
@@ -1993,112 +1624,15 @@ function buildQty(id) {
   }
   return Q;
 }
-const BROWS = [['pile', 'Cọc khoan nhồi', 'cọc'], ['cap', 'Bệ mố/trụ', 'bệ'], ['body', 'Thân mố/trụ', 'đốt'], ['capbeam', 'Xà mũ', 'phần'], ['cast', 'Đúc dầm tại bãi', 'phiến'], ['girder', 'Lắp dầm', 'phiến'], ['deck', 'Bản mặt cầu', 'nhịp']];
+
 // kỳ báo cáo: ngày / tuần (thứ Hai – Chủ nhật) / tháng; lũy kế tính đến cuối kỳ (không quá hôm nay)
-const monday = d => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
-const isoWeek = d => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 3 - (t.getUTCDay() + 6) % 7); const y = t.getUTCFullYear(), w1 = new Date(Date.UTC(y, 0, 4)); return [1 + Math.round(((t - w1) / 864e5 - 3 + (w1.getUTCDay() + 6) % 7) / 7), y]; };
+
+
 const PTX = () => ({ day: ' NGÀY', week: ' TUẦN', month: ' THÁNG' })[RP.period] || '';
-function periodLabel() {
-  if (RP.period === 'day') return 'Ngày ' + fmtDate(RP.from);
-  if (RP.period === 'week') { const [w, y] = isoWeek(RP.from); return `Tuần ${w}/${y} (${fmtDate(RP.from).slice(0, 5)} – ${fmtDate(RP.to).slice(0, 5)})`; }
-  if (RP.period === 'month') return 'Tháng ' + RP.from.slice(5, 7) + '/' + RP.from.slice(0, 4);
-  return `${fmtDate(RP.from)} – ${fmtDate(RP.to)}`;
-}
-function setPeriod(kind, anchor = D) {
-  RP.period = kind;
-  if (kind === 'day') RP.from = RP.to = anchor;
-  else if (kind === 'week') { RP.from = monday(anchor); RP.to = addDays(RP.from, 6); }
-  else if (kind === 'month') { RP.from = anchor.slice(0, 8) + '01'; const n = new Date(Date.UTC(+anchor.slice(0, 4), +anchor.slice(5, 7), 0)).getUTCDate(); RP.to = anchor.slice(0, 8) + String(n).padStart(2, '0'); }
-  if (kind !== 'custom') { const t = todayISO(), nd = RP.to < t ? RP.to : t; if (nd !== D) { D = nd; $('#viewDate').value = D; recompute(false); } }
-  renderReport();
-}
-function renderReport() { renderReport0(); try { reportExtras(); } catch (e) { console.warn(e); } }
-function renderReport0() {
-  if (!RP.period) { RP.period = 'month'; RP.from = D.slice(0, 8) + '01'; const n = new Date(Date.UTC(+D.slice(0, 4), +D.slice(5, 7), 0)).getUTCDate(); RP.to = D.slice(0, 8) + String(n).padStart(2, '0'); }
-  if (!RP.to) RP.to = D;
-  if (!RP.from) RP.from = D.slice(0, 8) + '01';
-  if (!RP.mode) RP.mode = MIXED() ? 'total' : 'all';
-  if (RP.mode === 'total' && !MIXED()) RP.mode = 'all';
-  if (RP.mode === 'multi' && !isAdmin()) RP.mode = '';
-  if (!RP.mode) RP.mode = MIXED() ? 'total' : 'all';
-  if (RP.mode.startsWith('x:') && !XIDS.includes(RP.mode.slice(2))) RP.mode = 'all';
-  if (RP.mode === 'one' && MIXED() && LIN()) RP.mode = 'x:' + PRIM(S.active);
-  if (RP.mode.startsWith('x:') && isSec(RP.mode.slice(2))) RP.mode = 'x:' + PRIM(RP.mode.slice(2));
-  const bar_ = `<div class="no-print tbl-actions rp-bar">
-    ${TUNP() ? '' : `<select id="rpMode">${MIXED() ? `<option value="total" ${RP.mode === 'total' ? 'selected' : ''}>📋 Báo cáo tổng thể (hầm, cầu, đường)</option>` : ''}<option value="all" ${RP.mode === 'all' ? 'selected' : ''}>📊 Báo cáo ${NB()} cầu</option><option value="one" ${RP.mode === 'one' ? 'selected' : ''}>🌉 Báo cáo từng cầu</option>${XIDS.filter(id => !isSec(id)).map(id => `<option value="x:${id}" ${RP.mode === 'x:' + id ? 'selected' : ''}>${KIND(S.bridges[id].config) === 'road' ? '🛣️' : '🚇'} Báo cáo ${esc(S.bridges[id].config.name)}</option>`).join('')}</select>`}
-    ${RP.mode === 'one' && !TUNP() ? `<select id="rpBridge">${BRIDGE_IDS.map(id => `<option value="${id}" ${id === S.active ? 'selected' : ''}>${esc(S.bridges[id].config.name)}</option>`).join('')}</select>` : ''}
-    <span class="rp-period"><span class="seg">${[['day', 'Ngày'], ['week', 'Tuần'], ['month', 'Tháng'], ['custom', 'Tùy chọn']].map(([k, n]) => `<button data-act="rpPer" data-k="${k}" class="${RP.period === k ? 'on' : ''}">${n}</button>`).join('')}</span>
-      ${RP.period !== 'custom' ? `<button class="btn ghost sm" data-act="rpPrev" title="Kỳ trước">◀</button><span class="rp-pl">${periodLabel()}</span><button class="btn ghost sm" data-act="rpNext" title="Kỳ sau">▶</button>` : ''}</span>
-    ${RP.period === 'custom' ? `<label class="dt">Từ <input type="date" id="rpFrom" value="${RP.from}"></label><label class="dt">đến <input type="date" id="rpTo" value="${RP.to}"></label>` : ''}
-    <button class="btn" data-act="print" title="In hoặc lưu PDF (A4 ngang)">🖨️ In / PDF</button><button class="btn ghost" data-act="${RP.mode === 'multi' ? 'mpXlsx' : 'rpXlsx'}">⬇ Excel báo cáo</button>${RP.mode === 'one' && !TUNP() ? '<button class="btn ghost" data-act="snap">📷 Chụp hình mô hình</button>' : ''}
-    ${RP.mode !== 'multi' ? `<label class="chk sm"><input type="checkbox" id="rpCharts" ${RP.charts !== false ? 'checked' : ''}> Biểu đồ</label><button class="btn ghost sm" data-act="rpSnap3d" title="Chèn ảnh đang hiện ở tab Mô hình 3D vào báo cáo">📷 ${RP.img3d ? 'Chụp lại' : 'Chèn'} ảnh 3D</button>${RP.img3d ? '<button class="btn ghost sm" data-act="rpNo3d">✕ Bỏ ảnh 3D</button>' : ''}` : ''}
-    ${isAdmin() && ONLINE !== null && regList().length > 1 ? `<button class="btn ${RP.mode === 'multi' ? '' : 'ghost'} sm" data-act="rpMulti">🗂 ${RP.mode === 'multi' ? 'Về báo cáo dự án đang mở' : 'Báo cáo nhiều dự án'}</button>` : ''}</div>`;
-  if (RP.mode === 'multi') { renderMultiReport(bar_); return; }
-  if (TUNP()) { renderTunnelReport(bar_); return; }
-  if (RP.mode.startsWith('x:') && S.bridges[RP.mode.slice(2)]) { renderTunnelReport(bar_, TUBES(RP.mode.slice(2))); return; }
-  if (RP.mode === 'total') { renderTotalReport(bar_); return; }
-  const sg = (S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  const sign = sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${esc(x)}<br><br><br></div>`).join('')}</div>` : '';
-  if (RP.mode === 'all') {
-    const rows = BRIDGE_IDS.map(id => ({ id, c: S.bridges[id].config, s: bridgeStats(id), Q: buildQty(id), q: testQty(id, RP.from, RP.to), w: warningsFor(id) }));
-    const TT = qtyTotals(BRIDGE_IDS, RP.from, RP.to);
-    const sumQ = k => rows.reduce((a, r) => ({ total: a.total + r.Q[k].total, done: a.done + r.Q[k].done, period: a.period + r.Q[k].period }), { total: 0, done: 0, period: 0 });
-    const allW = rows.flatMap(r => r.w), late = allW.filter(w => w.level === 'late');
-    const projPct = rows.reduce((a, r) => a + r.s.project, 0) / rows.length;
-    const cellQ = (o, c) => `${cellP(o.done, o.total, c)}${o.period ? `<div class="tiny inper">+${o.period} trong kỳ</div>` : ''}`;
-    $('#tab-report').innerHTML = bar_ + `<div id="report" class="report">
-     ${reportHead(`BÁO CÁO TIẾN ĐỘ${PTX()} ${NB()} CẦU${S.project.shortName ? ' – ' + esc(S.project.shortName.toUpperCase()) : ''}`, esc(S.project.projectName))}
-     <div class="rp-kpis"><div><b>${projPct.toFixed(1)}%</b><span>hoàn thành TB ${NB()} cầu</span></div><div><b>${sumQ('pile').done}/${sumQ('pile').total}</b><span>cọc khoan nhồi</span></div><div><b>${sumQ('girder').done}/${sumQ('girder').total}</b><span>dầm đã lắp</span></div>
-       <div><b>${TT.sec.done}/${TT.sec.total}</b><span>mặt cắt siêu âm</span></div><div><b>${TT.pda.done}/${TT.pda.total}</b><span>cọc PDA</span></div><div class="${late.length ? 'bad' : 'good'}"><b>${late.length}</b><span>cảnh báo quá hạn</span></div></div>
-     <h3>1. Tiến độ thi công các hạng mục</h3>
-     <table class="grid compact rpt"><thead><tr><th>Cầu</th><th>% HT</th>${BROWS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
-     ${rows.map(r => `<tr><td><b>${esc(r.c.name)}</b></td><td class="rbar">${bar(r.s.project)}<b>${r.s.project.toFixed(0)}%</b></td>${BROWS.map(([k]) => `<td>${cellQ(r.Q[k], k === 'cast' ? col('cast') : '')}</td>`).join('')}</tr>`).join('')}</tbody>
-     <tfoot><tr><td><b>Cộng</b></td><td class="rbar"><b>${projPct.toFixed(0)}%</b></td>${BROWS.map(([k]) => `<td>${cellQ(sumQ(k), k === 'cast' ? col('cast') : '')}</td>`).join('')}</tr></tfoot></table>
-     <h3>2. Tiến độ thí nghiệm cọc</h3>
-     <table class="grid compact rpt"><thead><tr><th>Cầu</th><th>Cọc đã thi công</th><th>Siêu âm (cọc)</th><th>Siêu âm (mặt cắt)</th><th>PDA (cọc)</th><th>Khoan mùn (cọc)</th><th>Cảnh báo</th></tr></thead><tbody>
-     ${rows.map(r => { const wl = r.w.filter(x => x.level === 'late').length; return `<tr><td><b>${esc(r.c.name)}</b></td>${['built', 'sa', 'sec', 'pda', 'km'].map(k => `<td>${cellQ(r.q[k], k === 'built' ? '' : BLUE)}</td>`).join('')}<td class="c">${r.w.length ? `<span class="wbadge ${wl ? 'late' : 'due'}">${wl ? '⚠ ' + wl : '⏳ ' + r.w.length}</span>` : '<span class="okmark">✔</span>'}</td></tr>`; }).join('')}</tbody>
-     <tfoot><tr><td><b>Cộng</b></td>${['built', 'sa', 'sec', 'pda', 'km'].map(k => `<td>${cellQ(TT[k], k === 'built' ? '' : BLUE)}</td>`).join('')}<td class="c"><b>${late.length}</b></td></tr></tfoot></table>
-     <h3>3. Cảnh báo chậm (${allW.length}: quá hạn ${late.length}, sắp đến hạn ${allW.length - late.length})</h3>
-     ${warnListHTML(allW, true)}
-     <p class="small muted">Quy tắc cảnh báo: siêu âm ${CHECK_RULES.saDays} ngày sau khi hoàn thiện cọc cuối của mố/trụ; PDA ${CHECK_RULES.pdaDays} ngày tính từ cọc đầu tiên của mố/trụ chỉ định (cọc PDA mặc định là cọc thi công đầu tiên); khoan mùn phải theo kịp tỷ lệ cọc đã thi công.</p>
-     ${sign}</div>`;
-    return;
-  }
-  const id = S.active, q = testQty(id, RP.from, RP.to), Q = buildQty(id), w = warningsFor(id), s = stats();
-  const late = w.filter(x => x.level === 'late').length, sm = (st, d) => `${d}`;
-  const inPeriod = [];
-  for (const c of comps) {
-    const p = PROG[c.code], k = CAST[c.code];
-    if (inP(p, RP.from, RP.to)) inPeriod.push({ c, date: p.date, what: c.type === 'girder' ? 'Lắp dầm' : 'Thi công' });
-    if (c.type === 'girder' && inP(k, RP.from, RP.to)) inPeriod.push({ c, date: k.date, what: 'Đúc dầm' });
-  }
-  inPeriod.sort((a, b) => a.date.localeCompare(b.date) || a.c.code.localeCompare(b.c.code, 'vi', { numeric: true }));
-  const two = rr => { const h = Math.ceil(rr.length / 2); return rr.slice(0, h).map((r, i) => `<tr>${r}${rr[i + h] || `<td colspan=${(r.match(/<td/g) || []).length}></td>`}</tr>`).join(''); };
-  const f = a => a[1] ? `${a[0]}/${a[1]}` : '–';
-  const BR = S.bridges[id];
-  const saSup = sp => { const n = pileNames(sp); const d = n.filter(p => doneAt(BR.sa?.[p], D)).length; return [d, n.length]; };
-  $('#tab-report').innerHTML = bar_ + `<div id="report" class="report">
-   ${reportHead('BÁO CÁO TIẾN ĐỘ' + PTX() + ' – ' + esc(CF.name.toUpperCase()), esc(S.project.projectName) + ' · Lý trình ' + esc(CF.km))}
-   <div class="rp-kpis"><div><b>${s.project.toFixed(1)}%</b><span>hoàn thành cầu</span></div><div><b>${Q.pile.done}/${Q.pile.total}</b><span>cọc khoan nhồi</span></div><div><b>${Q.girder.done}/${Q.girder.total}</b><span>dầm đã lắp${Q.yard ? ` · ${Q.yard} tại bãi` : ''}</span></div>
-     <div><b>${q.sec.done}/${q.sec.total}</b><span>mặt cắt siêu âm</span></div><div><b>${q.pda.done}/${q.pda.total}</b><span>cọc PDA</span></div><div class="${late ? 'bad' : 'good'}"><b>${late}</b><span>cảnh báo quá hạn</span></div></div>
-   <div class="rp-2col"><div><h3>1. Tiến độ thi công các hạng mục</h3><table class="grid compact rpt">${qHead}<tbody>${BROWS.map(([k, n, u]) => qRow(n, u, Q[k], k === 'cast' ? col('cast') : '')).join('')}</tbody></table></div>
-   <div><h3>2. Tiến độ thí nghiệm cọc</h3><table class="grid compact rpt">${qHead}<tbody>${qRow('Cọc đã thi công', 'cọc', q.built)}${QROWS.map(([k, n, u]) => qRow(n, u, q[k], BLUE)).join('')}</tbody></table>
-     <h4>Cọc PDA</h4>${pdaRowsHTML([id], true)}</div></div>
-   <h3>3. Cảnh báo chậm (${w.length})</h3>${warnListHTML(w, false)}
-   ${reportImg ? `<img class="rp-img" src="${reportImg}" alt="Hình mô hình 3D">` : ''}
-   <h3>4. Tình hình theo mố, trụ (thực hiện / tổng)</h3>
-   <table class="grid compact"><thead><tr><th>Mố/trụ</th><th>Cọc</th><th>Siêu âm</th><th>Bệ</th><th>Thân</th><th>Xà mũ</th><th>Mố/trụ</th><th>Cọc</th><th>Siêu âm</th><th>Bệ</th><th>Thân</th><th>Xà mũ</th></tr></thead><tbody>
-   ${two(sortedSupports(CF).map(sp => `<td><b>${sp.id}</b></td><td>${f(cnt(sp.id, 'pile'))}</td><td>${f(saSup(sp))}</td><td>${f(cnt(sp.id, 'cap'))}</td><td>${f(cnt(sp.id, 'body'))}</td><td>${f(cnt(sp.id, 'capbeam'))}</td>`))}</tbody></table>
-   <h3>5. Dầm và bản mặt cầu theo nhịp</h3>
-   <table class="grid compact"><thead><tr><th>Nhịp</th>${CF.spans.map(sp => `<th class="c">${sp.id}</th>`).join('')}</tr></thead><tbody>
-   <tr><td>Dầm đã đúc</td>${CF.spans.map(sp => { const gs = comps.filter(c => c.loc === sp.id && c.type === 'girder'); return `<td class="c">${gs.filter(c => stOf(c.code) !== 'none').length}/${gs.length}</td>`; }).join('')}</tr>
-   <tr><td>Dầm đã lắp</td>${CF.spans.map(sp => { const gs = comps.filter(c => c.loc === sp.id && c.type === 'girder'); return `<td class="c">${gs.filter(c => stOf(c.code) === 'done').length}/${gs.length}</td>`; }).join('')}</tr>
-   <tr><td>Bản mặt cầu</td>${CF.spans.map(sp => `<td class="c">${f(cnt(sp.id, 'deck'))}</td>`).join('')}</tr></tbody></table>
-   <h3>6. Cấu kiện thi công trong kỳ (${inPeriod.length})</h3>
-   ${inPeriod.length ? `<table class="grid compact small"><thead><tr><th>Ngày</th><th>Mã</th><th>Công việc</th><th>Ngày</th><th>Mã</th><th>Công việc</th></tr></thead><tbody>
-     ${two(inPeriod.map(r => `<td>${fmtDate(r.date)}</td><td>${r.c.code}</td><td>${r.what} ${esc(CAT_NAME[r.c.cat].toLowerCase())}</td>`))}</tbody></table>` : '<p class="muted">Không có cấu kiện thi công trong kỳ.</p>'}
-   ${sign}</div>`;
-}
+
+
+
+
 
 // ================================================================ CÀI ĐẶT
 function importCardHTML() { return `  <div class="card wide imp"><h3>📥 Dự án – tạo mới / cập nhật từ file mẫu Excel</h3>
@@ -2118,75 +1652,8 @@ function projectCardHTML() { return `  <div class="card"><h3>Dự án</h3>
     ${TUNP() ? '' : `<div class="row3"><label>Hạn siêu âm sau cọc cuối (ngày)<input type="number" min="1" data-rule="saDays" value="${CHECK_RULES.saDays}"></label><label>Hạn PDA từ cọc đầu tiên (ngày)<input type="number" min="1" data-rule="pdaDays" value="${CHECK_RULES.pdaDays}"></label>
       <label>Logo<span class="logo-set"><img src="${S.project.logo || DEF_LOGO}" alt=""><button class="btn xs ghost" data-act="logoPick">Đổi…</button>${S.project.logo ? '<button class="btn xs ghost" data-act="logoReset">Mặc định</button>' : ''}</span></label></div>`}${TUNP() ? `<div class="row3"><label>Logo<span class="logo-set"><img src="${S.project.logo || DEF_LOGO}" alt=""><button class="btn xs ghost" data-act="logoPick">Đổi…</button>${S.project.logo ? '<button class="btn xs ghost" data-act="logoReset">Mặc định</button>' : ''}</span></label></div>` : ''}
 `; }
-function renderSettings() { renderSettings0(); settingsExtras(); }
-function renderSettings0() {
-  if (TUNP() || LIN()) { renderTunnelSettings(); return; }
-  const c = CF, G = S.project.global;
-  const pend = [];
-  if (c.widthSrc === 'minhhoa') pend.push('Bề rộng cầu / đơn nguyên');
-  if (c.girdersSrc === 'minhhoa') pend.push('Số phiến dầm/nhịp');
-  c.supports.forEach(s => { if (s.src.H === 'minhhoa') pend.push(`Chiều cao ${s.kind === 'abutment' ? 'mố' : 'trụ'} ${s.id}`); if (s.src.L === 'minhhoa') pend.push(`Chiều dài cọc ${s.id}`); });
-  c.spans.forEach(s => s.src === 'minhhoa' && pend.push(`Chiều dài nhịp ${s.id}`));
-  const GL = { girderH: 'Chiều cao dầm (m)', capBeamH: 'Chiều cao xà mũ trụ (m)', capBeamL: 'Bề rộng xà mũ theo dọc cầu (m)', pileCapH: 'Chiều dày bệ (m)', topLevel: 'Cao độ đỉnh xà mũ trong mô hình (m)' };
-  if (ONLINE && !isAdmin()) {
-    $('#tab-settings').innerHTML = `<div class="set-grid">${onlineSettingsHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
-      <div class="btns"><button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${NB()} cầu)</button><button class="btn ghost" data-act="backup">💾 Tải bản sao JSON</button></div></div></div>`;
-    return;
-  }
-  $('#tab-settings').innerHTML = `<div class="set-grid">${onlineSettingsHTML()}
-  ${importCardHTML()}
-  ${projectCardHTML()}
-    <h3 style="margin-top:14px">Màu trạng thái</h3>
-    <div class="colors">${[['done', 'Đã thi công'], ['tested', 'Cọc đã thí nghiệm'], ['none', 'Chưa thi công'], ['cast', 'Dầm đã đúc – tại bãi']].map(([k, n]) => `<label class="clr"><input type="color" data-color="${k}" value="${S.project.colors[k]}"> ${n}</label>`).join('')}</div>
-    <button class="btn ghost sm" data-act="resetColors">Khôi phục màu mặc định</button></div>
-  <div class="card"><h3>Trọng số tính % hoàn thành</h3>
-    <div class="row3">${Object.entries(S.weights).map(([k, v]) => `<label>${WEIGHT_LABELS[k]}<input type="number" min="0" data-w="${k}" value="${v}"></label>`).join('')}</div>
-    <div class="small muted">Tổng: ${Object.values(S.weights).reduce((a, b) => a + (+b || 0), 0)} (tự chuẩn hóa). Áp dụng cho cả ${NB()} cầu. <button class="btn ghost xs" data-act="resetWeights">Khôi phục mặc định</button></div>
-    <h3 style="margin-top:14px">Kích thước chung (minh họa, cả ${NB()} cầu)</h3>
-    <div class="row3">${Object.entries(G).map(([k, v]) => `<label>${GL[k]}<input type="number" step="any" data-g="${k}" value="${v}"></label>`).join('')}</div></div>
-  <div class="card wide"><h3>${esc(c.name)} – ${esc(c.km)}</h3>
-    <div class="row3">
-      <label>Tên cầu<input data-cf="name" value="${esc(c.name)}"></label>
-      <label>Lý trình<input data-cf="km" value="${esc(c.km)}"></label>
-      <label>Bề rộng ${c.split ? '1 đơn nguyên' : 'mặt cầu'} (m) ${srcBadge(c.widthSrc)}<input type="number" step="0.1" data-cf="lineWidth" value="${c.lineWidth}"></label>
-      ${Object.entries(c.girders).map(([side, n]) => `<label>Số phiến dầm/nhịp${side ? (side === 'T' ? ' – đơn nguyên trái' : ' – đơn nguyên phải') : ''} ${srcBadge(c.girdersSrc)}<input type="number" min="1" data-gside="${side}" value="${n}"></label>`).join('')}
-      <label>Loại dầm (hình minh họa)<select data-cf="girderType">${[['I', 'Dầm I'], ['superT', 'Dầm Super T'], ['box', 'Dầm hộp / bản rỗng lớn'], ['slab', 'Dầm bản (nhỏ)']].map(([k, n]) => `<option value="${k}" ${k === c.girderType ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    </div>
-    <p class="small muted">Ghi chú số dầm theo bảng: ${esc(c.girderNote)}. Đổi số phiến dầm sẽ tạo lại danh sách dầm của cầu.</p>
-    <h4>Mố, trụ và cọc khoan nhồi</h4>
-    <div class="pn-bar"><b>Cách đặt tên cọc cả cầu:</b>
-      <select data-pn="mode"><option value="cont" ${PN.mode === 'cont' ? 'selected' : ''}>Cách 1 – Tịnh tiến (M1-C1…C5; T1-C6…C10)</option><option value="per" ${PN.mode === 'per' ? 'selected' : ''}>Cách 2 – Theo STT từng mố/trụ (M1-C1…C5; T1-C1…C5)</option></select>
-      <label class="pn-tpl">Mẫu tiền tố <input data-pn="tpl" value="${esc(PN.tpl)}" style="width:90px" title="{MT} = tên mố/trụ (M1, T1, T1-T…). VD: {MT}-C → M1-C1; C → C1; {MT}-CKN → M1-CKN1"></label>
-      <span class="small muted" id="pnPrev">Xem trước: ${esc(pileSchemePreview(c))}</span>
-      <button class="btn sm" data-act="pnApply">Áp dụng cho cả cầu</button></div>
-    <div class="tbl-wrap"><table class="grid compact">
-    <thead><tr><th>Mố/trụ</th><th>Số cọc</th><th>Tên cọc <span class="muted small">(sửa tên cọc đầu tiên)</span></th><th>Đường kính (m)</th><th>Chiều dài cọc dự kiến (m)</th><th>Nguồn</th><th>Chiều cao thân (m)</th><th>Nguồn</th><th>Số đốt thân</th><th>Mặt cắt SA/cọc</th><th>Cọc thử PDA</th></tr></thead>
-    <tbody>${c.supports.map((s, i) => `<tr><td><b>${s.id}</b></td><td>${s.piles} ${srcBadge(s.src.piles)}</td><td class="small pnm"><input data-pfmt="${i}" value="${esc(s.pileFmt || pileNames(s)[0] || '')}" title="Tên cọc đầu tiên – cụm số cuối là số thứ tự tăng dần" style="width:92px"><div class="tiny muted">${esc(pileRangeText(s))}</div></td>
-      <td><input type="number" step="0.1" data-s="${i}" data-k="d" value="${s.d}" style="width:70px"></td>
-      <td><input type="number" step="0.1" data-s="${i}" data-k="L" value="${s.L}" style="width:80px"></td><td>${srcBadge(s.src.L)}</td>
-      <td><input type="number" step="0.1" data-s="${i}" data-k="H" value="${s.H}" style="width:80px"></td><td>${srcBadge(s.src.H)}</td>
-      <td><input type="number" min="1" max="12" step="1" data-s="${i}" data-k="segs" value="${bodySegs(s)}" style="width:56px" title="Số đốt đổ bê tông thân ${s.kind === 'abutment' ? 'mố' : 'trụ'} (đốt 1 ở dưới)"></td>
-      <td><select data-s="${i}" data-k="saSec">${[3, 4, 6].map(n => `<option ${saSecOf(S.active, s) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
-      <td class="c nw">${(() => { const on = pdaSupportsOf(c).has(s.id), tr = on ? S.tests.find(t => t.bridge === S.active && (t.loc === s.id || (t.loc || '').replace(/-(T|P)$/, '') === s.id)) : null, pc = (tr?.pileCode || '').trim().toUpperCase();
-        return `<input type="checkbox" data-pdasup="${s.id}" ${on ? 'checked' : ''}> <select data-pdapile="${s.id}" ${on ? '' : 'disabled'} title="Cọc thử PDA chính xác (Tự động = cọc thi công đầu tiên)" style="max-width:110px"><option value="">Tự động</option>${pileNames(s).map(n => `<option ${n === pc ? 'selected' : ''}>${n}</option>`).join('')}</select>`; })()}</td></tr>`).join('')}</tbody></table></div>
-    <div class="row3"><label>Số cọc khoan mùn (tổng, theo hồ sơ)<input type="number" min="0" data-km="${S.active}" data-k="total" value="${+c.khoanMun?.total || 0}"></label></div>
-    <p class="small muted"><b>Tên cọc:</b> nhập tên cọc đầu tiên của mố/trụ – cụm số cuối cùng là số thứ tự tăng dần (VD: <b>C15</b> → C15, C16…; <b>T1-C01</b> → T1-C01, T1-C02…; <b>C1-T</b> → C1-T, C2-T…; <b>CM1-</b> → CM1-1, CM1-2…). Đổi tên sẽ chuyển theo toàn bộ tiến độ, siêu âm, PDA, khoan mùn đã nhập của cọc. <b>Số đốt thân</b>: số đợt đổ bê tông thân mố/trụ (đốt 1 ở dưới). <b>Cọc thử PDA</b>: tích mố/trụ có thí nghiệm, rồi chọn chính xác cọc ở ô xổ (để "Tự động" = cọc thi công đầu tiên). Bố trí cọc trong bệ là sơ đồ minh họa.</p>
-    <h4>Nhịp</h4>
-    <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Nhịp</th><th>Từ – đến</th><th>Chiều dài (m)</th><th>Nguồn</th></tr></thead>
-    <tbody>${c.spans.map((s, i) => `<tr><td>${s.id}</td><td>${s.from}–${s.to}</td><td><input type="number" step="0.01" data-sp="${i}" value="${s.L}" style="width:90px"></td><td>${srcBadge(s.src)}</td></tr>`).join('')}</tbody></table></div>
-    <h4>Phần minh họa cần cập nhật (${pend.length})</h4><div class="pending">${pend.map(p => `<span class="src src-minhhoa">${esc(p)}</span>`).join(' ') || 'Không còn.'}</div>
-    <p class="small muted">Ngoài ra: hình dạng dầm, tường cánh mố, cao độ, vị trí cọc trong bệ, vị trí bãi đúc dầm là minh họa.</p>
-    ${c.custom ? '<p class="small muted">Cầu nhập từ file mẫu: muốn đổi số cọc / tên cọc / mố trụ → sửa file mẫu rồi nhập lại (số liệu tiến độ được giữ).</p>' : '<button class="btn ghost danger sm" data-act="resetBridge">Khôi phục cấu hình cầu này theo bảng tổng hợp</button>'}</div>
-  <div class="card wide"><h3>Dữ liệu</h3>
-    <p class="small">Nơi lưu: <b>${ONLINE ? 'máy chủ trực tuyến (có bản tạm trên trình duyệt khi mất mạng)' : (storageWhere || 'IndexedDB của trình duyệt') + '</b> trên thiết bị này<b>'}</b> · <span id="storeEst"></span> · lần lưu cuối ${S.savedAt ? new Date(S.savedAt).toLocaleString('vi-VN') : '–'}.</p>
-    <div class="btns">
-      <button class="btn" data-act="backup">💾 Sao lưu (JSON)</button><button class="btn ghost" data-act="restore">📂 Khôi phục từ JSON</button>
-      <button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${NB()} cầu)</button><button class="btn ghost" data-act="csv">⬇ CSV (cầu đang chọn)</button>
-      ${ONLINE || !['GR1', 'SB', 'CT1'].every(x => BRIDGE_IDS.includes(x)) ? '' : '<button class="btn ghost" data-act="loadSample">Nạp dữ liệu mẫu</button>'}
-      <button class="btn ghost danger" data-act="clearProg">Xóa tiến độ cầu đang chọn</button></div></div>
-  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${ONLINE ? 'chế độ trực tuyến – dữ liệu lưu trên máy chủ ' + (CLOUD.kind === 'mock' ? 'giả (chạy thử)' : 'Firebase') : 'chế độ máy đơn – chạy hoàn toàn trên trình duyệt, không gửi dữ liệu ra ngoài'}.</p>`;
-  if (navigator.storage?.estimate) navigator.storage.estimate().then(e => { const el = $('#storeEst'); if (el) el.textContent = `đã dùng ~${(e.usage / 1048576).toFixed(1)} MB`; });
-}
+
+
 
 // ================================================================ CÀI ĐẶT – NHÓM, CẢNH BÁO, 3D, SAO CHÉP CẤU HÌNH (v5.17)
 const SG_LIST = [['all', 'Tất cả'], ['proj', 'Dự án'], ['struct', 'Cấu kiện mẫu'], ['warn', 'Cảnh báo'], ['v3d', '3D'], ['users', 'Người dùng & phân quyền'], ['data', 'Dữ liệu & sao lưu']];
@@ -2212,244 +1679,36 @@ function apply3D() {
   }
   if (RV) { const sc = { w: +v.sw || 1, y: +v.sy || 1, x: +v.sx || 1 }; if (JSON.stringify(sc) !== JSON.stringify(RV.sc)) { RV.sc = sc; if (RV.data) RV.update(); } }
 }
-function warnCardHTML() {
-  const items = TUNP() || LIN() ? [['seqOn', 'Trình tự thi công (vỏ hầm khi chưa phòng nước, lớp trên khi chưa có lớp dưới)']]
-    : [['saOn', `Siêu âm quá hạn (${CHECK_RULES.saDays} ngày sau cọc cuối của mố/trụ)`], ['pdaOn', `PDA quá hạn (${CHECK_RULES.pdaDays} ngày từ cọc đầu tiên)`], ['kmOn', 'Khoan mùn chậm so với tiến độ cọc'], ['kdOn', 'Cọc có kết quả siêu âm / PDA / khoan mùn KHÔNG ĐẠT']];
-  if (MIXED()) items.push(['seqOn', 'Trình tự thi công hầm / đường']);
-  if (CTR_ON()) items.push(['ctrOn', 'Nhà thầu chậm tiến độ so với kế hoạch']);
-  const uniq = [...new Map(items.map(x => [x[0], x])).values()];
-  return `<div class="card"><h3>⚠ Cảnh báo</h3><p class="small muted">Bỏ tích để tắt loại cảnh báo đó trên Tổng quan, Báo cáo và Tiến độ tổng thể. Số ngày hạn siêu âm / PDA sửa ở thẻ <b>Dự án</b>.</p>
-    ${uniq.map(([k, n]) => `<label class="chk"><input type="checkbox" data-ruleon="${k}" ${RON(k) ? 'checked' : ''}> ${n}</label>`).join('')}
-    <label>Báo thiết bị sắp hết hạn hiệu chuẩn trước (ngày)<input type="number" min="1" max="365" data-rule="calDays" value="${S.project.rules?.calDays || 30}" style="width:90px"></label>
-    <label>Báo chứng chỉ nhân sự sắp hết hạn trước (ngày)<input type="number" min="1" max="365" data-rule="certDays" value="${S.project.rules?.certDays || 90}" style="width:90px"></label>
-    <h4>Thông báo cảnh báo mới</h4><label class="chk"><input type="checkbox" data-ruleon="notifyOn" ${RON('notifyOn') ? 'checked' : ''}> Báo khi có cảnh báo quá hạn mới kể từ lần mở trước</label>
-    ${window.Notification ? (Notification.permission === 'granted' ? '<p class="small muted">🔔 Máy này đã bật thông báo trình duyệt (báo cả khi ứng dụng đang ở tab nền).</p>' : '<button class="btn ghost sm" data-act="notifyAsk">🔔 Bật thông báo trên máy này</button>') : ''}
-    <div class="btns"><button class="btn ghost sm" data-act="resetRules">Khôi phục mặc định</button></div></div>`;
-}
-function v3dCardHTML() {
-  const v = V3(), sel = (k, opts) => `<select data-v3d="${k}">${opts.map(([a, b]) => `<option value="${a}" ${v[k] === a ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
-  return `<div class="card"><h3>🧊 Hiển thị 3D</h3>
-    <div class="row3"><label>Chất lượng hình${sel('quality', [['low', 'Thấp – máy yếu, điện thoại cũ'], ['auto', 'Tự động (mặc định)'], ['high', 'Cao – giữ nét cả khi xoay']])}</label>
-    <label>Nền 3D toàn tuyến${sel('base', [['terrain', 'Địa hình'], ['grid', 'Lưới – không địa hình']])}</label>
-    <label>Nhãn tên${sel('labels', [['normal', 'Bình thường'], ['few', 'Thưa – ít nhãn'], ['off', 'Ẩn (bật lại ở chú giải)']])}</label></div>
-    <h4>Phóng đại – 3D toàn tuyến</h4>
-    <div class="row3">${[['sw', 'Bề rộng tuyến (đường, hầm)'], ['sy', 'Chiều cao công trình'], ['sx', 'Chiều dài cầu dọc tuyến']].map(([k, n]) => `<label>${n} <b id="v3${k}">×${(+v[k]).toFixed(2)}</b><input type="range" min="0.5" max="2" step="0.05" data-v3d="${k}" value="${v[k]}"></label>`).join('')}</div>
-    <p class="small muted">×1 = mặc định (đường đã phóng rộng ~6 lần, cầu cao ×3, dài ×1,6 so với thực tế để nhìn rõ trên tuyến 20 km). Tuyến giữ đúng hình dạng bình đồ.</p>
-    <p class="small muted">Áp dụng cho mọi người dùng của dự án này. Nền đã chọn riêng trên máy bằng nút "Chế độ xem" được ưu tiên.</p>
-    <div class="btns"><button class="btn ghost sm" data-act="reset3d">Khôi phục mặc định</button></div></div>`;
-}
-const CPK = [['gt', 'Loại dầm'], ['segs', 'Số đốt thân'], ['saSec', 'Mặt cắt siêu âm / cọc'], ['d', 'Đường kính cọc'], ['names', 'Cách đặt tên cọc (theo lựa chọn ở thẻ cầu)']];
-function copyCardHTML() {
-  return `<div class="card"><h3>📋 Sao chép cấu hình sang cầu khác</h3>
-    <p class="small muted">Lấy từ <b>${esc(CF.name)}</b>. Mố/trụ khớp theo tên (M1, T1, T1-T…); mố/trụ không có ở cầu đích được bỏ qua. Số liệu tiến độ của cầu đích giữ nguyên.</p>
-    <h4>Cầu đích</h4><div class="brs">${BRIDGE_IDS.filter(id => id !== S.active).map(id => `<label class="chk sm"><input type="checkbox" data-cpto value="${id}"> ${esc(S.bridges[id].config.name)}</label>`).join('')}</div>
-    <h4>Nội dung sao chép</h4><div class="brs">${CPK.map(([k, n]) => `<label class="chk sm"><input type="checkbox" data-cpk value="${k}" ${k === 'names' ? '' : 'checked'}> ${n}</label>`).join('')}</div>
-    <div class="btns"><button class="btn sm" data-act="cpCfg">Sao chép</button></div></div>`;
-}
-function copyConfig() {
-  const to = $$('[data-cpto]:checked').map(x => x.value), ks = new Set($$('[data-cpk]:checked').map(x => x.value));
-  if (!to.length || !ks.size) { toast('Chọn cầu đích và nội dung cần sao chép.'); return; }
-  if (!confirm(`Sao chép ${[...ks].map(k => CPK.find(x => x[0] === k)[1].toLowerCase()).join(', ')} từ ${CF.name} sang ${to.length} cầu?`)) return;
-  const src = CF; let n = 0;
-  for (const id of to) {
-    const C2 = S.bridges[id].config;
-    if (ks.has('gt')) C2.girderType = src.girderType;
-    for (const s2 of C2.supports) {
-      const s1 = src.supports.find(x => x.id === s2.id); if (!s1) continue; n++;
-      if (ks.has('segs')) s2.segs = bodySegs(s1);
-      if (ks.has('saSec') && s1.saSec != null) s2.saSec = s1.saSec;
-      if (ks.has('d')) { s2.d = s1.d; if (s2.src) s2.src.d = 'nguoidung'; }
-    }
-    if (ks.has('names')) renameAllPiles(id, pileSchemeFmts(C2));
-  }
-  compCache.clear(); changed(true); renderSettings();
-  toast(`Đã sao chép sang ${to.length} cầu (${n} mố/trụ khớp tên).`, 4000);
-}
-async function backupAll() {
-  if (!ONLINE) { backup(); return; }
-  toast('Đang tải dữ liệu tất cả dự án…', 6000);
-  const out = { app: 'cau-tien-do', kind: 'all-projects', version: APP_VERSION, exportedAt: new Date().toISOString(), registry: REG, projects: {} };
-  try {
-    for (const p of regList()) {
-      const pd = await CLOUD.get(P.proj(p.id)).catch(() => null); if (!pd) continue;
-      const ids = [...(pd.bridgeIds || []), ...(pd.extraIds || [])];
-      const docs = await Promise.all(ids.flatMap(id => [CLOUD.get(P.br(id, p.id)).catch(() => null), CLOUD.get(P.pg(id, p.id)).catch(() => null)]));
-      out.projects[p.id] = { project: pd, bridges: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i]])), progress: Object.fromEntries(ids.map((id, i) => [id, docs[2 * i + 1]])) };
-    }
-    // toàn bộ dữ liệu dùng chung + module PTN (sao lưu trước khi nhập / migration)
-    const col = async n => (await CLOUD.getCol(n).catch(e => ({ error: e.message })));
-    out.collections = { users: await col('users'), invites: await col('invites'), meta: await col('meta'), logs: await col('logs'), samples: await col('samples'), payments: await col('payments'), prices: await col('prices'), tasks: await col('tasks'), staff: await col('staff'), assignments: await col('assignments'), auditLogs: await col('auditLogs'), equipment: await col('equipment'), calibrations: await col('calibrations'), equipmentTransfers: await col('equipmentTransfers'), testCatalog: await col('testCatalog') };
-    if (Array.isArray(out.collections.staff)) { out.collections.staffPrivate = {}; for (const x of out.collections.staff) out.collections.staffPrivate[x.id] = await CLOUD.get(`staff/${x.id}/private/info`).catch(() => null); }
-    if (!await saveBackupFile(`sao-luu-tat-ca-du-an_${todayISO()}`, out, 'all-projects')) return;
-    toast(`Đã sao lưu ${Object.keys(out.projects).length} dự án`);
-  } catch (e) { alert('Không sao lưu được: ' + (AUTH_ERR[e.code] || e.message)); }
-}
-function settingsExtras() {
-  const host = $('#tab-settings'), grid = host.querySelector('.set-grid'); if (!grid) return;
-  if (!ONLINE || isAdmin()) {
-    const extra = document.createElement('div');
-    extra.innerHTML = uiCardHTML() + warnCardHTML() + v3dCardHTML() + (!TUNP() && !LIN() && NB() > 1 ? copyCardHTML() : '') + ctrCatCardHTML();
-    const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
-    [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
-    if (dataCard) { let lb = null; try { lb = JSON.parse(localStorage.getItem('cau-last-backup') || 'null'); } catch (e) { } const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
-      dataCard.insertAdjacentHTML('beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`); }
-    if (dataCard && ONLINE && isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button>`);
-  }
-  const cards = [...grid.children].filter(c => c.classList.contains('card'));
-  cards.forEach(c => { c.dataset.sg = sgOf(c); });
-  const have = new Set(cards.map(c => c.dataset.sg));
-  if (SG.k !== 'all' && !have.has(SG.k)) SG.k = 'all';
-  const nav = document.createElement('div'); nav.className = 'sg-nav';
-  nav.innerHTML = SG_LIST.filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="sg-b ${SG.k === k ? 'on' : ''}" data-act="sg" data-k="${k}">${n}</button>`).join('');
-  host.insertBefore(nav, host.firstChild);
-  cards.forEach(c => c.classList.toggle('sg-hide', SG.k !== 'all' && c.dataset.sg !== SG.k));
-}
+
+
+
+
+
+
+
 
 // ================================================================ BÁO CÁO NÂNG CAO (v5.22): biểu đồ, đường cong S, ảnh 3D, Excel, nhiều dự án
 // % hoàn thành 1 hạng mục (cầu / hầm – gộp các ống / đường) tại ngày d
-function itemPct(id, d = D) {
-  const c = S.bridges[id].config;
-  if (KIND(c) === 'bridge') { const b = S.bridges[id], m = modelOf(id); return statsFor(m.comps, evaluate(m.comps, b.prog, b.cast, d).st).project; }
-  return combState(TUBES(id).map(t => tunnelState(S.bridges[t].config, S.bridges[t], d))).project;
-}
+
 // danh sách hạng mục + % chung của dự án đang mở: hầm từng hầm, cầu trung bình các cầu, đường; dự án hầm: trung bình các hầm
-function projItems(d = D) {
-  const ids = TUNP() ? BRIDGE_IDS.filter(id => !isSec(id)) : [...XOF('tunnel'), ...BRIDGE_IDS, ...XOF('road')];
-  const items = ids.map(id => { const c = S.bridges[id].config; return { id, name: c.name, kind: TUNP() ? 'tunnel' : KIND(c), pct: itemPct(id, d) }; });
-  const br = items.filter(i => i.kind === 'bridge'), groups = [...items.filter(i => i.kind === 'tunnel'), ...(br.length ? [{ pct: br.reduce((a, i) => a + i.pct, 0) / br.length }] : []), ...items.filter(i => i.kind === 'road')];
-  return { items, overall: groups.length ? groups.reduce((a, g) => a + g.pct, 0) / groups.length : 0 };
-}
+
 // đường cong S: % chung cuối mỗi tháng (thực tế) + kế hoạch dạng chữ S theo ngày khởi công – hoàn thành (Cài đặt → Dự án)
-function sCurveData() {
-  let first = '';
-  for (const id of ALLIDS()) for (const kd of KINDS) for (const e of Object.values(S.bridges[id][kd] || {})) if (e?.date && e.date <= D && (!first || e.date < first)) first = e.date;
-  const ps = S.project.planStart || '', pe = S.project.planEnd || '';
-  let st = [first, ps].filter(Boolean).sort()[0]; if (!st) return null;
-  const pts = []; let y = +st.slice(0, 4), m = +st.slice(5, 7);
-  const endD = pe && pe > D ? pe : D;
-  while (pts.length < 60) {
-    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), d = last > endD ? endD : last;
-    pts.push({ d, act: d <= D ? projItems(d).overall : null });
-    if (d >= endD) break; if (++m > 12) { m = 1; y++; }
-  }
-  if (D < endD && !pts.some(p => p.d === D)) { pts.push({ d: D, act: projItems(D).overall }); pts.sort((a, b) => a.d.localeCompare(b.d)); }
-  if (ps && pe && pe > ps) { const T = daysBetween(ps, pe), sg = x => 1 / (1 + Math.exp(-10 * (x - 0.5))), a0 = sg(0), a1 = sg(1);
-    for (const p of pts) { const x = Math.max(0, Math.min(1, daysBetween(ps, p.d) / T)); p.plan = 100 * (sg(x) - a0) / (a1 - a0); } }
-  return pts;
-}
-const SVGW = 640;
-function barSVG(rows, title) {           // rows: [{ name, pct, c?, mark? }] – thanh ngang 0–100 %
-  const H = 22, lw = 190, w = SVGW - lw - 60, h = rows.length * H + 30;
-  return `<svg class="rp-svg" viewBox="0 0 ${SVGW} ${h}" width="100%" style="max-width:${SVGW}px"><text x="0" y="13" font-size="12" font-weight="700" fill="#0b3b66">${esc(title)}</text>
-    ${[0, 25, 50, 75, 100].map(v => `<line x1="${lw + w * v / 100}" y1="20" x2="${lw + w * v / 100}" y2="${h - 6}" stroke="#e2e8f0"/><text x="${lw + w * v / 100}" y="${h}" font-size="9" fill="#64748b" text-anchor="middle">${v}%</text>`).join('')}
-    ${rows.map((r, i) => { const y0 = 22 + i * H; return `<text x="${lw - 6}" y="${y0 + 13}" font-size="11" fill="#1e293b" text-anchor="end">${esc(r.name.length > 30 ? r.name.slice(0, 29) + '…' : r.name)}</text>
-      <rect x="${lw}" y="${y0 + 3}" width="${Math.max(0, w * Math.min(100, r.pct) / 100)}" height="${H - 8}" rx="3" fill="${r.c || '#2563eb'}"/>
-      ${r.mark != null ? `<line x1="${lw + w * r.mark / 100}" y1="${y0}" x2="${lw + w * r.mark / 100}" y2="${y0 + H - 2}" stroke="#111827" stroke-width="2"/>` : ''}
-      <text x="${lw + w * Math.min(100, r.pct) / 100 + 4}" y="${y0 + 13}" font-size="11" font-weight="700" fill="#1e293b">${r.pct.toFixed(1)}%</text>`; }).join('')}</svg>`;
-}
-function sCurveSVG(pts) {
-  const W = SVGW, H = 260, L = 40, R = 16, T = 28, B = 38, n = pts.length, t0 = pts[0].d, span = Math.max(1, daysBetween(t0, pts[n - 1].d)), x = i => L + (W - L - R) * (n > 1 ? daysBetween(t0, pts[i].d) / span : 0.5), y = v => T + (H - T - B) * (1 - v / 100);
-  const path = k => pts.map((p, i) => p[k] == null ? null : [x(i), y(p[k])]).filter(Boolean).map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
-  const hasPlan = pts.some(p => p.plan != null), last = [...pts].reverse().find(p => p.act != null), step = Math.ceil(n / 12);
-  return `<svg class="rp-svg" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px"><text x="0" y="13" font-size="12" font-weight="700" fill="#0b3b66">Đường cong S – % hoàn thành chung lũy kế theo tháng</text>
-    ${[0, 25, 50, 75, 100].map(v => `<line x1="${L}" y1="${y(v)}" x2="${W - R}" y2="${y(v)}" stroke="#e2e8f0"/><text x="${L - 5}" y="${y(v) + 3}" font-size="9" fill="#64748b" text-anchor="end">${v}%</text>`).join('')}
-    ${pts.map((p, i) => (i % step && i !== n - 1) || (i === n - 2 && daysBetween(p.d, pts[n - 1].d) < 20) ? '' : `<text x="${x(i)}" y="${H - B + 14}" font-size="9" fill="#64748b" text-anchor="middle">${p.d.slice(5, 7)}/${p.d.slice(2, 4)}</text>`).join('')}
-    ${hasPlan ? `<path d="${path('plan')}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/>` : ''}
-    <path d="${path('act')}" fill="none" stroke="#d62828" stroke-width="2.5"/>
-    ${last ? `<circle cx="${x(pts.indexOf(last))}" cy="${y(last.act)}" r="4" fill="#d62828"/><text x="${x(pts.indexOf(last)) - 6}" y="${y(last.act) - 8}" font-size="11" font-weight="700" fill="#d62828" text-anchor="end">${last.act.toFixed(1)}%${last.plan != null ? ` (KH ${last.plan.toFixed(1)}%)` : ''}</text>` : ''}
-    <g font-size="10" fill="#1e293b"><line x1="${L}" y1="${H - 8}" x2="${L + 22}" y2="${H - 8}" stroke="#d62828" stroke-width="2.5"/><text x="${L + 26}" y="${H - 5}">Thực tế</text>
-    ${hasPlan ? `<line x1="${L + 90}" y1="${H - 8}" x2="${L + 112}" y2="${H - 8}" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/><text x="${L + 116}" y="${H - 5}">Kế hoạch (${fmtDate(S.project.planStart)} – ${fmtDate(S.project.planEnd)})</text>` : `<text x="${L + 90}" y="${H - 5}" fill="#64748b">Chưa có đường kế hoạch – nhập ngày khởi công / hoàn thành ở Cài đặt → Dự án</text>`}</g></svg>`;
-}
-const KIND_IC = { bridge: '🌉', tunnel: '🚇', road: '🛣️' };
-function reportExtras() {
-  const rp = $('#report'); if (!rp || RP.mode === 'multi') return;
-  let html = '';
-  if (RP.charts !== false) {
-    const P_ = projItems(), sc = sCurveData();
-    html += `<h3 class="rp-x">Phụ lục – Biểu đồ tiến độ (đến ${fmtDate(D)}: hoàn thành chung ${P_.overall.toFixed(1)}%)</h3><div class="rp-charts">
-      ${barSVG(P_.items.map(i => ({ name: (KIND_IC[i.kind] || '') + ' ' + i.name, pct: i.pct, c: i.kind === 'bridge' ? '#d62828' : i.kind === 'tunnel' ? '#7c3aed' : '#0f766e' })), '% hoàn thành từng hạng mục')}
-      ${sc ? sCurveSVG(sc) : ''}
-      ${CTR_ON() ? (rows => rows.length ? barSVG(rows.map(r => ({ name: CTR[r.k].n, pct: r.p ?? 0, c: CTR[r.k].c, mark: r.exp ?? null })), '% hoàn thành theo nhà thầu (vạch đen = phải đạt theo kế hoạch)') : '')(ctrStats()) : ''}</div>`;
-  }
-  if (RP.img3d) html += `<h3 class="rp-x">Ảnh mô hình 3D (${fmtDate(D)})</h3><img class="rp-img" src="${RP.img3d}" alt="Mô hình 3D">`;
-  if (!html) return;
-  const box = document.createElement('div'); box.className = 'rp-extra'; box.innerHTML = html;
-  const sign = rp.querySelector('.sign'); if (sign) rp.insertBefore(box, sign); else rp.appendChild(box);
-}
-function snap3D() {
-  const v = MIXED() && RV ? RV : LIN() ? TV : viewer;
-  if (!v?.renderer) { toast('Mở tab Mô hình 3D (Toàn tuyến), chọn góc nhìn rồi bấm lại.', 4500); return; }
-  try { v.renderer.render(v.scene, v.camera); RP.img3d = v.renderer.domElement.toDataURL('image/jpeg', 0.88); renderReport(); toast('Đã chèn ảnh 3D vào báo cáo'); } catch (e) { toast('Không chụp được: ' + e.message); }
-}
+
+
+
+
+
+
+
 // ---- Excel báo cáo (nhiều sheet)
-function reportXLSX() {
-  const P_ = projItems(), sc = sCurveData() || [], stamp = D.replace(/-/g, '');
-  const head = t => [[S.project.orgReport || ''], [t], [S.project.projectName], [`Đến ngày ${fmtDate(D)} · kỳ báo cáo ${fmtDate(RP.from)} – ${fmtDate(RP.to)}`], []];
-  const sheets = [{ name: 'Tong hop', rows: [...head('BÁO CÁO TIẾN ĐỘ TỔNG HỢP'), ['STT', 'Hạng mục', 'Loại', '% hoàn thành'], ...P_.items.map((i, k) => [k + 1, i.name, { bridge: 'Cầu', tunnel: 'Hầm', road: 'Đường' }[i.kind], +i.pct.toFixed(2)]), ['', 'HOÀN THÀNH CHUNG', '', +P_.overall.toFixed(2)]], widths: [6, 40, 10, 14] }];
-  if (sc.length) sheets.push({ name: 'Duong cong S', rows: [...head('ĐƯỜNG CONG S'), ['Ngày (cuối tháng)', '% thực tế lũy kế', '% kế hoạch'], ...sc.map(p => [fmtDate(p.d), p.act == null ? '' : +p.act.toFixed(2), p.plan == null ? '' : +p.plan.toFixed(2)])], widths: [16, 18, 14] });
-  if (!TUNP()) {
-    const rows = BRIDGE_IDS.map(id => { const c = S.bridges[id].config, Q = buildQty(id); return [c.name, c.km, ...['pile', 'cap', 'body', 'capbeam', 'cast', 'girder', 'deck'].flatMap(k => [Q[k].done, Q[k].total, Q[k].period]), +itemPct(id).toFixed(2)]; });
-    if (rows.length) sheets.push({ name: 'Cau', rows: [...head('TIẾN ĐỘ CẦU'), ['Cầu', 'Lý trình', ...['Cọc', 'Bệ', 'Thân (đốt)', 'Xà mũ', 'Dầm đúc', 'Dầm lắp', 'BMC'].flatMap(n => [n + ' – đã TC', n + ' – tổng', n + ' – trong kỳ']), '% HT'], ...rows], widths: [22, 16, ...Array(21).fill(9), 9] });
-  }
-  const lin = [...(TUNP() ? BRIDGE_IDS : [...XOF('tunnel'), ...XOF('road')])].flatMap(id => TUBES(id).map(t => { const c = S.bridges[t].config, st = tunnelState(c, S.bridges[t], D, RP.from, RP.to); return itemsOf(c).map(([k]) => [c.name + (c.tubeName && TUBES(id).length > 1 ? ' – ' + c.tubeName : ''), NM(k), +((st.Q[k].doneLen || 0)).toFixed(2), +((st.Q[k].len || 0)).toFixed(2), +((st.Q[k].periodLen || 0)).toFixed(2), +st.pct(k).toFixed(2)]); }).flat());
-  if (lin.length) sheets.push({ name: 'Ham - Duong', rows: [...head('TIẾN ĐỘ HẦM / ĐƯỜNG'), ['Hạng mục', 'Công việc', 'Đã thi công (m)', 'Tổng (m)', 'Trong kỳ (m)', '% HT'], ...lin], widths: [30, 28, 14, 12, 12, 9] });
-  const W = [...(TUNP() ? [] : BRIDGE_IDS.flatMap(id => warningsFor(id).map(w => [S.bridges[id].config.name, WTAG[w.type] || w.type, w.level === 'late' ? 'Quá hạn' : 'Sắp đến hạn', w.text, w.sub]))),
-    ...[...(TUNP() ? BRIDGE_IDS : [...XOF('tunnel'), ...XOF('road')])].flatMap(id => TUBES(id).flatMap(t => { const c = S.bridges[t].config; return tunnelWarnings(c, tunnelState(c, S.bridges[t], D)).map(w => [c.name, 'TRÌNH TỰ', w.level === 'late' ? 'Quá hạn' : 'Lưu ý', w.text, w.sub]); })),
-    ...(CTR_ON() ? ctrWarnings().map(w => ['Nhà thầu', 'CHẬM TIẾN ĐỘ', w.level === 'late' ? 'Chậm' : 'Chậm nhẹ', w.text, '']) : [])];
-  sheets.push({ name: 'Canh bao', rows: [...head('CẢNH BÁO'), ['Hạng mục', 'Loại', 'Mức', 'Nội dung', 'Chi tiết'], ...(W.length ? W : [['Không có cảnh báo']])], widths: [22, 14, 12, 70, 50] });
-  if (CTR_ON()) sheets.push({ name: 'Nha thau', rows: [...head('TIẾN ĐỘ THEO NHÀ THẦU'), ['Nhà thầu', 'Phạm vi', '% hoàn thành', 'Bắt đầu KH', 'Hoàn thành KH', '% phải đạt', 'Chênh lệch', 'Đánh giá'], ...ctrStats().map(r => [CTR[r.k].full, ctrScope(r), r.p == null ? '' : +r.p.toFixed(2), fmtDate(r.start), fmtDate(r.end), r.exp == null ? '' : +r.exp.toFixed(2), r.gap == null ? '' : +r.gap.toFixed(2), CTR_LV[r.level]?.[1] || ''])], widths: [24, 60, 12, 12, 12, 12, 12, 18] });
-  download(`bao-cao-tien-do_${slug(S.project.shortName || S.project.projectName)}_${stamp}.xlsx`, toXLSX(sheets));
-}
+
 // ---- BÁO CÁO NHIỀU DỰ ÁN (chỉ quản trị): đọc dữ liệu từng dự án, tính % bằng cùng công thức
 const MP = { sel: null, data: null, busy: false };
-async function loadProjState(pid) {
-  if (pid === PID) return { ...S, _ids: [...BRIDGE_IDS], _xids: [...XIDS] };
-  if (!ONLINE) { const { state } = await loadState(LKEY(pid)).catch(() => ({})); if (!state?.bridges) return null; const ids = state.project?.bridgeIds || Object.keys(state.bridges); return { ...state, active: '__none', _ids: ids, _xids: (state.project?.extraIds || []).filter(x => state.bridges[x] && !ids.includes(x)) }; }
-  const d = await CLOUD.get(P.proj(pid)); if (!d) return null;
-  const ids = Array.isArray(d.bridgeIds) && d.bridgeIds.length ? d.bridgeIds : pid === 'main' ? DEFAULT_IDS : [], xids = (d.extraIds || []).filter(x => !ids.includes(x));
-  const docs = await Promise.all([...ids, ...xids].flatMap(id => [CLOUD.get(P.br(id, pid)).catch(() => null), CLOUD.get(P.pg(id, pid)).catch(() => null)]));
-  const p = defaultProject(), project = { ...p, ...Object.fromEntries(PKEYS.filter(k => d[k] != null && d[k] !== '').map(k => [k, d[k]])), rules: { ...p.rules, ...(d.rules || {}) } };
-  const bridges = {}, def = defaultBridges();
-  [...ids, ...xids].forEach((id, i) => { const cfg = docs[2 * i]?.config ? decCfg(docs[2 * i].config) : def[id]?.config; if (!cfg) return; bridges[id] = { config: cfg }; for (const k of KINDS) bridges[id][k] = docs[2 * i + 1]?.[k] || {}; });
-  return { project, bridges, tests: [], weights: { ...DEFAULT_WEIGHTS, ...(d.weights || {}) }, active: '__none', _ids: ids.filter(x => bridges[x]), _xids: xids.filter(x => bridges[x]) };
-}
-function withState(st, pid, fn) {
-  const sv = { S, PID, ids: [...BRIDGE_IDS], xids: [...XIDS], cache: new Map(compCache) };
-  try { S = st; PID = pid; setBridgeIds(st._ids); setXIDS(st._xids); compCache.clear(); CTR_KEY = null; ctrApply(); return fn(); }
-  finally { S = sv.S; PID = sv.PID; setBridgeIds(sv.ids); setXIDS(sv.xids); compCache.clear(); for (const [k, v] of sv.cache) compCache.set(k, v); CTR_KEY = null; ctrApply(); }
-}
-async function loadMulti() {
-  if (MP.busy) return; MP.busy = true; renderReport();
-  const out = [];
-  for (const p of regList()) {
-    try {
-      const st = await loadProjState(p.id); if (!st) { out.push({ id: p.id, name: p.name || p.id, err: 'không đọc được dữ liệu' }); continue; }
-      const r = withState(st, p.id, () => { const P_ = projItems(), Pf = projItems(addDays(RP.from, -1));
-        const warn = (TUNP() ? 0 : BRIDGE_IDS.reduce((a, id) => a + warningsFor(id).filter(w => w.level === 'late').length, 0)) + (CTR_ON() ? ctrWarnings().filter(w => w.level === 'late').length : 0);
-        return { id: p.id, name: S.project.projectName || p.name, short: S.project.shortName || '', type: TUNP() ? 'Hầm' : MIXED() ? 'Cầu, hầm, đường' : 'Cầu', overall: P_.overall, delta: P_.overall - Pf.overall, items: P_.items, warn }; });
-      out.push(r);
-    } catch (e) { out.push({ id: p.id, name: p.name || p.id, err: e.message }); }
-  }
-  MP.data = out; MP.busy = false; MP.sel ||= new Set(out.map(x => x.id)); renderReport();
-}
-function renderMultiReport(bar_) {
-  if (!isAdmin()) { RP.mode = ''; renderReport(); return; }
-  if (!MP.data && !MP.busy) { loadMulti(); }
-  const L = (MP.data || []).filter(x => MP.sel?.has(x.id) && !x.err), sg = (S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  $('#tab-report').innerHTML = bar_ + `<div class="no-print mp-sel">${MP.busy ? 'Đang tải dữ liệu các dự án…' : (MP.data || []).map(x => `<label class="chk"><input type="checkbox" data-mpsel="${esc(x.id)}" ${MP.sel?.has(x.id) ? 'checked' : ''} ${x.err ? 'disabled' : ''}> ${esc(x.name)}${x.err ? ` <span class="late small">(${esc(x.err)})</span>` : ''}</label>`).join('') + ' <button class="btn xs ghost" data-act="mpReload">↻ Tải lại</button>'}</div>
-    <div id="report" class="report">${reportHead('BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN', `${L.length} dự án · đến ngày ${fmtDate(D)} · kỳ ${fmtDate(RP.from)} – ${fmtDate(RP.to)}`)}
-    ${L.length ? `<h3>1. Tổng hợp</h3><table class="grid compact rpt"><thead><tr><th>#</th><th>Dự án</th><th>Loại</th><th>Số hạng mục</th><th>% hoàn thành</th><th>Tăng trong kỳ</th><th>Cảnh báo quá hạn</th></tr></thead><tbody>
-      ${L.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.name)}</b></td><td>${x.type}</td><td class="c">${x.items.length}</td><td class="rbar">${bar(x.overall)}<b>${x.overall.toFixed(1)}%</b></td><td class="c">${x.delta > 0.05 ? '+' + x.delta.toFixed(1) + '%' : '–'}</td><td class="c ${x.warn ? 'late' : ''}">${x.warn}</td></tr>`).join('')}</tbody></table>
-      ${barSVG(L.map(x => ({ name: x.short || x.name, pct: x.overall, c: '#2563eb' })), '% hoàn thành chung từng dự án')}
-      <h3>2. Chi tiết hạng mục</h3>${L.map(x => `<h4>${esc(x.name)} – ${x.overall.toFixed(1)}%</h4><table class="grid compact rpt"><thead><tr><th>Hạng mục</th><th>Loại</th><th>% hoàn thành</th></tr></thead><tbody>${x.items.map(i => `<tr><td>${esc(i.name)}</td><td>${{ bridge: 'Cầu', tunnel: 'Hầm', road: 'Đường' }[i.kind]}</td><td class="rbar">${bar(i.pct)}<b>${i.pct.toFixed(1)}%</b></td></tr>`).join('')}</tbody></table>`).join('')}` : (MP.busy ? '' : '<p class="muted">Chọn ít nhất 1 dự án.</p>')}
-    ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
-}
-function multiXLSX() {
-  const L = (MP.data || []).filter(x => MP.sel?.has(x.id) && !x.err);
-  const rows = [[S.project.orgReport || ''], ['BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN'], [`Đến ngày ${fmtDate(D)}`], [], ['STT', 'Dự án', 'Loại', 'Số hạng mục', '% hoàn thành', 'Tăng trong kỳ (%)', 'Cảnh báo quá hạn'], ...L.map((x, i) => [i + 1, x.name, x.type, x.items.length, +x.overall.toFixed(2), +x.delta.toFixed(2), x.warn])];
-  const det = [['Dự án', 'Hạng mục', 'Loại', '% hoàn thành'], ...L.flatMap(x => x.items.map(i => [x.name, i.name, { bridge: 'Cầu', tunnel: 'Hầm', road: 'Đường' }[i.kind], +i.pct.toFixed(2)]))];
-  download(`bao-cao-cac-du-an_${D.replace(/-/g, '')}.xlsx`, toXLSX([{ name: 'Tong hop', rows, widths: [6, 50, 16, 12, 14, 16, 16] }, { name: 'Chi tiet', rows: det, widths: [40, 36, 10, 14] }]));
-}
+
+
+
+
+
 
 // ================================================================ BỔ SUNG (v5.23): tìm cấu kiện · cảnh báo mới · khóa phạm vi nhà thầu
 // ---- tìm mã cấu kiện ở mọi cầu / hầm của dự án đang mở
@@ -2713,6 +1972,230 @@ function openHelp() {
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   dlg.showModal();
 }
+
+
+// ================================================================ v5.38 – phần "report" tách sang src/tab-report.js (tải khi cần)
+let report_M = null, report_P = null;
+const report_ENV = {
+  get $() { return $; },
+  get esc() { return esc; },
+  get S() { return S; }, set S(v) { S = v; },
+  get RP() { return RP; }, set RP(v) { RP = v; },
+  get D() { return D; }, set D(v) { D = v; },
+  get bar() { return bar; },
+  get pct() { return pct; },
+  get recompute() { return recompute; },
+  get MIXED() { return MIXED; },
+  get isAdmin() { return isAdmin; },
+  get XIDS() { return XIDS; },
+  get LIN() { return LIN; },
+  get PRIM() { return PRIM; },
+  get isSec() { return isSec; },
+  get TUNP() { return TUNP; },
+  get NB() { return NB; },
+  get KIND() { return KIND; },
+  get ONLINE() { return ONLINE; }, set ONLINE(v) { ONLINE = v; },
+  get regList() { return regList; },
+  get renderTunnelReport() { return renderTunnelReport; },
+  get TUBES() { return TUBES; },
+  get renderTotalReport() { return renderTotalReport; },
+  get bridgeStats() { return bridgeStats; },
+  get buildQty() { return buildQty; },
+  get testQty() { return testQty; },
+  get warningsFor() { return warningsFor; },
+  get qtyTotals() { return qtyTotals; },
+  get cellP() { return cellP; },
+  get PTX() { return PTX; },
+  get col() { return col; },
+  get BLUE() { return BLUE; },
+  get warnListHTML() { return warnListHTML; },
+  get CHECK_RULES() { return CHECK_RULES; },
+  get stats() { return stats; },
+  get comps() { return comps; }, set comps(v) { comps = v; },
+  get PROG() { return PROG; }, set PROG(v) { PROG = v; },
+  get CAST() { return CAST; }, set CAST(v) { CAST = v; },
+  get inP() { return inP; },
+  get CF() { return CF; }, set CF(v) { CF = v; },
+  get QROWS() { return QROWS; },
+  get pdaRowsHTML() { return pdaRowsHTML; },
+  get reportImg() { return reportImg; }, set reportImg(v) { reportImg = v; },
+  get sortedSupports() { return sortedSupports; },
+  get cnt() { return cnt; },
+  get stOf() { return stOf; },
+  get modelOf() { return modelOf; },
+  get statsFor() { return statsFor; },
+  get combState() { return combState; },
+  get XOF() { return XOF; },
+  get ALLIDS() { return ALLIDS; },
+  get KINDS() { return KINDS; },
+  get CTR_ON() { return CTR_ON; },
+  get ctrStats() { return ctrStats; },
+  get RV() { return RV; }, set RV(v) { RV = v; },
+  get TV() { return TV; }, set TV(v) { TV = v; },
+  get viewer() { return viewer; }, set viewer(v) { viewer = v; },
+  get toast() { return toast; },
+  get NM() { return NM; },
+  get WTAG() { return WTAG; },
+  get tunnelWarnings() { return tunnelWarnings; },
+  get ctrWarnings() { return ctrWarnings; },
+  get ctrScope() { return ctrScope; },
+  get CTR_LV() { return CTR_LV; },
+  get slug() { return slug; },
+  get PID() { return PID; }, set PID(v) { PID = v; },
+  get LKEY() { return LKEY; },
+  get CLOUD() { return CLOUD; }, set CLOUD(v) { CLOUD = v; },
+  get P() { return P; },
+  get PKEYS() { return PKEYS; },
+  get decCfg() { return decCfg; },
+  get DEFAULT_WEIGHTS() { return DEFAULT_WEIGHTS; },
+  get E() { return E; }, set E(v) { E = v; },
+  get compCache() { return compCache; },
+  get setXIDS() { return setXIDS; },
+  get CTR_KEY() { return CTR_KEY; }, set CTR_KEY(v) { CTR_KEY = v; },
+  get ctrApply() { return ctrApply; },
+  get MP() { return MP; }
+};
+function report_load() { return report_P ||= Promise.all([import('./tab-report.js'), lin_load()]).then(([m]) => { m.init(report_ENV); report_M = m; render(); return m; }).catch(e => { report_P = null; toast('Không tải được phần này – kiểm tra mạng rồi thử lại.', 5000); throw e; }); }
+function renderReport(...a) { if (report_M) return report_M.renderReport(...a); report_load().then(m => m.renderReport(...a)).catch(() => { }); }
+function reportHead(...a) { if (report_M) return report_M.reportHead(...a); report_load().then(m => m.reportHead(...a)).catch(() => { }); }
+function setPeriod(...a) { if (report_M) return report_M.setPeriod(...a); report_load().then(m => m.setPeriod(...a)).catch(() => { }); }
+function reportXLSX(...a) { if (report_M) return report_M.reportXLSX(...a); report_load().then(m => m.reportXLSX(...a)).catch(() => { }); }
+function multiXLSX(...a) { if (report_M) return report_M.multiXLSX(...a); report_load().then(m => m.multiXLSX(...a)).catch(() => { }); }
+function snap3D(...a) { if (report_M) return report_M.snap3D(...a); report_load().then(m => m.snap3D(...a)).catch(() => { }); }
+
+
+// ================================================================ v5.38 – phần "settings" tách sang src/tab-settings.js (tải khi cần)
+let settings_M = null, settings_P = null;
+const settings_ENV = {
+  get TUNP() { return TUNP; },
+  get LIN() { return LIN; },
+  get renderTunnelSettings() { return renderTunnelSettings; },
+  get CF() { return CF; }, set CF(v) { CF = v; },
+  get S() { return S; }, set S(v) { S = v; },
+  get ONLINE() { return ONLINE; }, set ONLINE(v) { ONLINE = v; },
+  get isAdmin() { return isAdmin; },
+  get $() { return $; },
+  get onlineSettingsHTML() { return onlineSettingsHTML; },
+  get NB() { return NB; },
+  get importCardHTML() { return importCardHTML; },
+  get projectCardHTML() { return projectCardHTML; },
+  get WEIGHT_LABELS() { return WEIGHT_LABELS; },
+  get esc() { return esc; },
+  get srcBadge() { return srcBadge; },
+  get PN() { return PN; },
+  get pileSchemePreview() { return pileSchemePreview; },
+  get pdaSupportsOf() { return pdaSupportsOf; },
+  get storageWhere() { return storageWhere; }, set storageWhere(v) { storageWhere = v; },
+  get CLOUD() { return CLOUD; }, set CLOUD(v) { CLOUD = v; },
+  get CHECK_RULES() { return CHECK_RULES; },
+  get MIXED() { return MIXED; },
+  get CTR_ON() { return CTR_ON; },
+  get RON() { return RON; },
+  get V3() { return V3; },
+  get $$() { return $$; },
+  get toast() { return toast; },
+  get renameAllPiles() { return renameAllPiles; },
+  get pileSchemeFmts() { return pileSchemeFmts; },
+  get compCache() { return compCache; },
+  get changed() { return changed; },
+  get backup() { return backup; },
+  get REG() { return REG; }, set REG(v) { REG = v; },
+  get regList() { return regList; },
+  get P() { return P; },
+  get saveBackupFile() { return saveBackupFile; },
+  get ctrCatCardHTML() { return ctrCatCardHTML; },
+  get sgOf() { return sgOf; },
+  get SG() { return SG; },
+  get SG_LIST() { return SG_LIST; }
+};
+function settings_load() { return settings_P ||= Promise.all([import('./tab-settings.js'), lin_load()]).then(([m]) => { m.init(settings_ENV); settings_M = m; render(); return m; }).catch(e => { settings_P = null; toast('Không tải được phần này – kiểm tra mạng rồi thử lại.', 5000); throw e; }); }
+function renderSettings(...a) { if (settings_M) return settings_M.renderSettings(...a); settings_load().then(m => m.renderSettings(...a)).catch(() => { }); }
+function copyConfig(...a) { if (settings_M) return settings_M.copyConfig(...a); settings_load().then(m => m.copyConfig(...a)).catch(() => { }); }
+function backupAll(...a) { if (settings_M) return settings_M.backupAll(...a); settings_load().then(m => m.backupAll(...a)).catch(() => { }); }
+
+
+// ================================================================ v5.38 – phần "lin" tách sang src/tab-lin.js (tải khi cần)
+let lin_M = null, lin_P = null;
+const lin_ENV = {
+  get NM() { return NM; },
+  get fmtM() { return fmtM; },
+  get TCOLS() { return TCOLS; },
+  get S() { return S; }, set S(v) { S = v; },
+  get TK() { return TK; },
+  get D() { return D; }, set D(v) { D = v; },
+  get TUBES() { return TUBES; },
+  get TST() { return TST; }, set TST(v) { TST = v; },
+  get tubeState() { return tubeState; },
+  get combState() { return combState; },
+  get tunnelWarnings() { return tunnelWarnings; },
+  get TI() { return TI; },
+  get TUNP() { return TUNP; },
+  get esc() { return esc; },
+  get preLen() { return preLen; },
+  get $() { return $; },
+  get LNAME() { return LNAME; },
+  get ROADK() { return ROADK; },
+  get TSEL() { return TSEL; }, set TSEL(v) { TSEL = v; },
+  get canEdit() { return canEdit; },
+  get CF() { return CF; }, set CF(v) { CF = v; },
+  get groupState() { return groupState; },
+  get TV() { return TV; }, set TV(v) { TV = v; },
+  get tab() { return tab; }, set tab(v) { tab = v; },
+  get render() { return render; },
+  get toast() { return toast; },
+  get RV() { return RV; }, set RV(v) { RV = v; },
+  get routeAttach() { return routeAttach; },
+  get routeData() { return routeData; },
+  get RSIG() { return RSIG; }, set RSIG(v) { RSIG = v; },
+  get cat3dHTML() { return cat3dHTML; },
+  get RW() { return RW; },
+  get CTR_ON() { return CTR_ON; },
+  get ctrMain() { return ctrMain; },
+  get fsBtnTxt() { return fsBtnTxt; },
+  get navHTML() { return navHTML; },
+  get $$() { return $$; },
+  get bar() { return bar; },
+  get RSEL() { return RSEL; }, set RSEL(v) { RSEL = v; },
+  get col() { return col; },
+  get ctrIntervalsAt() { return ctrIntervalsAt; },
+  get tSegs() { return tSegs; },
+  get TSEG() { return TSEG; },
+  get TF() { return TF; },
+  get tIdxBlocks() { return tIdxBlocks; },
+  get tRuns() { return tRuns; },
+  get ctrRange() { return ctrRange; },
+  get ME() { return ME; }, set ME(v) { ME = v; },
+  get RP() { return RP; }, set RP(v) { RP = v; },
+  get bridgeStats() { return bridgeStats; },
+  get buildQty() { return buildQty; },
+  get warningsFor() { return warningsFor; },
+  get NB() { return NB; },
+  get COLS() { return COLS; },
+  get ctrWarnings() { return ctrWarnings; },
+  get reportHead() { return reportHead; },
+  get PTX() { return PTX; },
+  get routeStripSVG() { return routeStripSVG; },
+  get ctrHTML() { return ctrHTML; },
+  get ONLINE() { return ONLINE; }, set ONLINE(v) { ONLINE = v; },
+  get isAdmin() { return isAdmin; },
+  get MIXED() { return MIXED; },
+  get preTxt() { return preTxt; },
+  get onlineSettingsHTML() { return onlineSettingsHTML; },
+  get importCardHTML() { return importCardHTML; },
+  get projectCardHTML() { return projectCardHTML; },
+  get sheetName() { return sheetName; }
+};
+function lin_load() { return lin_P ||= import('./tab-lin.js').then(m => { m.init(lin_ENV); lin_M = m; render(); return m; }).catch(e => { lin_P = null; toast('Không tải được phần này – kiểm tra mạng rồi thử lại.', 5000); throw e; }); }
+function renderTOver(...a) { if (lin_M) return lin_M.renderTOver(...a); lin_load().then(m => m.renderTOver(...a)).catch(() => { }); }
+function renderTInput(...a) { if (lin_M) return lin_M.renderTInput(...a); lin_load().then(m => m.renderTInput(...a)).catch(() => { }); }
+function renderRoute(...a) { if (lin_M) return lin_M.renderRoute(...a); lin_load().then(m => m.renderRoute(...a)).catch(() => { }); }
+function renderT3DSide(...a) { if (lin_M) return lin_M.renderT3DSide(...a); lin_load().then(m => m.renderT3DSide(...a)).catch(() => { }); }
+function renderRouteSide(...a) { if (lin_M) return lin_M.renderRouteSide(...a); lin_load().then(m => m.renderRouteSide(...a)).catch(() => { }); }
+function renderTunnelReport(...a) { if (lin_M) return lin_M.renderTunnelReport(...a); lin_load().then(m => m.renderTunnelReport(...a)).catch(() => { }); }
+function renderTotalReport(...a) { if (lin_M) return lin_M.renderTotalReport(...a); lin_load().then(m => m.renderTotalReport(...a)).catch(() => { }); }
+function renderTunnelSettings(...a) { if (lin_M) return lin_M.renderTunnelSettings(...a); lin_load().then(m => m.renderTunnelSettings(...a)).catch(() => { }); }
+function tunnelXlsx(...a) { if (lin_M) return lin_M.tunnelXlsx(...a); lin_load().then(m => m.tunnelXlsx(...a)).catch(() => { }); }
+function renderRouteLegend(...a) { if (lin_M) return lin_M.renderRouteLegend(...a); lin_load().then(m => m.renderRouteLegend(...a)).catch(() => { }); }
 
 // ================================================================ SỰ KIỆN
 function afterEdit() {
