@@ -542,3 +542,9 @@ body.shell #tab-route .viewer-host{height:100%}
   .auth-cover>.auth-card{flex:none;width:min(100%,640px);height:auto;min-height:0;border-radius:0 0 16px 16px}
 }
 .auth[hidden],.auth.auth-cover[hidden]{display:none!important}
+/* v5.43 – chọn mục được xem cho từng người dùng */
+.ut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:8px 0}
+.ut-g{border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px 8px;margin:0}
+.ut-g legend{padding:0 4px;font-weight:700;color:var(--brand,#2E3192)}
+.ut-g .chk{display:flex;gap:6px;align-items:center;padding:3px 0;font-size:13.5px}
+:root[data-theme=dark] .ut-g{border-color:#1f2937}

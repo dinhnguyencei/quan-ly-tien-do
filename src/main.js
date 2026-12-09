@@ -199,8 +199,16 @@ const ptnWait = id => () => { const h = $('#tab-' + id); if (h) h.innerHTML = '<
 // ================================================================ v5.39 – ẩn / hiện mục trên menu (cờ trong Cài đặt, chỉ quản trị); dữ liệu cũ giữ nguyên
 const MENU_FLAGS = { samples: 'Phép thử (sổ nhận mẫu)', daily: 'Thí nghiệm hằng ngày', yard: 'Bãi đúc dầm (mục riêng – đã có trong Tổng quan cầu)' };
 const menuHidden = t => t in MENU_FLAGS && !S?.project?.menuShow?.[t];
+// v5.43: quản trị chọn từng mục người dùng được xem (users/{uid}.tabs). Chưa chọn (không có danh sách) = theo vai trò như cũ.
+// Chỉ ẩn mục trên menu và giao diện; quyền đọc / ghi dữ liệu vẫn do vai trò và quy tắc Firestore quyết định.
+const ADMIN_TABS = ['users', 'settings'];
+const TAB_PAIR = { tover: 'overview', tinput: 'table', t3d: 'model' }; // mục của hầm / đường đi cùng mục tương ứng của cầu
+const TAB_NAME = { overview: 'Tổng quan hạng mục (cầu, hầm, đường)', table: 'Nhập tiến độ (cầu, hầm, đường)', model: 'Mô hình 3D' };
+const userTabOK = t => !ONLINE || !ME || isAdmin() || !Array.isArray(ME.tabs) || ME.tabs.includes(TAB_PAIR[t] || t);
+const firstTab = () => [...$$('#tabs button[data-tab]')].find(b => !b.hidden)?.dataset.tab || 'summary';
 function applyMenuFlags() {
   for (const t of Object.keys(MENU_FLAGS)) { const b = $(`#tabs button[data-tab=${t}]`); if (b && menuHidden(t)) b.hidden = true; }
+  $$('#tabs button[data-tab]').forEach(b => { if (!userTabOK(b.dataset.tab)) b.hidden = true; });
   const shell = document.body.classList.contains('shell');
   const u = $('#tabUsers'); if (u) u.hidden = !(shell && ONLINE && isAdmin());
   const st = $('#tabSettings'); if (st) st.hidden = !!ONLINE && !isAdmin();
@@ -225,6 +233,7 @@ function setTab(t) {
   if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isAdmin())) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
+  if (!userTabOK(t)) t = firstTab();
   applyTabsKind();
   if (t === 'logs') watchLogs();
   tab = t;
@@ -2549,6 +2558,7 @@ function bind() {
         download('cau-config.js', `// Cấu hình máy chủ Firebase cho ứng dụng theo dõi tiến độ 9 cầu – đặt cùng thư mục với index.html\nwindow.CAU_FIREBASE_CONFIG = ${JSON.stringify(c, null, 2)};\n`, 'text/javascript'); break; }
       case 'fbClear': if (confirm('Ngắt kết nối máy chủ trên trình duyệt này (quay về chế độ máy đơn)?')) { localStorage.removeItem('cau-fb-config'); location.reload(); } break;
       case 'openBridge': useBridge(a.dataset.id, false); setTab(LIN() ? 'tover' : 'overview'); break;
+      case 'uTabs': if (isAdmin()) userTabsDialog(a.dataset.id); break;
       case 'goTasks': setTab(PT && !$('#tabTasks')?.hidden ? 'tasks' : 'summary'); if (!PT) $('#warnCard')?.setAttribute('open', ''); break;
       case 'scrollWarn': $('#warnCard')?.scrollIntoView({ behavior: 'smooth' }); break;
       case 'testAdd': if (!guard(testFilter || S.active)) break; S.tests.push({ id: uid(), bridge: testFilter || S.active, loc: '', dia: 'D1,2m', count: 1, noiLuc: '', taiTrongTN: '', sucChiuTai: '', method: 'PDA', pileCode: '', testDate: '', unitOrg: '', result: '', docStatus: DOC_STATUS[0], note: '' }); persist(); renderTests(); break;
@@ -3077,7 +3087,7 @@ async function startOnline(cfg) {
       if (!['admin', 'editor', 'viewer'].includes(ME.role)) { showAuth('pending'); return; }
       if (!started) { started = true; startData(); }
       else if (BOOTED && REG && !canSeeProj(PID)) { const v = regList().find(x => canSeeProj(x.id)); toast('Bạn không còn quyền xem dự án này – đang chuyển…'); setTimeout(() => v ? switchProject(v.id) : location.reload(), 1500); }
-      else if (prevRole !== ME.role || BOOTED) { userChip(); applyRO(); applyStaffTab(); if (BOOTED) render(); }
+      else if (prevRole !== ME.role || BOOTED) { userChip(); applyRO(); applyStaffTab(); if (BOOTED) { shellSync(tab); if (!userTabOK(tab)) setTab(firstTab()); else render(); } }
     }, e => showAuth('wait', 'Không đọc được tài khoản: ' + (AUTH_ERR[e.code] || e.message))));
   });
 }
@@ -3251,12 +3261,50 @@ function usersCardHTML() {
       ${INVITES.length ? `<table class="grid compact"><thead><tr><th>Email được mời</th><th>Họ tên</th><th>Vai trò</th><th>Dự án: cầu / hầm được nhập liệu</th><th>Đã đăng nhập?</th><th></th></tr></thead><tbody>${INVITES.map(v => `<tr><td>${esc(v.id)}</td><td>${esc(v.name || '')}</td><td>${ROLE_LABEL[v.role]}</td><td class="small">${v.role === 'editor' ? invBridgesTxt(v.bridges) : 'tất cả'}</td><td>${USERS.some(u => (u.email || '').toLowerCase() === v.id) ? '✔' : '–'}</td><td><button class="btn xs ghost danger" data-act="uninvite" data-id="${esc(v.id)}">Xóa</button></td></tr>`).join('')}</tbody></table>` : ''}
       <p class="small muted">Lời mời chỉ quyết định quyền lúc người đó đăng nhập <b>lần đầu</b>; sau đó sửa quyền ở bảng dưới. Người đăng ký bằng email + mật khẩu vẫn phải chờ duyệt.</p>
     </div>
-    <div class="tbl-wrap"><table class="grid compact users"><thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>${MIXED() ? 'Cầu / hầm / đường' : 'Cầu'} được nhập liệu – dự án đang mở (STT)</th>${CTR_ON() ? '<th>Nhà thầu</th>' : ''}<th>Dự án được xem</th><th title="Vai trò trong các module phòng thí nghiệm">Vai trò phòng thí nghiệm</th></tr></thead><tbody>
-    ${USERS.sort((a, b) => (a.role === 'pending' ? -1 : 0) - (b.role === 'pending' ? -1 : 0) || (a.name || '').localeCompare(b.name || '')).map(u => `<tr class="${u.role === 'pending' ? 'r-cast' : ''}"><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${u.id === ME.uid ? ROLE_LABEL[u.role] : roleSel(u)}</td><td class="brs">${brChecks(u)}</td>${CTR_ON() ? `<td>${ctrSel(u)}</td>` : ''}<td class="brs">${projChecks(u)}</td><td>${u.role === 'admin' ? '<span class="small muted">toàn quyền</span>' : `<select data-uptn="${u.id}" ${u.role === 'pending' ? 'disabled' : ''}><option value="">– Không –</option>${Object.entries(PTN_ROLES).map(([k, v]) => `<option value="${k}" ${u.ptn === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</td></tr>`).join('')}
+    <div class="tbl-wrap"><table class="grid compact users"><thead><tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>${MIXED() ? 'Cầu / hầm / đường' : 'Cầu'} được nhập liệu – dự án đang mở (STT)</th>${CTR_ON() ? '<th>Nhà thầu</th>' : ''}<th>Dự án được xem</th><th title="Vai trò trong các module phòng thí nghiệm">Vai trò phòng thí nghiệm</th><th>Mục được xem</th></tr></thead><tbody>
+    ${USERS.sort((a, b) => (a.role === 'pending' ? -1 : 0) - (b.role === 'pending' ? -1 : 0) || (a.name || '').localeCompare(b.name || '')).map(u => `<tr class="${u.role === 'pending' ? 'r-cast' : ''}"><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${u.id === ME.uid ? ROLE_LABEL[u.role] : roleSel(u)}</td><td class="brs">${brChecks(u)}</td>${CTR_ON() ? `<td>${ctrSel(u)}</td>` : ''}<td class="brs">${projChecks(u)}</td><td>${u.role === 'admin' ? '<span class="small muted">toàn quyền</span>' : `<select data-uptn="${u.id}" ${u.role === 'pending' ? 'disabled' : ''}><option value="">– Không –</option>${Object.entries(PTN_ROLES).map(([k, v]) => `<option value="${k}" ${u.ptn === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`}</td><td>${tabsCell(u)}</td></tr>`).join('')}
     </tbody></table></div>
     <details class="ptn-mx"><summary>🔐 Ma trận quyền module phòng thí nghiệm (áp dụng cả trong quy tắc Firebase)</summary>
     <table class="grid compact"><thead><tr><th>Quyền</th><th>Quản trị</th>${Object.values(PTN_ROLES).map(v => `<th>${v}</th>`).join('')}</tr></thead><tbody>${Object.entries(CAPS).map(([c, n]) => `<tr><td>${n}</td><td class="center">✔</td>${Object.keys(PTN_ROLES).map(k => `<td class="center">${MATRIX[k].includes(c) ? '✔' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p class="tiny muted">Thí nghiệm viên nhập kết quả nhưng không phát hành được phiếu và không sửa phiếu đã phát hành. Năm sinh, mã hệ thống, số chứng chỉ chỉ Quản trị và Trưởng PTN xem được. Giá trị thanh toán chỉ Quản trị, Kế toán (sửa) và Trưởng PTN (xem).</p></details></div>`;
+}
+// ---- v5.43: chọn mục được xem cho từng người dùng
+function tabCatalog() {
+  const out = []; let g = '';
+  for (const el of $('#tabs').children) {
+    if (el.matches('span.sb-grp, span.tab-sep')) { g = el.textContent.trim(); continue; }
+    const t = el.dataset?.tab; if (!t || ADMIN_TABS.includes(t) || t === 'route' || TAB_PAIR[t] || (MENU_FLAGS[t] && menuHidden(t))) continue;
+    const lb = (el.querySelector('.lb')?.textContent || el.textContent).replace(/\s*\d+$/, '').trim();
+    out.push({ t, g: g || 'Khác', n: TAB_NAME[t] || lb });
+  }
+  return out;
+}
+function tabsCell(u) {
+  if (u.role === 'admin') return '<span class="small muted">tất cả</span>';
+  const n = Array.isArray(u.tabs) ? u.tabs.filter(t => tabCatalog().some(x => x.t === t)).length : null;
+  return `<button class="btn xs ghost" data-act="uTabs" data-id="${esc(u.id)}" ${u.role === 'pending' ? 'disabled' : ''}>${n == null ? 'Theo vai trò' : n + ' / ' + tabCatalog().length + ' mục'}</button>`;
+}
+function userTabsDialog(uid) {
+  const u = USERS.find(x => x.id === uid); if (!u) return;
+  const L = tabCatalog(), on = new Set(Array.isArray(u.tabs) ? u.tabs : L.map(x => x.t)), dlg = $('#dlgHelp');
+  const groups = [...new Set(L.map(x => x.g))];
+  dlg.innerHTML = `<div class="dlg-h"><h3>Mục được xem – ${esc(u.name || u.email)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+    <p class="small muted">Tích các mục người này được thấy trên menu. Mục không tích sẽ ẩn khỏi menu và không mở được. Quyền sửa dữ liệu vẫn theo vai trò (${esc(ROLE_LABEL[u.role] || u.role)}${u.ptn ? ' · phòng thí nghiệm: ' + esc(PTN_ROLES[u.ptn] || u.ptn) : ''}). Mục phòng thí nghiệm chỉ hiện khi người đó có vai trò phòng thí nghiệm.</p>
+    <div class="ut-grid">${groups.map(g => `<fieldset class="ut-g"><legend><label class="chk"><input type="checkbox" data-utg="${esc(g)}"> ${esc(g.charAt(0) + g.slice(1).toLowerCase())}</label></legend>${L.filter(x => x.g === g).map(x => `<label class="chk"><input type="checkbox" data-ut="${x.t}" data-g="${esc(g)}" ${on.has(x.t) ? 'checked' : ''}> ${esc(x.n)}</label>`).join('')}</fieldset>`).join('')}</div>
+    <div class="btns"><button class="btn ghost sm" id="utAll">Chọn tất cả</button><button class="btn ghost sm" id="utNone">Bỏ chọn tất cả</button><button class="btn ghost sm" id="utRole" title="Bỏ danh sách riêng, hiện mục theo vai trò như mặc định">Theo vai trò (mặc định)</button><span class="grow"></span><button class="btn ok" id="utSave">Lưu</button></div></div>`;
+  const sync = () => dlg.querySelectorAll('[data-utg]').forEach(gc => { const items = [...dlg.querySelectorAll(`[data-ut][data-g="${CSS.escape(gc.dataset.utg)}"]`)]; gc.checked = items.every(i => i.checked); gc.indeterminate = !gc.checked && items.some(i => i.checked); });
+  dlg.querySelectorAll('[data-utg]').forEach(gc => gc.onchange = () => { dlg.querySelectorAll(`[data-ut][data-g="${CSS.escape(gc.dataset.utg)}"]`).forEach(i => i.checked = gc.checked); });
+  dlg.querySelectorAll('[data-ut]').forEach(i => i.onchange = sync); sync();
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  $('#utAll').onclick = () => { dlg.querySelectorAll('[data-ut]').forEach(i => i.checked = true); sync(); };
+  $('#utNone').onclick = () => { dlg.querySelectorAll('[data-ut]').forEach(i => i.checked = false); sync(); };
+  $('#utRole').onclick = async () => { await userUpdate(uid, { tabs: null }); dlg.close(); };
+  $('#utSave').onclick = async () => {
+    const tabs = [...dlg.querySelectorAll('[data-ut]:checked')].map(i => i.dataset.ut);
+    if (!tabs.length) { toast('Chọn ít nhất một mục.'); return; }
+    await userUpdate(uid, { tabs }); dlg.close();
+  };
+  dlg.showModal();
 }
 async function userUpdate(uid, patch) {
   try { await CLOUD.merge('users/' + uid, patch); toast('Đã cập nhật quyền người dùng'); }
