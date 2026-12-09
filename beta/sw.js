@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-5.41.0';
+const CACHE = 'qltd-5.42.0';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/logo-hl-Dl0-BW4P.png", "assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-sq-uE7CvPyw.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/index-CxpHF9ZS.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-CJz1ribr.js", "assets/ptn-DQqdW_fV.js", "assets/tab-report-BARufDEp.js", "assets/tab-settings-Dzu_XopB.js", "assets/tab-lin-BTsJk_bD.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-DnXs9H3_.js", "assets/model3d-t57J1tY8.js", "assets/tunnel3d-fkpIxTfr.js", "assets/cloud-firebase-CGXa3Z6F.js"];
+const ASSETS = ["assets/logo-hl-Dl0-BW4P.png", "assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-r9GweMek.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-C99An-4V.js", "assets/ptn-DwSlu5cu.js", "assets/tab-report-fiI9syzi.js", "assets/tab-settings-BWHVDLfw.js", "assets/tab-lin-wzgCbjWh.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-CgjfitDD.js", "assets/model3d-DKLCx4pZ.js", "assets/tunnel3d-B9PDk2FE.js", "assets/cloud-firebase-CSG6VoAq.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
