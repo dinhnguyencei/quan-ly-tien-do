@@ -116,6 +116,7 @@ class MockBackend {
   }
   _sub(k, f) { if (!this.subs.has(k)) this.subs.set(k, new Set()); this.subs.get(k).add(f); }
   _unsub(k, f) { this.subs.get(k)?.delete(f); }
+  async setMany(list) { for (const [p, d] of list) await this.set(p, d); }
   async set(path, data) { this._check(path, data); const db = this._db(); db.docs[path] = strip(data); this._save(db, path); }
   async merge(path, data) {
     this._check(path, data); const db = this._db();

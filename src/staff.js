@@ -139,10 +139,16 @@ function certLine(s) {
   const open = ST.exp?.has(s.id);
   return `<button type="button" class="ps-cc" data-act="psExp" data-id="${esc(s.id)}" aria-expanded="${open}"><b>${L.length} chứng chỉ</b> ${L.slice(0, 2).map(c => `<span class="ps-tag ps-${ST_LB[certStatus(c)][0]}" title="${esc(c.ten)}${c.ngayHetHan ? ' – hết hạn ' + C.fmtDate(c.ngayHetHan) : ' – không thời hạn'}">${esc(shortName(c.ten))}</span>`).join('')}${L.length > 2 ? `<span class="ps-more">+${L.length - 2}</span>` : ''}<span class="ps-car">${open ? '▴' : '▾'}</span></button>${open ? `<div class="ps-exp-l">${L.map(certItem).join('')}</div>` : ''}`;
 }
+// v5.40: nơi làm việc hiện tại + thời gian điều động (từ ngày – đến ngày dự kiến)
+function asgCell(s) {
+  const a = curAsg(s.id), dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null;
+  const when = a ? `<div class="ps-dd">từ ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` đến ${C.fmtDate(dk)}` : ''}${a.vaiTro ? ' · ' + esc(a.vaiTro) : ''}</div>${n != null && n < 0 ? `<span class="ps-b ps-exp">quá hạn điều động ${-n} ngày</span>` : n != null && n <= 15 ? `<span class="ps-b ps-soon">còn ${n} ngày</span>` : ''}` : '';
+  return `<div class="ps-where"><b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${when}</div>${can('staff.w') && s.trangThai !== 'left' ? `<button class="btn xs ghost" data-act="psMove" data-id="${esc(s.id)}">Điều động</button>` : ''}`;
+}
 function tableHTML(L) {
-  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Dự án hiện tại</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc – điều động</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
   ${L.map((s, i) => `<tr class="${s.trangThai === 'left' ? 'ps-left' : ''}"><td>${s.stt || i + 1}</td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}">${esc(s.hoTen)}</a>${(s.canCheck || []).length ? ' <span title="' + esc(s.canCheck.join('\n')) + '">⚑</span>' : ''}</td>
-    <td>${esc(s.chucVu)}</td><td>${esc(projShort(s.duAn))}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="8" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
+    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="8" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
 }
 const initials = n => (n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
 const card = (s, drag) => { const st = personStatus(s), n = (s.certs || []).filter(isCC).length; return `<div class="ps-card ${s.trangThai === 'left' ? 'ps-left' : ''} ps-st-${ST_LB[st][0]}" ${drag ? `draggable="true" data-drag="${esc(s.id)}"` : ''} data-act="psOpen" data-id="${esc(s.id)}">
@@ -178,21 +184,23 @@ function openProfile(id, isNew = false) {
         <label>Ngày vào hệ thống<input type="date" id="pfNv" value="${esc(s.ngayVao || '')}"></label>
         <label>Điện thoại<input id="pfDt" value="${esc(s.dienThoai || '')}"></label>
         <label>Email<input id="pfEm" value="${esc(s.email || '')}"></label>
-        <label>Dự án hiện tại<input value="${esc(projName(s.duAn))}" disabled title="Đổi bằng nút Điều động"></label>
       </div>
       <label class="full">Ghi chú<input id="pfGc" value="${esc(s.ghiChu || '')}"></label>
       <h4>Bằng cấp – chứng chỉ</h4>
       <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Tên</th><th>Số hiệu / nơi cấp</th><th>Loại</th><th>Ngày cấp</th><th>Ngày hết hạn <span class="muted small">(trống = không thời hạn)</span></th><th>Trạng thái</th><th></th></tr></thead><tbody id="pfCerts">${s.certs.map(certRow).join('')}</tbody></table></div>
       <div class="btns"><button class="btn sm ghost" id="pfAddC">＋ Thêm bằng cấp / chứng chỉ</button></div>
-      ${isNew ? '' : `<h4>Phân công & điều động</h4>
-      <div class="row3"><label>Điều động đến<select id="pfTo">${[...C.regList().map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công']].map(([v, n]) => `<option value="${esc(v)}" ${v === (s.duAn || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <label>Vai trò tại dự án<input id="pfVt" value="${esc(curAsg(s.id)?.vaiTro || s.chucVu || '')}"></label><label>Từ ngày<input type="date" id="pfTu" value="${today()}"></label></div>
-      <label class="full">Hạng mục phụ trách<input id="pfHm" value="${esc(curAsg(s.id)?.hangMuc || '')}" placeholder="VD: Cầu Sông Ba, Hầm An Khê, đường Km48–Km52"></label>
-      <div class="btns"><button class="btn sm" id="pfMove">⇄ Điều động / cập nhật phân công</button></div>
-      <table class="grid compact"><thead><tr><th>Dự án</th><th>Vai trò</th><th>Hạng mục</th><th>Từ ngày</th><th>Đến ngày</th></tr></thead><tbody>${hist.map(a => `<tr><td>${esc(projShort(a.projectId))}</td><td>${esc(a.vaiTro)}</td><td>${esc(a.hangMuc || '')}</td><td>${C.fmtDate(a.tuNgay) || '–'}</td><td>${a.denNgay ? C.fmtDate(a.denNgay) : '<b>đang làm</b>'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Chưa có lịch sử phân công.</td></tr>'}</tbody></table>`}
+      <h4>Điều động – phân công</h4>
+      <div class="pf-grid"><label>Điều động đến dự án<select id="pfTo">${[...C.regList().map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công']].map(([v, n]) => `<option value="${esc(v)}" ${v === (s.duAn || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label>Vai trò tại dự án<input id="pfVt" value="${esc(curAsg(s.id)?.vaiTro || s.chucVu || '')}"></label>
+      <label>Từ ngày<input type="date" id="pfTu" value="${esc(curAsg(s.id)?.tuNgay || today())}"></label>
+      <label>Đến ngày (dự kiến)<input type="date" id="pfDen" value="${esc(curAsg(s.id)?.denNgayDuKien || '')}" title="Để trống nếu chưa xác định"></label>
+      <label style="grid-column:1/-1">Hạng mục phụ trách<input id="pfHm" value="${esc(curAsg(s.id)?.hangMuc || '')}" placeholder="Ví dụ: Cầu Sông Ba, Hầm An Khê, đường Km48–Km52"></label></div>
+      ${isNew ? '<p class="small muted">Điều động được ghi cùng lúc khi bấm Lưu.</p>' : `<div class="btns"><button class="btn sm" id="pfMove">Ghi điều động / cập nhật phân công</button></div>`}
+      <table class="grid compact"><thead><tr><th>Dự án</th><th>Vai trò</th><th>Hạng mục</th><th>Từ ngày</th><th>Đến ngày dự kiến</th><th>Kết thúc thực tế</th></tr></thead><tbody>${hist.map(a => `<tr><td>${esc(projShort(a.projectId))}</td><td>${esc(a.vaiTro)}</td><td>${esc(a.hangMuc || '')}</td><td>${C.fmtDate(a.tuNgay) || '–'}</td><td>${a.denNgayDuKien ? C.fmtDate(a.denNgayDuKien) : '–'}</td><td>${a.denNgay ? C.fmtDate(a.denNgay) : '<b>đang làm</b>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có lịch sử phân công.</td></tr>'}</tbody></table>
       <div class="btns">${ed ? `<button class="btn ok" id="pfSave">💾 Lưu</button>${isNew ? '' : `<button class="btn ghost" id="pfLeft">${s.trangThai === 'left' ? '↺ Làm việc trở lại' : 'Đánh dấu đã nghỉ việc'}</button>`}` : ''}</div>
     </div>`;
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
+    const asgForm = () => ({ vaiTro: C.$('#pfVt').value.trim(), tuNgay: C.$('#pfTu').value || today(), denNgayDuKien: C.$('#pfDen').value || '', hangMuc: C.$('#pfHm').value.trim() });
     const certsFromForm = () => { C.$$('#pfCerts tr').forEach(tr => { const c = s.certs[+tr.dataset.ci]; tr.querySelectorAll('[data-cf]').forEach(el => { const f = el.dataset.cf; if (f === 'maHieu') pv.certNo[c.id] = el.value.trim(); else c[f] = el.value.trim() || null; }); c.khongThoiHan = !c.ngayHetHan; }); };
     const head = () => { s.hoTen = C.$('#pfTen').value.trim(); s.chucVu = C.$('#pfCv').value.trim(); s.ngayVao = C.$('#pfNv').value; s.dienThoai = C.$('#pfDt').value.trim(); s.email = C.$('#pfEm').value.trim(); s.ghiChu = C.$('#pfGc').value.trim(); pv.maHeThong = C.$('#pfHt').value.trim(); pv.namSinh = C.$('#pfNs').value; if (isNew) s.id = C.$('#pfId').value.trim().toUpperCase(); };
     C.$('#pfAddC').onclick = () => { head(); certsFromForm(); s.certs.push({ id: uid(), ten: '', loai: 'cc', ngayCap: null, ngayHetHan: null, khongThoiHan: false }); draw(); };
@@ -204,27 +212,52 @@ function openProfile(id, isNew = false) {
       if (!s.hoTen) { C.toast('Nhập họ và tên.'); return; }
       if (C.$('#pfClr')?.checked) s.canCheck = [];
       s.certs = s.certs.filter(c => c.ten);
-      try { await saveStaff(s, pv); C.toast('Đã lưu hồ sơ ' + s.hoTen); dlg.close(); C.rerender('staff'); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
+      try { const to = C.$('#pfTo')?.value || '', o = asgForm(); await saveStaff(s, pv); if (isNew && to) { ST.list.some(x => x.id === s.id) || ST.list.push({ ...s }); await moveStaff(s.id, to, o, true); } C.toast('Đã lưu hồ sơ ' + s.hoTen); dlg.close(); C.rerender('staff'); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
     };
     const lf = C.$('#pfLeft'); if (lf) lf.onclick = async () => { if (s.trangThai !== 'left' && !confirm(`Đánh dấu ${s.hoTen} đã nghỉ việc? (Hồ sơ vẫn được giữ, không xóa.)`)) return; head(); certsFromForm(); s.trangThai = s.trangThai === 'left' ? 'active' : 'left'; s.ngayNghi = s.trangThai === 'left' ? today() : null; await saveStaff(s, pv); if (s.trangThai === 'left') { const a = curAsg(s.id); if (a) await saveAsg({ ...a, denNgay: today() }); } dlg.close(); C.rerender('staff'); };
-    const mv = C.$('#pfMove'); if (mv) mv.onclick = async () => { head(); certsFromForm(); await moveStaff(s.id, C.$('#pfTo').value, { vaiTro: C.$('#pfVt').value.trim(), tuNgay: C.$('#pfTu').value || today(), hangMuc: C.$('#pfHm').value.trim() }); dlg.close(); };
+    const mv = C.$('#pfMove'); if (mv) mv.onclick = async () => { head(); certsFromForm(); await moveStaff(s.id, C.$('#pfTo').value, asgForm()); dlg.close(); };
   };
   draw(); dlg.showModal();
 }
 
+// ---------------------------------------------------------------- hộp điều động nhanh (từ bảng nhân sự)
+function quickMove(id) {
+  const s = ST.list.find(x => x.id === id); if (!s) return;
+  const a = curAsg(id) || {}, dlg = C.$('#dlgHelp');
+  dlg.innerHTML = `<div class="dlg-h"><h3>Điều động – ${esc(s.hoTen)} (${esc(s.id)})</h3><button class="btn ghost sm" data-close>✕</button></div>
+  <div class="imp-prev"><p class="small">Đang ở: <b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${a.tuNgay ? ` từ ${C.fmtDate(a.tuNgay)}` : ''}${a.denNgayDuKien ? ` đến ${C.fmtDate(a.denNgayDuKien)} (dự kiến)` : ''}</p>
+  <div class="pf-grid"><label>Điều động đến dự án<select id="qmTo">${[...C.regList().map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công / phòng thí nghiệm chính']].map(([v, n]) => `<option value="${esc(v)}" ${v === (s.duAn || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+  <label>Vai trò tại dự án<input id="qmVt" value="${esc(a.vaiTro || s.chucVu || '')}"></label>
+  <label>Từ ngày<input type="date" id="qmTu" value="${esc(today())}"></label><label>Đến ngày (dự kiến)<input type="date" id="qmDen" value=""></label>
+  <label style="grid-column:1/-1">Hạng mục phụ trách<input id="qmHm" value="${esc(a.hangMuc || '')}"></label></div>
+  <div class="btns"><button class="btn ok" id="qmGo">Ghi điều động</button></div></div>`;
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  C.$('#qmTo').onchange = e => { if (e.target.value === (s.duAn || '')) { C.$('#qmTu').value = a.tuNgay || today(); C.$('#qmDen').value = a.denNgayDuKien || ''; } else { C.$('#qmTu').value = today(); C.$('#qmDen').value = ''; } };
+  C.$('#qmTo').dispatchEvent(new Event('change'));
+  C.$('#qmGo').onclick = async () => {
+    const tu = C.$('#qmTu').value || today(), den = C.$('#qmDen').value;
+    if (den && den < tu) { C.toast('Đến ngày phải sau từ ngày.'); return; }
+    dlg.close(); await moveStaff(id, C.$('#qmTo').value, { vaiTro: C.$('#qmVt').value.trim(), tuNgay: tu, denNgayDuKien: den, hangMuc: C.$('#qmHm').value.trim() });
+  };
+  dlg.showModal();
+}
 // ---------------------------------------------------------------- điều động (kéo – thả / hồ sơ) + hoàn tác 10 giây
-async function moveStaff(maNV, pid, o = {}) {
+async function moveStaff(maNV, pid, o = {}, quiet = false) {
   const s = ST.list.find(x => x.id === maNV); if (!s) return;
   if (!can('staff.w')) { C.toast('Bạn không có quyền điều động.'); return; }
   const old = curAsg(maNV), from = s.duAn || '', day = o.tuNgay || today();
   const same = from === pid;
-  const na = { id: uid(), maNV, projectId: pid, vaiTro: o.vaiTro || old?.vaiTro || s.chucVu || '', hangMuc: o.hangMuc ?? old?.hangMuc ?? '', tuNgay: day, denNgay: '', by: (C.ME() || {}).email || 'local', at: new Date().toISOString() };
+  const na = { id: uid(), maNV, projectId: pid, vaiTro: o.vaiTro || old?.vaiTro || s.chucVu || '', hangMuc: o.hangMuc ?? old?.hangMuc ?? '', tuNgay: day, denNgay: '', denNgayDuKien: o.denNgayDuKien ?? '', by: (C.ME() || {}).email || 'local', at: new Date().toISOString() };
+  if (same && old) { // cùng dự án: chỉ cập nhật vai trò, hạng mục, thời gian của lần điều động đang hiệu lực
+    try { await saveAsg({ ...old, vaiTro: na.vaiTro, hangMuc: na.hangMuc, tuNgay: o.tuNgay || old.tuNgay, denNgayDuKien: na.denNgayDuKien }); } catch (e) { C.toast('Không cập nhật được: ' + e.message, 5000); return; }
+    C.rerender('staff'); if (!quiet) C.toast('Đã cập nhật phân công ' + s.hoTen); return;
+  }
   try {
     if (old) await saveAsg({ ...old, denNgay: day });
     if (pid) await saveAsg(na);
     await saveStaff({ ...s, duAn: pid });
   } catch (e) { C.toast('Không điều động được: ' + e.message, 5000); return; }
-  C.rerender('staff');
+  C.rerender('staff'); if (quiet) return;
   C.toastUndo(same ? `Đã cập nhật phân công ${s.hoTen}` : `Đã điều động ${s.hoTen}: ${projShort(from)} → ${projShort(pid)}`, async () => {
     if (pid) await delAsg(na.id);
     if (old) await saveAsg({ ...old, denNgay: '' });
@@ -308,6 +341,7 @@ export function staffClick(a, e) {
   switch (a.dataset.act) {
     case 'psExp': ST.exp.has(a.dataset.id) ? ST.exp.delete(a.dataset.id) : ST.exp.add(a.dataset.id); C.rerender('staff'); return true;
     case 'psView': ST.view = a.dataset.k; C.rerender('staff'); return true;
+    case 'psMove': quickMove(a.dataset.id); return true;
     case 'psOpen': if (e?.target?.closest('[data-drag]') && ST.dragging) return true; openProfile(a.dataset.id); return true;
     case 'psNew': if (!can('staff.w')) return true; openProfile('', true); return true;
     case 'psImport': if (!can('staff.w')) return true; importDialog(); return true;

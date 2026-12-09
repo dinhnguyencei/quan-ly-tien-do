@@ -54,6 +54,8 @@ export class FirebaseBackend {
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   set(path, data) { return trackW(setDoc(this.ref(path), conv(data))); }
+  // ghi nhiều tài liệu một lần (≤ 400 / lô) – nhanh hơn nhiều so với ghi từng tài liệu
+  async setMany(list) { for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), conv(data)); await trackW(b.commit()); } }
   merge(path, data) { return trackW(setDoc(this.ref(path), conv(data), { merge: true })); }
   del(path) { return trackW(deleteDoc(this.ref(path))); }
   async addLogs(list, col = 'logs') {

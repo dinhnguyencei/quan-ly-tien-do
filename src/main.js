@@ -2,6 +2,16 @@ import './style.css';
 import './shell.css';
 import './shell-dark.css';
 import LOGO_FULL from './logo-hl-full.png';
+import COVER from './cover-hl.webp';
+// v5.40: tờ bìa – hiện khi mở ứng dụng lần đầu trong phiên, tự ẩn khi ứng dụng sẵn sàng (tối thiểu 1,6 giây) hoặc khi bấm "Vào ứng dụng"
+const COVER_T0 = Date.now();
+function coverHide(now = false) {
+  const c = document.getElementById('cover'); if (!c || c.classList.contains('out')) return;
+  const go = () => { c.classList.add('out'); setTimeout(() => c.remove(), 500); try { sessionStorage.setItem('cover-seen', '1'); } catch (e) { } };
+  if (now) go(); else setTimeout(go, Math.max(0, 1600 - (Date.now() - COVER_T0)));
+}
+try { if (sessionStorage.getItem('cover-seen')) document.getElementById('cover')?.remove(); } catch (e) { }
+document.getElementById('coverGo')?.addEventListener('click', () => coverHide(true));
 import {
   APP_VERSION, CATS, CAT_NAME, STATUS, DOC_STATUS, SRC_LABEL, BRIDGE_IDS,
   defaultBridge, defaultBridges, defaultProject, defaultPileTests, sampleData, buildComponents, uid, pileNames, pileRangeText, saSecOf, pileFmtNames, bodySegs,
@@ -1088,14 +1098,8 @@ function renderSummary() {
   const main_ = [by('Hầm'), by('Cầu'), by('Đường')].filter(L => L.length), tot = MIXED() ? main_.reduce((a, L) => a + avg(L), 0) / (main_.length || 1) : projPct;
   const K = (lab, v, sub, cls = '', act = '') => `<div class="kp ${cls}" ${act}><div class="kp-l">${lab}</div><div class="kp-v">${v}</div><div class="kp-s">${sub}</div></div>`;
   $('#tab-summary').innerHTML = `
-  <div class="kp-row">
-    ${K('Hoàn thành toàn dự án', tot.toFixed(1) + '%', `${bar(tot)}số liệu đến ngày ${fmtDate(D)}`, 'kp-main')}
-    ${K('Hạng mục cầu', by('Cầu').length, `hoàn thành trung bình ${avg(by('Cầu')).toFixed(1)}%`)}
-    ${MIXED() || by('Hầm').length ? K('Hạng mục hầm', by('Hầm').length, by('Hầm').length ? `hoàn thành trung bình ${avg(by('Hầm')).toFixed(1)}%` : 'không có') : ''}
-    ${MIXED() || by('Đường').length ? K('Hạng mục đường', by('Đường').length, by('Đường').length ? `hoàn thành trung bình ${avg(by('Đường')).toFixed(1)}%` : 'không có') : ''}
-    ${K('Cảnh báo đang mở', tW, `quá hạn kiểm tra cọc: ${late.length}`, tW ? 'kp-bad' : '', 'data-act="goTasks" style="cursor:pointer"')}
-  </div>
-  <section class="card"><div class="si-h"><h3>Bảng tổng hợp theo hạng mục</h3>
+  ${sumHeroHTML(IT, tot, T_, tW, late)}
+  <section class="card"><div class="si-h"><h3>Chi tiết theo hạng mục và loại cấu kiện</h3>
     <input type="search" id="sumQ" placeholder="Tìm hạng mục, lý trình…"><select id="sumT"><option value="">Mọi loại hạng mục</option>${['Cầu', 'Hầm', 'Đường'].filter(t => by(t).length).map(t => `<option>${t}</option>`).join('')}</select>
     ${MIXED() ? '<button class="btn sm ghost" data-act="routeOpen" data-id="route">Mô hình 3D toàn tuyến</button>' : ''}</div>
   <div class="tbl-wrap"><table class="grid si-tbl"><thead><tr><th class="c">STT</th><th>Hạng mục</th><th>Loại</th><th>Lý trình</th><th>Hoàn thành</th><th>Theo loại cấu kiện</th><th class="c">Cảnh báo quá hạn</th><th>Cập nhật gần nhất</th></tr></thead>
@@ -1135,6 +1139,29 @@ function renderSummary() {
   <details class="card si-more" id="warnCard"><summary>Cảnh báo kiểm tra cọc (${allW.length})</summary><h3 class="sr-only">Cảnh báo kiểm tra cọc (${allW.length}) <span class="muted small">siêu âm: ${CHECK_RULES.saDays} ngày sau khi hoàn thiện cọc cuối của mố/trụ · PDA: ${CHECK_RULES.pdaDays} ngày tính từ cọc đầu tiên</span></h3>${warnListHTML(allW, true)}</details>`;
 }
 // ---- v5.39: dữ liệu bảng tổng hợp theo hạng mục (hầm, cầu, đường)
+// ---- v5.40: phần tổng thể của trang Tiến độ tổng thể – vòng % toàn dự án, theo nhóm hầm / cầu / đường, theo từng hạng mục
+const RING = (p, sz = 120, sw = 12, cls = '') => { const r = (sz - sw) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p || 0)); return `<svg class="pg-ring ${cls}" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="${v.toFixed(1)}%"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" fill="none" class="pg-ring-bg" stroke-width="${sw}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" fill="none" class="pg-ring-fg" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" class="pg-ring-t">${v.toFixed(1)}%</text></svg>`; };
+function sumHeroHTML(IT, tot, T_, tW, late) {
+  const P = (d, t) => t ? d / t * 100 : 0, by = t => IT.filter(x => x.type === t), avg = L => L.length ? L.reduce((a, x) => a + x.p, 0) / L.length : 0;
+  const started = IT.filter(x => x.p > 0).length, done = IT.filter(x => x.p >= 99.95).length;
+  // tổng hợp theo loại công việc của từng nhóm
+  const lin = t => { const L = by(t), keys = [...new Set(L.flatMap(x => x.parts.map(p => p[0])))]; return keys.map(k => [k, avg(L.map(x => ({ p: (x.parts.find(p => p[0] === k) || [0, 0])[1] })))]); };
+  const grp = [];
+  if (by('Hầm').length) grp.push(['Hầm', by('Hầm'), lin('Hầm')]);
+  if (by('Cầu').length) grp.push(['Cầu', by('Cầu'), [['Cọc khoan nhồi', P(...T_.pile)], ['Bệ', P(...T_.cap)], ['Thân trụ', P(...T_.body)], ['Xà mũ', P(...T_.capbeam)], ['Đúc dầm', P(...T_.cast)], ['Lắp dầm', P(...T_.girder)], ['Bản mặt cầu', P(...T_.deck)]]]);
+  if (by('Đường').length) grp.push(['Đường', by('Đường'), lin('Đường')]);
+  const bars = L => L.map(([n, v]) => `<div class="pg-b" title="${esc(n)}: ${v.toFixed(1)}%"><span>${esc(n)}</span><span class="pg-t"><i style="width:${v}%"></i></span><b>${v < 10 ? v.toFixed(1) : Math.round(v)}%</b></div>`).join('');
+  const mx = Math.max(...IT.map(x => x.p), 1);
+  return `<section class="pg-hero">
+    <div class="pg-main">${RING(tot, 148, 14, 'on-brand')}<div class="pg-mi"><span class="pg-k">Hoàn thành toàn dự án</span><b class="pg-big">${tot.toFixed(1)}%</b>
+      <span>${IT.length} hạng mục · ${started} đã khởi công · ${done} hoàn thành</span><span>Số liệu đến ngày <b>${fmtDate(D)}</b></span>
+      <button class="pg-alert ${tW ? 'on' : ''}" data-act="goTasks"><b>${tW}</b> cảnh báo đang mở${late.length ? ` · ${late.length} quá hạn kiểm tra cọc` : ''}</button></div></div>
+    <div class="pg-groups">${grp.map(([t, L, parts]) => `<div class="pg-g"><div class="pg-gh">${RING(avg(L), 76, 9)}<div><span class="pg-k">${t}</span><b>${L.length} hạng mục</b><span class="small muted">${L.filter(x => x.p > 0).length} đã khởi công</span></div></div><div class="pg-bars">${bars(parts)}</div></div>`).join('')}</div>
+  </section>
+  <section class="card pg-items"><div class="si-h"><h3>Tiến độ từng hạng mục</h3><span class="small muted">bấm vào hạng mục để mở · thanh dài nhất = ${mx.toFixed(1)}%</span></div>
+    <div class="pg-list">${IT.map(x => `<button class="pg-it" data-act="openBridge" data-id="${x.id}" title="${esc(x.name)} · ${esc(x.km || '')}"><span class="pg-ty pg-${x.type === 'Cầu' ? 'c' : x.type === 'Hầm' ? 'h' : 'd'}">${x.type}</span><span class="pg-nm">${esc(x.name.replace(/^Cầu /, ''))}</span>
+      <span class="pg-t"><i style="width:${x.p}%"></i></span><b>${x.p.toFixed(1)}%</b>${x.w ? `<span class="wbadge late" title="cảnh báo quá hạn">${x.w}</span>` : '<span></span>'}</button>`).join('')}</div></section>`;
+}
 function lastUpdOf(ids) {
   let m = '';
   const scan = (o, dep) => { if (!o || dep > 6) return; for (const [k, v] of Object.entries(o)) { if (k === 'config') continue; if (typeof v === 'string') { if (v.length >= 10 && v[4] === '-' && v[7] === '-' && /^\d{4}-\d\d-\d\d/.test(v)) { const d = v.slice(0, 10); if (d > m && d <= D) m = d; } } else if (v && typeof v === 'object') scan(v, dep + 1); } };
@@ -1295,18 +1322,26 @@ function renderOverview() {
     <div class="legend-row small"><span><i style="background:${DONE}"></i>Đã thi công (phần tô theo tỉ lệ)</span><span><i style="background:${NONE}"></i>Chưa thi công</span><span><i style="background:#1f6fd1;border-radius:50%"></i>Đã siêu âm</span><span><i style="background:#ED1C24;border-radius:50%"></i>Cảnh báo quá hạn</span><span class="muted">Từ dưới lên: cọc · bệ · thân · xà mũ; trên cùng: dầm, bản mặt cầu. Bấm để xem trên mô hình 3D.</span></div>`;
   const sumRows = [...prog.map(([n, d, t, c]) => [n, d, t, c]), ['Siêu âm cọc', q.sa.done, q.sa.total, '#1f6fd1'], ['Siêu âm (mặt cắt)', q.sec.done, q.sec.total, '#1f6fd1'], ['Thí nghiệm PDA (cọc)', q.pda.done, q.pda.total, '#1f6fd1'], ['Khoan mùn (cọc)', q.km.done, q.km.total, '#1f6fd1']];
   const sumT = `<table class="grid compact ovn-t"><thead><tr><th>Loại cấu kiện / thí nghiệm</th><th class="r">Đã thực hiện</th><th class="r">Tổng</th><th>Hoàn thành</th></tr></thead><tbody>${sumRows.map(([n, d, t, c]) => `<tr><td>${n}</td><td class="r"><b>${d}</b></td><td class="r">${t}</td><td><span class="ovn-bar"><i style="width:${pct(d, t)}%;background:${c || DONE}"></i></span> ${Math.round(pct(d, t))}%</td></tr>`).join('')}</tbody></table>`;
+  // v5.40: Tổng quan cầu gọn – bỏ sơ đồ dọc cầu lớn; chỉ số đầu trang, thanh tiến độ theo loại cấu kiện, ma trận mố / trụ và nhịp (bấm để xem trên mô hình 3D)
+  const chip = (lab, d, t, cls = '') => `<div class="ovc ${cls}"><span>${lab}</span><b>${d}<small>/${t}</small></b><i class="ovc-b"><i style="width:${pct(d, t)}%"></i></i></div>`;
+  const pb = ([n, d, t, c]) => `<div class="pg-b" title="${esc(n)}: ${d}/${t}"><span>${esc(n)}</span><span class="pg-t"><i style="width:${pct(d, t)}%;${c ? 'background:' + c : ''}"></i></span><b>${d}/${t}</b></div>`;
   $('#tab-overview').innerHTML = `
-  <div class="ovn-h card">
-    <div><h2>${esc(CF.name)}</h2><div class="muted small">Lý trình ${esc(CF.km)} · ${CF.supports.length} mố / trụ · ${CF.spans.length} nhịp · ${esc(girderTotalText(CF))} · số liệu đến <b>${fmtDate(D)}</b></div></div>
-    <div class="ovn-k main"><b>${s.project.toFixed(1)}%</b><span>hoàn thành cầu</span><i class="kb"><i style="width:${s.project}%"></i></i></div>
-    <div class="ovn-k ${late ? 'bad' : ''}"><b>${late}</b><span>cảnh báo quá hạn${warns.length - late ? ` · ${warns.length - late} sắp hạn` : ''}</span></div>
+  <section class="ovx-h">
+    <div class="ovx-t">${RING(s.project, 96, 10, 'on-brand')}<div><span class="pg-k">Tổng quan cầu</span><h2>${esc(CF.name)}</h2>
+      <span>Lý trình ${esc(CF.km)} · ${CF.supports.length} mố / trụ · ${CF.spans.length} nhịp · ${esc(girderTotalText(CF))}</span><span>Số liệu đến ngày <b>${fmtDate(D)}</b> · thi công 7 ngày qua: <b>${last7}</b> cấu kiện</span></div></div>
+    <div class="ovx-k">${chip('Cọc khoan nhồi', B.pile.done, B.pile.total)}${chip('Thân trụ (đốt)', B.body.done, B.body.total)}${chip('Dầm đã lắp', B.girder.done, B.girder.total)}${chip('Bản mặt cầu', B.deck.done, B.deck.total)}
+      <button class="ovc ovc-w ${late ? 'bad' : ''}" data-act="goTasks"><span>Cảnh báo</span><b>${late}<small> quá hạn</small></b><small>${warns.length - late} sắp đến hạn</small></button></div>
+  </section>
+  <div class="ovx-2">
+    <section class="card"><h3>Tiến độ theo loại cấu kiện</h3><div class="pg-bars ovx-bars">${prog.map(pb).join('')}</div>
+      <h4 class="ovx-sub">Kiểm tra cọc</h4><div class="pg-bars ovx-bars ovx-test">${[['Siêu âm cọc', q.sa.done, q.sa.total], ['Siêu âm (mặt cắt)', q.sec.done, q.sec.total], ['Thí nghiệm PDA (cọc)', q.pda.done, q.pda.total], ['Khoan mùn (cọc)', q.km.done, q.km.total]].map(pb).join('')}</div></section>
+    <section class="card"><h3>Cảnh báo <span class="cnt ${late ? 'bad' : ''}">${warns.length}</span></h3><div class="ovx-warn">${warnListHTML(warns, false)}</div></section>
   </div>
-  <section class="card"><h3>Sơ đồ dọc cầu</h3>${svg}</section>
-  <div class="ovn-2">
-    <section class="card"><h3>Tóm tắt theo loại cấu kiện</h3>${sumT}</section>
-    <section class="card"><h3>Cảnh báo <span class="cnt ${late ? 'bad' : ''}">${warns.length}</span></h3>${warnListHTML(warns, false)}</section>
-  </div>
-  <section class="card ovn-yard"><h3>Bãi đúc dầm</h3><div id="ovYard"></div></section>`;
+  <section class="card"><h3>Tiến độ theo mố / trụ <span class="muted small">· bấm ô để xem trên mô hình 3D · ô đỏ đậm: xong, nhạt: đang làm</span></h3><div class="ovx-mx">${lowerMtx}</div></section>
+  <div class="ovx-2">
+    <section class="card"><h3>Tiến độ theo nhịp</h3><div class="ovx-mx">${upperT}</div></section>
+    <section class="card ovn-yard"><h3>Bãi đúc dầm</h3><div id="ovYard"></div></section>
+  </div>`;
   renderYard('#ovYard');
 }
 
@@ -1596,7 +1631,7 @@ const navHTML = id => `<div class="v-nav" id="${id}">
 
 // ================================================================ TOÀN TUYẾN 3D
 let RV = null, RSEL = null;
-const RW = { cm: 'mix', cf: '', view: 'iso', base: (() => { try { return localStorage.getItem('rBase') || 'terrain'; } catch { return 'terrain'; } })(), side: (() => { try { return localStorage.getItem('rSide') !== 'off'; } catch { return true; } })(), leg: true };
+const RW = { cm: 'mix', cf: '', view: 'iso', base: (() => { try { return localStorage.getItem('rBase') || 'terrain'; } catch { return 'terrain'; } })(), side: (() => { try { const v = localStorage.getItem('rSide'); return v ? v !== 'off' : innerWidth >= 900; } catch { return true; } })(), leg: false };
 function routeData() {
   ctrApply();
   const road = XOF('road').map(id => ({ cfg: S.bridges[id].config, st: tunnelState(S.bridges[id].config, S.bridges[id], D) }))[0];
@@ -2455,6 +2490,7 @@ function bind() {
       case 'routeOpen': { const id = a.dataset.id; if (id === 'route') { setTab('route'); break; } useBridge(id); setTab(KIND() === 'bridge' ? 'model' : 't3d'); break; }
       case 'routeGo': RV?.fit(RW.view, +a.dataset.v, +a.dataset.s || 0); break;
       case 'pnApply': if (!isAdmin() && ONLINE) { toast('Chỉ quản trị được sửa cài đặt.'); break; } if (confirm(`Đổi tên toàn bộ cọc của ${CF.name} theo ${PN.mode === 'per' ? 'cách 2 (đánh lại từ 1 theo từng mố/trụ)' : 'cách 1 (tịnh tiến liên tục)'}?\n${pileSchemePreview(CF)}\n\nTiến độ, siêu âm, PDA, khoan mùn đã nhập sẽ chuyển theo tên mới.`)) renameAllPiles(S.active, pileSchemeFmts(CF)); break;
+      case 'rTbMin': { const h = $('#host-route'), m = h.classList.toggle('tb-min'); a.textContent = m ? 'Hiện điều khiển' : 'Ẩn'; break; }
       case 'rSide': RW.side = !RW.side; try { localStorage.setItem('rSide', RW.side ? 'on' : 'off'); } catch { } renderRoute(); break;
       case 'rLeg': RW.leg = !RW.leg; renderRouteLegend(routeData()); break;
       case 'tDel': if (guard() && confirm('Xóa ngày thi công này?')) { delete S.bridges[S.active][a.dataset.k][a.dataset.id]; changed(); } break;
@@ -2926,6 +2962,7 @@ function scheduleRender(geom) {
 // ---------------------------------------------------------------- màn hình đăng nhập
 function showAuth(mode, msg = '') {
   const el = $('#authScreen'); el.hidden = false; document.body.classList.add('auth-on');
+  coverHide(true);
   const logo = LOGO_FULL;
   const srv = CLOUD.kind === 'mock' ? 'MÁY CHỦ GIẢ (chạy thử)' : 'Firebase · ' + esc(CLOUD.projectId);
   if (mode === 'pending') {
@@ -2957,6 +2994,7 @@ function showAuth(mode, msg = '') {
       catch (er) { $('#authErr').textContent = AUTH_ERR[er.code] || er.message; }
     };
   }
+  el.insertAdjacentHTML('afterbegin', `<div class="auth-cv"><img src="${COVER}" alt="Hoàng Long – Phòng thí nghiệm LAS-XD 58.042"></div>`); el.classList.add('auth-cover');
 }
 // trình duyệt nhúng trong Zalo / Facebook / Messenger… – Google cấm đăng nhập ở đây (lỗi 403 disallowed_useragent)
 const IN_APP = () => /Zalo|FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|; wv\)/i.test(navigator.userAgent);
@@ -3334,7 +3372,7 @@ function ptnBoot() {
     compsOf: id => { const b = id && S.bridges[id]; if (!b) return []; if (KIND(b.config) === 'bridge') return modelOf(id).comps.map(c => c.code); if (b.config.type === 'tunnel') return layoutBlocks(b.config).filter(x => !x.pre).map(x => x.name); return []; },
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
   initPtnReport({ esc, toast, todayISO, fmtDate, download, toXLSX, projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '') });
-  initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || ['admin', 'editor', 'viewer'].includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT, PID: () => PID, projSummaries: () => report_load().then(m => m.projSummaries()) });
+  initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || ['admin', 'editor', 'viewer'].includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT, PID: () => PID, projSummaries: () => report_load().then(m => m.projSummaries()), switchProject: pid => switchProject(pid) });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag();
   if (can('smp.r') && new URLSearchParams(location.search).get('mau')) setTimeout(() => { setTab('samples'); sampleDeepLink(); }, 700);
@@ -3361,7 +3399,7 @@ function bootUI() {
     $('#noticeText').innerHTML = `🌐 <b>Trực tuyến</b> · đăng nhập: <b class="nt-mail">${esc(ME.email)}</b> (${ROLE_LABEL[ME.role] || ME.role}) – số liệu lưu trên máy chủ ${CLOUD.kind === 'mock' ? '<b>GIẢ (chạy thử)</b>' : 'Firebase'}, tự đồng bộ cho mọi người. Mất mạng vẫn nhập được, có mạng sẽ tự gửi.`;
     document.addEventListener('focusout', () => setTimeout(() => { if (deferRender && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) { deferRender = false; render(); } }, 50));
   }
-  BOOTED = true;
+  BOOTED = true; coverHide();
   userChip();
   setTimeout(autoSetup, 1500);
   let t0 = 'summary'; try { t0 = localStorage.getItem('cau-tab') || 'summary'; } catch (e) { }

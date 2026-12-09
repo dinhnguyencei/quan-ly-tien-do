@@ -214,12 +214,14 @@ function renderRoute() {
     <div class="tg"><span class="tl">Nhà thầu</span><select id="rCtrF"><option value="">Tất cả</option>${E.ctrMain().map(k => `<option value="${k}" ${E.RW.cf === k ? 'selected' : ''}>${E.esc(CTR[k].n)}</option>`).join('')}</select></div>` : ''}
     <div class="tg"><span class="tl">Chế độ xem</span><select id="rBaseSel"><option value="terrain" ${E.RW.base !== 'grid' ? 'selected' : ''}>⛰ Phối cảnh đồi núi</option><option value="grid" ${E.RW.base === 'grid' ? 'selected' : ''}>▦ Chỉ công trình (nền lưới)</option></select></div>
     <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn" data-fs="host-route">${E.fsBtnTxt()}</button></div>
-    <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn ghost2" data-act="rSide" title="Ẩn/hiện bảng tiến độ bên phải để mở rộng khung mô hình">${E.RW.side ? '⇥ Ẩn bảng' : '⇤ Hiện bảng'}</button></div></div>`;
+    <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn ghost2" data-act="rSide" title="Bật / tắt bảng tiến độ các hạng mục">${E.RW.side ? 'Ẩn bảng tiến độ' : 'Bảng tiến độ'}</button></div>
+    <div class="tg r-min"><span class="tl">&nbsp;</span><button class="btn xs ghost" data-act="rTbMin" title="Thu gọn thanh điều khiển">${E.$('#host-route').classList.contains('tb-min') || (!E.RW.tbInit && innerWidth < 720) ? 'Hiện điều khiển' : 'Ẩn'}</button></div></div>`;
+  if (!E.RW.tbInit) { E.RW.tbInit = 1; if (innerWidth < 720) E.$('#host-route').classList.add('tb-min'); }
   E.$('#tab-route .split').classList.toggle('noside', !E.RW.side);
   if (!E.$('#rNav')) {
     E.$('#host-route').insertAdjacentHTML('beforeend', E.navHTML('rNav'));
     E.$$('#rNav .v-mode button').forEach(b => b.classList.toggle('on', b.dataset.tnav === 'pan'));
-    E.$('#host-route').insertAdjacentHTML('beforeend', '<div class="r-help">Kéo: rê · Lăn chuột: zoom · Chuột phải: xoay · Nhấp đúp: phóng tới điểm</div>');
+    E.$('#host-route').insertAdjacentHTML('beforeend', '<div class="r-help">Kéo: di chuyển · cuộn / chụm: phóng to · chuột phải / 2 ngón: xoay · nhấp đúp: phóng tới điểm</div>');
   }
   renderRouteSide();
 }

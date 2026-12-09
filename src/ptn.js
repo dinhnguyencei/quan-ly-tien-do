@@ -7,4 +7,4 @@ export { initPayments, renderPayments, paymentsClick, paymentsChange, paymentsIn
 export { initPtnReport } from './ptnreport.js';
 export { initPtnHome, renderPtnHome, ptnHomeClick, ptnRepCardHTML } from './ptnhome.js';
 export { initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount, collectTasks } from './tasks.js';
-export { initCatalog, renderCatalog, catalogClick, catalogInput, catalogChange } from './catalog.js';
+export { initCatalog, renderCatalog, catalogClick, catalogInput, catalogChange, catalogSummary } from './catalog.js';

@@ -7,7 +7,7 @@ import { can } from './perms.ts';
 //   status: received → testing → review → issued; kq {tuổi|'_': {giaTri, dat}}, ketLuan 'dat' | 'kd', xuLy (biện pháp khi không đạt)
 import qrcode from 'qrcode-generator';
 import { staffData, certStatus, staffEnsure } from './staff.js';
-import { equipData, calStatus, equipEnsure, locName } from './equipment.js';
+import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
 let C = null;
 const SM = { list: [], loaded: false, loading: false, q: '', proj: null, grp: '', st: '', unsub: null };
 const LS = 'ptn-db';
@@ -109,7 +109,7 @@ function openSample(id, preset = null) {
   const dlg = C.$('#dlgHelp'), ed = canEd() && (s0.status !== 'issued' || can('smp.issue'));
   const draw = () => {
     const el = eligible(s.projectId), comps = C.compsOf(s.hangMuc), items = C.itemsOf(s.projectId);
-    const cats = cat().slice().sort((a, b) => +a.id - +b.id), compress = (s.chiTieu || []).some(i => isCompress(catOf(i)));
+    const cats = [...new Map([...catCurrent(), ...(s.chiTieu || []).map(catOf).filter(Boolean)].map(c => [c.id, c])).values()].sort((a, b) => +a.id - +b.id), compress = (s.chiTieu || []).some(i => isCompress(catOf(i)));
     dlg.innerHTML = `<div class="dlg-h"><h3>🧪 ${isNew ? 'Nhận mẫu mới' : esc(s.id)}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       <div class="row3">

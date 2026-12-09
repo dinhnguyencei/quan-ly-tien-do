@@ -5,7 +5,7 @@ import { can } from './perms.ts';
 //   vat, status draft → submitted → approved → paid, ngayDeNghi, ngayDuyet, ngayTT, soTienTT, ghiChu; xóa mềm (deleted)
 // Mẫu biểu là mẫu chung – thay bằng mẫu công ty khi có.
 import { samplesData, samplesEnsure } from './samples.js';
-import { equipData, equipEnsure } from './equipment.js';
+import { catCurrent, equipData, equipEnsure } from './equipment.js';
 let C = null;
 const PM = { pays: [], prices: {}, loaded: false, loading: false, view: 'dots', proj: null, gq: '', err: '' };
 const LS = 'ptn-db';
@@ -100,12 +100,12 @@ export function renderPayments() {
 }
 function renderGia(pid) {
   const pr = PM.prices[pid]?.items || {}, q = PM.gq.toLowerCase();
-  const L = cat().slice().sort((a, b) => +a.id - +b.id).filter(c => !q || `${c.id} ${c.chiTieu} ${c.tieuChuan}`.toLowerCase().includes(q));
+  const L = catCurrent().slice().sort((a, b) => +a.id - +b.id).filter(c => !q || `${c.id} ${c.chiTieu} ${c.tieuChuan}`.toLowerCase().includes(q));
   const n = Object.values(pr).filter(x => +x.donGia > 0).length;
   if (!cat().length) return '<div class="imp-warn">Chưa có danh mục phép thử – nhập ở tab Thiết bị → 🧪 Danh mục phép thử.</div>';
   return `<div class="filters"><input type="search" id="pyGq" placeholder="Tìm chỉ tiêu…" value="${esc(PM.gq)}"><label class="small">VAT (%) <input id="pyVat" type="number" min="0" max="20" step="0.5" value="${vatOf(pid)}" style="width:70px"></label><span class="muted small">Đã có giá ${n}/${cat().length} chỉ tiêu – sửa trực tiếp, tự lưu khi rời ô.</span></div>
   <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>STT</th><th>Nhóm</th><th>Chỉ tiêu</th><th>Tiêu chuẩn</th><th>ĐVT</th><th class="num">Đơn giá (đ)</th></tr></thead><tbody>
-  ${L.map(c => `<tr><td>${c.id}</td><td class="small">${esc((c.nhom || '').replace(/^[IVX]+\.\s*/, ''))}</td><td>${esc(c.chiTieu)}</td><td class="small">${esc(c.tieuChuan.slice(0, 50))}</td><td><input class="py-dvt" data-g="${c.id}" value="${esc(pr[c.id]?.dvt || 'mẫu')}" style="width:70px"></td><td class="num"><input class="py-gia" data-g="${c.id}" value="${pr[c.id]?.donGia ? money(pr[c.id].donGia) : ''}" style="width:110px;text-align:right" inputmode="numeric"></td></tr>`).join('')}</tbody></table></div>`;
+  ${L.map(c => `<tr><td>${c.stt ?? c.id}</td><td class="small">${esc((c.nhom || '').replace(/^[IVX]+\.\s*/, ''))}</td><td>${esc(c.chiTieu)}</td><td class="small">${esc(c.tieuChuan.slice(0, 50))}</td><td><input class="py-dvt" data-g="${c.id}" value="${esc(pr[c.id]?.dvt || 'mẫu')}" style="width:70px"></td><td class="num"><input class="py-gia" data-g="${c.id}" value="${pr[c.id]?.donGia ? money(pr[c.id].donGia) : ''}" style="width:110px;text-align:right" inputmode="numeric"></td></tr>`).join('')}</tbody></table></div>`;
 }
 async function savePrice(pid, id, patch) {
   const cur = PM.prices[pid] || { items: {}, vat: 8 }, items = { ...(cur.items || {}) };
