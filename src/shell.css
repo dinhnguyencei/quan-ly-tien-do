@@ -440,3 +440,85 @@ body.shell #tab-route .viewer-host{height:100%}
 @media (max-width:1500px){.pg-hero{grid-template-columns:minmax(300px,360px) 1fr}.pg-main .pg-ring{width:110px;height:110px}}
 @media (max-width:600px){.pg-main .pg-ring{display:none}}
 .cb-tbl td:nth-child(2){min-width:300px}
+.rp-logo{height:58px!important;width:auto;max-width:76px;object-fit:contain}
+/* v5.41 – Tiến độ tổng thể gọn: khối tổng thể và 3 nhóm cùng một hàng, cao bằng nhau */
+.pg-hero{grid-template-columns:minmax(260px,1.05fr) repeat(3,minmax(0,1fr))!important;gap:12px;align-items:stretch}
+.pg-hero .pg-groups{display:contents}
+.pg-main{padding:14px 16px;gap:14px;border-radius:12px}
+.pg-main::after{width:110px;height:110px;right:-30px;bottom:-30px}
+.pg-big{font-size:32px}
+.pg-mi{font-size:12px;gap:2px}
+.pg-alert{margin-top:4px;font-size:12px;padding:3px 10px}
+.pg-g{padding:10px 12px;border-radius:12px}
+.pg-gh{gap:10px;margin-bottom:6px}.pg-gh b{font-size:14px}
+.pg-g .pg-ring-t{font-size:12px}
+.pg-bars{gap:3px}
+.pg-g .pg-b{grid-template-columns:minmax(64px,96px) 1fr 36px;font-size:11.5px;line-height:15px}
+.pg-g .pg-t{height:6px}
+.pg-route .si-h h3{margin-right:auto}.pg-route{margin-bottom:14px}
+.pg-route .rstrip-card svg{max-height:150px}
+@media (max-width:1250px){.pg-hero{grid-template-columns:1fr 1fr!important}}
+@media (max-width:640px){.pg-hero{grid-template-columns:1fr!important}}
+@media (max-width:1500px){.pg-main .pg-ring{display:none}}
+.pg-it{padding:4px 4px}.pg-it .pg-t{height:10px}
+.pg-items .si-h{margin-bottom:4px}
+/* v5.41 – Tổng quan cầu cân đối */
+.ovx-h{grid-template-columns:minmax(380px,1fr) 1.9fr;margin-bottom:12px}
+.ovx-t{padding:12px 16px}.ovx-t h2{font-size:20px}
+.ovc{padding:8px 12px}.ovc b{font-size:20px}
+.ovx-3{display:grid;grid-template-columns:1.05fr 1fr .95fr;gap:12px;margin-bottom:12px;align-items:stretch}
+.ovx-3>.card{margin:0;display:flex;flex-direction:column;min-width:0}
+.ovx-scroll{flex:1;max-height:300px;overflow:auto}
+.ovx-3 .mtx.up{width:100%}
+.ovx-bars .pg-b{grid-template-columns:130px 1fr 58px;font-size:12.5px}
+.ovx-sub{margin:8px 0 4px}
+#tab-overview>.card{margin-bottom:12px}
+@media (max-width:1400px){.ovx-3{grid-template-columns:1fr 1fr}.ovx-3 .ovx-wc{grid-column:1/-1}.ovx-wc .ovx-scroll{max-height:200px}}
+@media (max-width:800px){.ovx-3{grid-template-columns:1fr}}
+.ovx-mx .mtx{width:100%}
+/* v5.41 – Tổng quan phòng thí nghiệm cân đối */
+.ph-tiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.ph-tile{padding:10px 12px}.ph-tile b{font-size:22px}
+@media (max-width:1300px){.ph-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.ph-tiles{grid-template-columns:1fr 1fr}}
+.ph-grid2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.ph-grid2>.card{margin:0}
+.ph-grid2 .ph-wide{grid-column:auto}
+.ph-projs{grid-template-columns:1fr;gap:8px}
+.ph-proj{padding:8px 12px;gap:12px}
+.ph-proj .ph-ring{width:60px;height:60px}
+.ph-pi{flex:1}.ph-pi>b{font-size:15px}
+.ph-pa{margin-top:2px}
+.ph-alloc{gap:8px;max-height:420px;overflow:auto}
+.ph-ar{grid-template-columns:minmax(100px,170px) 1fr 30px}
+@media (max-width:1100px){.ph-grid2{grid-template-columns:1fr}}
+/* v5.41 – Nhân sự: khối tổng hợp gọn, ô chuyển đến dự án */
+.ps-sum{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+@media (max-width:900px){.ps-sum{grid-template-columns:1fr}}
+.ps-sb{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;display:flex;gap:14px;align-items:center}
+.ps-sb-h{display:flex;flex-direction:column;min-width:96px}.ps-sb-h b{font-size:24px;line-height:1.1;color:var(--brand,#2E3192)}.ps-sb-h span{font-size:12px;color:#64748b}
+.ps-sb-l{display:flex;flex-wrap:wrap;gap:6px}
+.ps-chip{display:inline-flex;gap:8px;align-items:center;border:1px solid #e2e8f0;background:#f8fafc;border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit}
+.ps-chip b{font-size:14px}.ps-chip.on{background:var(--brand,#2E3192);color:#fff;border-color:var(--brand,#2E3192)}
+.ps-chip.bad b{color:#ED1C24}.ps-chip.warn b{color:#c2410c}
+.ps-to{font-size:12.5px;min-height:30px;padding:2px 6px;max-width:150px}
+.ps-dd{font-size:11.5px;color:#64748b;margin-top:1px}
+:root[data-theme=dark] .ps-sb{background:#111827;border-color:#1f2937}:root[data-theme=dark] .ps-chip{background:#0f172a;border-color:#1f2937}
+/* v5.41 – Danh mục phép thử: thông tin đợt một dải gọn, bảng cao hơn */
+.cb-card{padding:10px 14px}
+.cb-strip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding-bottom:8px;border-bottom:1px solid #eef0f4;margin-bottom:8px}
+.cb-t{display:flex;gap:8px;align-items:center}.cb-t b{font-size:16px;color:var(--brand,#2E3192)}
+.cb-f{display:flex;flex-direction:column;font-size:13px;line-height:1.25}.cb-f i{font-style:normal;font-size:11px;color:#64748b}.cb-f em{color:#94a3b8}
+.cb-f .ps-b{margin-left:4px}
+.cb-note{margin:-4px 0 6px}
+.cb-filters{margin-bottom:6px}
+.cb-tbl{max-height:calc(100vh - 250px)!important}
+:root[data-theme=dark] .cb-strip{border-color:#1f2937}
+.ph-card .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ph-card .kpis .kpi{min-width:0}
+.cb-tbl td{white-space:normal!important;word-break:break-word}
+.cb-tbl table{table-layout:fixed;width:100%}
+.cb-filters select{max-width:260px}.cb-filters #ctQ{max-width:340px}
+.ovx-k{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1100px){.ovx-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.ovx-k{grid-template-columns:1fr 1fr}}
+.ovc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

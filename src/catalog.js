@@ -65,23 +65,16 @@ export function renderCatalog() {
   const q = CT.q.toLowerCase(), L = all.filter(c => (!CT.grp || grpName(c) === CT.grp) && (!q || `${c.stt} ${c.chiTieu} ${c.tieuChuan} ${c.nhom}`.toLowerCase().includes(q)));
   const [sc, st] = dotStatus(d);
   const actions = `${d && canEditDot() ? `<button class="btn sm ghost" data-act="ctDotEdit" data-id="${esc(d.id)}">Sửa thông tin đợt</button>` : ''}${d && canImport() ? '<button class="btn sm ghost" data-act="ctImport">Nhập / cập nhật từ Excel</button>' : ''}${canImport() ? '<button class="btn sm" data-act="ctDotNew">Cập nhật công bố đợt tiếp theo</button>' : ''}`;
-  const info = d ? `<section class="card cb-card">
-    <div class="cb-h"><div><div class="cb-k">Công bố năng lực phép thử ${d.id === cur ? '<span class="ps-b ps-ok">đang áp dụng</span>' : '<span class="ps-b ps-unk">đợt trước</span>'}</div>
-      <h3>${esc(d.ten || 'Đợt ' + d.so)}</h3></div><div class="cb-act">${actions}</div></div>
-    <div class="cb-grid">
-      <div><span>Nơi tiếp nhận công bố</span><b>${esc(d.noiTiepNhan) || '<i class="muted">chưa nhập</i>'}</b></div>
-      <div><span>Số hiệu văn bản / mã số</span><b>${esc(d.soHieu) || '<i class="muted">chưa nhập</i>'}</b></div>
-      <div><span>Ngày công bố</span><b>${d.ngayCongBo ? C.fmtDate(d.ngayCongBo) : '<i class="muted">chưa nhập</i>'}</b></div>
-      <div><span>Thời gian hiệu lực</span><b>${d.hieuLucTu ? C.fmtDate(d.hieuLucTu) : '…'} – ${d.hieuLucDen ? C.fmtDate(d.hieuLucDen) : '…'}</b><span class="ps-b ps-${sc}">${st}</span></div>
-      <div><span>Số chỉ tiêu</span><b>${all.length} chỉ tiêu · ${groups.length} nhóm</b></div>
-    </div>${d.ghiChu ? `<p class="small muted">${esc(d.ghiChu)}</p>` : ''}</section>`
-    : `<section class="card cb-card"><div class="cb-h"><div><div class="cb-k">Công bố năng lực phép thử</div><h3>${D.length ? 'Danh mục cũ (trước khi ghi nhận đợt công bố)' : 'Chưa có đợt công bố nào được ghi nhận'}</h3>
-      <p class="small muted">Bấm "Cập nhật công bố đợt tiếp theo" để nhập thông tin đợt (nơi tiếp nhận, thời gian hiệu lực) và nạp danh mục từ file Excel theo mẫu công bố.${hasOld ? ' Danh mục cũ vẫn được giữ cho các phiếu đã lập.' : ''}</p></div>
-      <div class="cb-act">${actions}</div></div></section>`;
+  const fact = (lab, v) => `<span class="cb-f"><i>${lab}</i>${v}</span>`;
+  const info = d ? `<div class="cb-strip"><div class="cb-t"><b>${esc(d.ten || 'Đợt ' + d.so)}</b>${d.id === cur ? '<span class="ps-b ps-ok">đang áp dụng</span>' : '<span class="ps-b ps-unk">đợt trước</span>'}</div>
+      ${fact('Nơi tiếp nhận', esc(d.noiTiepNhan) || '<em>chưa nhập</em>')}${fact('Số hiệu', esc(d.soHieu) || '<em>chưa nhập</em>')}${fact('Ngày công bố', d.ngayCongBo ? C.fmtDate(d.ngayCongBo) : '<em>chưa nhập</em>')}
+      ${fact('Hiệu lực', `${d.hieuLucTu ? C.fmtDate(d.hieuLucTu) : '…'} – ${d.hieuLucDen ? C.fmtDate(d.hieuLucDen) : '…'} <span class="ps-b ps-${sc}">${st}</span>`)}${fact('Số chỉ tiêu', `<b>${all.length}</b> · ${groups.length} nhóm`)}
+      <span class="grow"></span><div class="cb-act">${actions}</div></div>${d.ghiChu ? `<p class="small muted cb-note">${esc(d.ghiChu)}</p>` : ''}`
+    : `<div class="cb-strip"><div class="cb-t"><b>${D.length ? 'Danh mục cũ (trước khi ghi nhận đợt công bố)' : 'Chưa có đợt công bố nào được ghi nhận'}</b></div><span class="small muted">Bấm "Cập nhật công bố đợt tiếp theo" để nhập thông tin đợt và nạp danh mục từ file Excel theo mẫu công bố.</span><span class="grow"></span><div class="cb-act">${actions}</div></div>`;
   const sel = D.length && (D.length > 1 || hasOld) ? `<select id="ctDot">${D.map(x => `<option value="${esc(x.id)}" ${x.id === shown ? 'selected' : ''}>${esc(x.ten || 'Đợt ' + x.so)}${x.id === cur ? ' (đang áp dụng)' : ''}</option>`).join('')}${hasOld ? `<option value="__old" ${shown === '__old' ? 'selected' : ''}>Danh mục cũ (trước khi ghi đợt)</option>` : ''}</select>` : '';
   let lastG = '';
-  host.innerHTML = info + `
-  <section class="card"><div class="filters">
+  host.innerHTML = `
+  <section class="card cb-card">${info}<div class="filters cb-filters">
     <input type="search" id="ctQ" placeholder="Tìm tên chỉ tiêu, tiêu chuẩn…" value="${esc(CT.q)}">
     <select id="ctGrp"><option value="">Mọi nhóm vật liệu (${groups.length})</option>${groups.map(g => `<option ${CT.grp === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
     ${sel}<span class="grow"></span>

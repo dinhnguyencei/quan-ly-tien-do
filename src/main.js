@@ -3,6 +3,7 @@ import './shell.css';
 import './shell-dark.css';
 import LOGO_FULL from './logo-hl-full.png';
 import COVER from './cover-hl.webp';
+import LOGO_SQ from './logo-hl-sq.png';
 // v5.40: tờ bìa – hiện khi mở ứng dụng lần đầu trong phiên, tự ẩn khi ứng dụng sẵn sàng (tối thiểu 1,6 giây) hoặc khi bấm "Vào ứng dụng"
 const COVER_T0 = Date.now();
 function coverHide(now = false) {
@@ -1117,7 +1118,6 @@ function renderSummary() {
     <td><div class="si-parts">${x.parts.map(([n, v, c]) => `<div class="si-r" title="${esc(n)}: ${v.toFixed(1)}%"><span>${esc(n)}</span><span class="pb"><i style="width:${v}%;background:${c || 'var(--brand,#2E3192)'}"></i></span><b>${Math.round(v)}%</b></div>`).join('')}</div></td>
     <td class="c" data-sort="${x.w ?? -1}">${x.w == null ? '<span class="muted">–</span>' : x.w ? `<span class="wbadge late">${x.w}</span>` : '<span class="muted">0</span>'}</td>
     <td class="nowrap" data-sort="${x.upd}">${x.upd ? fmtDate(x.upd) : '<span class="muted">chưa có số liệu</span>'}</td></tr>`).join('')}</tbody></table></div></section>
-  ${MIXED() ? `<details class="card si-more"><summary>Sơ đồ tiến độ toàn tuyến</summary>${routeStripHTML()}</details>` : ''}
   <details class="card si-more"><summary>Theo dõi theo nhà thầu</summary>${ctrHTML()}</details>
   <details class="card si-more"><summary>Chi tiết số lượng cấu kiện các cầu (đã thực hiện / tổng)</summary>
   <div>
@@ -1161,11 +1161,12 @@ function sumHeroHTML(IT, tot, T_, tW, late) {
   const bars = L => L.map(([n, v]) => `<div class="pg-b" title="${esc(n)}: ${v.toFixed(1)}%"><span>${esc(n)}</span><span class="pg-t"><i style="width:${v}%"></i></span><b>${v < 10 ? v.toFixed(1) : Math.round(v)}%</b></div>`).join('');
   const mx = Math.max(...IT.map(x => x.p), 1);
   return `<section class="pg-hero">
-    <div class="pg-main">${RING(tot, 148, 14, 'on-brand')}<div class="pg-mi"><span class="pg-k">Hoàn thành toàn dự án</span><b class="pg-big">${tot.toFixed(1)}%</b>
+    <div class="pg-main">${RING(tot, 92, 10, 'on-brand')}<div class="pg-mi"><span class="pg-k">Hoàn thành toàn dự án</span><b class="pg-big">${tot.toFixed(1)}%</b>
       <span>${IT.length} hạng mục · ${started} đã khởi công · ${done} hoàn thành</span><span>Số liệu đến ngày <b>${fmtDate(D)}</b></span>
       <button class="pg-alert ${tW ? 'on' : ''}" data-act="goTasks"><b>${tW}</b> cảnh báo đang mở${late.length ? ` · ${late.length} quá hạn kiểm tra cọc` : ''}</button></div></div>
-    <div class="pg-groups">${grp.map(([t, L, parts]) => `<div class="pg-g"><div class="pg-gh">${RING(avg(L), 76, 9)}<div><span class="pg-k">${t}</span><b>${L.length} hạng mục</b><span class="small muted">${L.filter(x => x.p > 0).length} đã khởi công</span></div></div><div class="pg-bars">${bars(parts)}</div></div>`).join('')}</div>
+    <div class="pg-groups">${grp.map(([t, L, parts]) => `<div class="pg-g"><div class="pg-gh">${RING(avg(L), 54, 7)}<div><span class="pg-k">${t}</span><b>${L.length} hạng mục</b><span class="small muted">${L.filter(x => x.p > 0).length} đã khởi công</span></div></div><div class="pg-bars">${bars(parts)}</div></div>`).join('')}</div>
   </section>
+  ${MIXED() ? `<section class="card pg-route"><div class="si-h"><h3>Sơ đồ tiến độ toàn tuyến</h3><span class="small muted">Km39+740 – Km60+000 · bấm vào công trình để mở</span><button class="btn xs ghost" data-act="routeOpen" data-id="route">Mô hình 3D toàn tuyến</button></div>${routeStripHTML()}</section>` : ''}
   <section class="card pg-items"><div class="si-h"><h3>Tiến độ từng hạng mục</h3><span class="small muted">bấm vào hạng mục để mở · thanh dài nhất = ${mx.toFixed(1)}%</span></div>
     <div class="pg-list">${IT.map(x => `<button class="pg-it" data-act="openBridge" data-id="${x.id}" title="${esc(x.name)} · ${esc(x.km || '')}"><span class="pg-ty pg-${x.type === 'Cầu' ? 'c' : x.type === 'Hầm' ? 'h' : 'd'}">${x.type}</span><span class="pg-nm">${esc(x.name.replace(/^Cầu /, ''))}</span>
       <span class="pg-t"><i style="width:${x.p}%"></i></span><b>${x.p.toFixed(1)}%</b>${x.w ? `<span class="wbadge late" title="cảnh báo quá hạn">${x.w}</span>` : '<span></span>'}</button>`).join('')}</div></section>`;
@@ -1340,16 +1341,14 @@ function renderOverview() {
     <div class="ovx-k">${chip('Cọc khoan nhồi', B.pile.done, B.pile.total)}${chip('Thân trụ (đốt)', B.body.done, B.body.total)}${chip('Dầm đã lắp', B.girder.done, B.girder.total)}${chip('Bản mặt cầu', B.deck.done, B.deck.total)}
       <button class="ovc ovc-w ${late ? 'bad' : ''}" data-act="goTasks"><span>Cảnh báo</span><b>${late}<small> quá hạn</small></b><small>${warns.length - late} sắp đến hạn</small></button></div>
   </section>
-  <div class="ovx-2">
+  <div class="ovx-3">
     <section class="card"><h3>Tiến độ theo loại cấu kiện</h3><div class="pg-bars ovx-bars">${prog.map(pb).join('')}</div>
       <h4 class="ovx-sub">Kiểm tra cọc</h4><div class="pg-bars ovx-bars ovx-test">${[['Siêu âm cọc', q.sa.done, q.sa.total], ['Siêu âm (mặt cắt)', q.sec.done, q.sec.total], ['Thí nghiệm PDA (cọc)', q.pda.done, q.pda.total], ['Khoan mùn (cọc)', q.km.done, q.km.total]].map(pb).join('')}</div></section>
-    <section class="card"><h3>Cảnh báo <span class="cnt ${late ? 'bad' : ''}">${warns.length}</span></h3><div class="ovx-warn">${warnListHTML(warns, false)}</div></section>
+    <section class="card"><h3>Tiến độ theo nhịp <span class="muted small">· ${CF.spans.length} nhịp</span></h3><div class="ovx-mx ovx-scroll">${upperT}</div></section>
+    <section class="card ovx-wc"><h3>Cảnh báo <span class="cnt ${late ? 'bad' : ''}">${warns.length}</span></h3><div class="ovx-warn ovx-scroll">${warns.length ? warnListHTML(warns, false) : '<p class="muted small">Không có cảnh báo.</p>'}</div></section>
   </div>
-  <section class="card"><h3>Tiến độ theo mố / trụ <span class="muted small">· bấm ô để xem trên mô hình 3D · ô đỏ đậm: xong, nhạt: đang làm</span></h3><div class="ovx-mx">${lowerMtx}</div></section>
-  <div class="ovx-2">
-    <section class="card"><h3>Tiến độ theo nhịp</h3><div class="ovx-mx">${upperT}</div></section>
-    <section class="card ovn-yard"><h3>Bãi đúc dầm</h3><div id="ovYard"></div></section>
-  </div>`;
+  <section class="card"><h3>Tiến độ theo mố / trụ <span class="muted small">· bấm ô để xem trên mô hình 3D · ô đậm: xong, nhạt: đang làm</span></h3><div class="ovx-mx">${lowerMtx}</div></section>
+  <section class="card ovn-yard"><h3>Bãi đúc dầm</h3><div id="ovYard"></div></section>`;
   renderYard('#ovYard');
 }
 
@@ -1503,7 +1502,7 @@ function renderDaily() {
     return `<td class="c ${hit ? 'hit' : x < t ? 'past' : ''}">${hit ? '<b>' + fmtDate(x) + '</b>' : fmtDate(x)}</td>`;
   };
   $('#tab-daily').innerHTML = `
-  <div class="print-only dy-ph"><img src="${$('#hdrLogo').src}" alt=""><div><div class="rp-lab">${esc(S.project.orgReport || '')}</div><h2>DANH SÁCH MẪU BÊ TÔNG ĐẾN TUỔI NÉN – ${esc(dyLabel().toUpperCase())}</h2><div>${esc(S.project.projectName)}</div></div></div>
+  <div class="print-only dy-ph"><img src="${S.project.logo || LOGO_SQ}" alt=""><div><div class="rp-lab">${esc(S.project.orgReport || '')}</div><h2>DANH SÁCH MẪU BÊ TÔNG ĐẾN TUỔI NÉN – ${esc(dyLabel().toUpperCase())}</h2><div>${esc(S.project.projectName)}</div></div></div>
   <div class="page-h no-print"><div><h2>Thí nghiệm hằng ngày – lịch nén mẫu bê tông</h2><div class="muted">${TUNP() ? 'Ngày lấy mẫu = ngày đổ bê tông vỏ hầm (theo block), ngày thi công CTB / bê tông mặt đường (theo đoạn). Nén 7 và 28 ngày.' : 'Ngày lấy mẫu = ngày thi công cấu kiện (dầm: ngày đúc). Nén 3 ngày chỉ áp dụng cho dầm; 7 và 28 ngày cho mọi cấu kiện.'}</div></div></div>
   <div class="card no-print dy-bar">
     <div class="fg"><span class="fl">Chế độ xem</span><span class="seg">${[['due', 'Mẫu đến tuổi nén'], ['all', 'Toàn bộ lịch nén còn lại']].map(([k, n]) => `<button data-act="dyMode" data-k="${k}" class="${DY.mode === k ? 'on' : ''}">${n}</button>`).join('')}</span></div>
@@ -2114,6 +2113,7 @@ function openHelp() {
 // ================================================================ v5.38 – phần "report" tách sang src/tab-report.js (tải khi cần)
 let report_M = null, report_P = null;
 const report_ENV = {
+  get LOGO_SQ() { return S.project.logo || LOGO_SQ; },
   get $() { return $; },
   get esc() { return esc; },
   get S() { return S; }, set S(v) { S = v; },

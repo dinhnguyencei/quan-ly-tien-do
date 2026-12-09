@@ -9,7 +9,7 @@ let E = null;
 export function init(env) { E = env; }
 // ================================================================ BÁO CÁO
 function reportHead(title, sub) {
-  return `<div class="rp-head"><img class="rp-logo" src="${E.$('#hdrLogo').src}" alt="Logo"><div class="grow"><div class="rp-lab">${E.esc(E.S.project.orgReport || '')}</div><h2>${title}</h2><div>${sub}</div></div><div class="r">${E.RP.period && E.RP.period !== 'custom' ? `<b class="rp-plh">${periodLabel()}</b><br>` : ''}Kỳ báo cáo: <b>${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}</b><br>Lũy kế đến ngày: <b>${fmtDate(E.D)}</b></div></div>`;
+  return `<div class="rp-head"><img class="rp-logo" src="${E.LOGO_SQ}" alt="Hoàng Long – Kiến giá trị, Tạo tương lai"><div class="grow"><div class="rp-lab">${E.esc(E.S.project.orgReport || '')}</div><h2>${title}</h2><div>${sub}</div></div><div class="r">${E.RP.period && E.RP.period !== 'custom' ? `<b class="rp-plh">${periodLabel()}</b><br>` : ''}Kỳ báo cáo: <b>${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}</b><br>Lũy kế đến ngày: <b>${fmtDate(E.D)}</b></div></div>`;
 }
 // dòng có thanh tiến độ: hạng mục | ĐVT | tổng | trong kỳ | lũy kế | còn lại | % + thanh
 // dòng có thanh tiến độ: hạng mục | ĐVT | tổng | trong kỳ | lũy kế | còn lại | % + thanh

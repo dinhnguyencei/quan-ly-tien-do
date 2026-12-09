@@ -108,12 +108,12 @@ export function renderStaff() {
   const roles = [...new Set(ST.list.map(s => s.chucVu).filter(Boolean))].sort();
   const projs = C.regList();
   host.innerHTML = `
-  <div class="kpis">
-    <div class="kpi"><b>${active.length}</b><span>nhân sự đang làm việc</span></div>
-    ${projs.map(p => `<div class="kpi"><b>${active.filter(s => s.duAn === p.id).length}</b><span>${esc(projShort(p.id))}</span></div>`).join('')}
-    <div class="kpi ${cnt('expired') ? 'bad' : ''}"><b>${cnt('expired')}</b><span>chứng chỉ quá hạn</span></div>
-    <div class="kpi ${cnt('soon') ? 'warn' : ''}"><b>${cnt('soon')}</b><span>sắp hết hạn (≤ ${CERT_T()} ngày)</span></div>
-    <div class="kpi"><b>${cnt('unknown') + cnt('none')}</b><span>chưa có chứng chỉ</span></div>
+  <div class="ps-sum">
+    <div class="ps-sb"><div class="ps-sb-h"><b>${active.length}</b><span>nhân sự đang làm việc</span></div><div class="ps-sb-l">${projs.map(p => `<button class="ps-chip ${ST.proj === p.id ? 'on' : ''}" data-act="psProjF" data-id="${esc(p.id)}"><span>${esc(projShort(p.id))}</span><b>${active.filter(s => s.duAn === p.id).length}</b></button>`).join('')}<button class="ps-chip ${ST.proj === '_none' ? 'on' : ''}" data-act="psProjF" data-id="_none"><span>Chưa phân công</span><b>${active.filter(s => !projs.some(p => p.id === s.duAn)).length}</b></button></div></div>
+    <div class="ps-sb"><div class="ps-sb-h"><b>${active.reduce((a, s) => a + (s.certs || []).filter(isCC).length, 0)}</b><span>chứng chỉ</span></div><div class="ps-sb-l">
+      <button class="ps-chip ${cnt('expired') ? 'bad' : ''}" data-act="psCertF" data-id="expired"><span>Người có chứng chỉ quá hạn</span><b>${cnt('expired')}</b></button>
+      <button class="ps-chip ${cnt('soon') ? 'warn' : ''}" data-act="psCertF" data-id="soon"><span>Sắp hết hạn (≤ ${CERT_T()} ngày)</span><b>${cnt('soon')}</b></button>
+      <button class="ps-chip" data-act="psCertF" data-id="none"><span>Chưa có chứng chỉ</span><b>${cnt('unknown') + cnt('none')}</b></button></div></div>
   </div>
   <div class="filters">
     <input type="search" id="psQ" placeholder="Tìm tên, mã nhân viên, chứng chỉ…" value="${esc(ST.q)}">
@@ -142,13 +142,15 @@ function certLine(s) {
 // v5.40: nơi làm việc hiện tại + thời gian điều động (từ ngày – đến ngày dự kiến)
 function asgCell(s) {
   const a = curAsg(s.id), dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null;
-  const when = a ? `<div class="ps-dd">từ ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` đến ${C.fmtDate(dk)}` : ''}${a.vaiTro ? ' · ' + esc(a.vaiTro) : ''}</div>${n != null && n < 0 ? `<span class="ps-b ps-exp">quá hạn điều động ${-n} ngày</span>` : n != null && n <= 15 ? `<span class="ps-b ps-soon">còn ${n} ngày</span>` : ''}` : '';
-  return `<div class="ps-where"><b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${when}</div>${can('staff.w') && s.trangThai !== 'left' ? `<button class="btn xs ghost" data-act="psMove" data-id="${esc(s.id)}">Điều động</button>` : ''}`;
+  const when = a ? `<div class="ps-dd">điều đến ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` – ${C.fmtDate(dk)}` : ''}${n != null && n < 0 ? ` <b class="tk-late">(quá ${-n} ngày)</b>` : n != null && n <= 15 ? ` <b class="ps-t-soon">(còn ${n} ngày)</b>` : ''}</div>` : '';
+  return `<div class="ps-where"><b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${when}</div>`;
 }
+// ô "Chuyển đến dự án": chọn dự án → mở hộp điều động (nhập ngày đi, ngày về dự kiến)
+const moveSel = s => can('staff.w') && s.trangThai !== 'left' ? `<select class="ps-to" data-psto="${esc(s.id)}" title="Chuyển ${esc(s.hoTen)} đến dự án khác"><option value="">Chuyển đến…</option>${[...C.regList().map(p => [p.id, projShort(p.id)]), ['_none', 'Chưa phân công']].filter(([v]) => v !== (s.duAn || '_none')).map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>` : '';
 function tableHTML(L) {
-  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc – điều động</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc</th><th>Chuyển đến dự án</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
   ${L.map((s, i) => `<tr class="${s.trangThai === 'left' ? 'ps-left' : ''}"><td>${s.stt || i + 1}</td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}">${esc(s.hoTen)}</a>${(s.canCheck || []).length ? ' <span title="' + esc(s.canCheck.join('\n')) + '">⚑</span>' : ''}</td>
-    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="8" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
+    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td>${moveSel(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
 }
 const initials = n => (n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
 const card = (s, drag) => { const st = personStatus(s), n = (s.certs || []).filter(isCC).length; return `<div class="ps-card ${s.trangThai === 'left' ? 'ps-left' : ''} ps-st-${ST_LB[st][0]}" ${drag ? `draggable="true" data-drag="${esc(s.id)}"` : ''} data-act="psOpen" data-id="${esc(s.id)}">
@@ -221,7 +223,7 @@ function openProfile(id, isNew = false) {
 }
 
 // ---------------------------------------------------------------- hộp điều động nhanh (từ bảng nhân sự)
-function quickMove(id) {
+function quickMove(id, preset) {
   const s = ST.list.find(x => x.id === id); if (!s) return;
   const a = curAsg(id) || {}, dlg = C.$('#dlgHelp');
   dlg.innerHTML = `<div class="dlg-h"><h3>Điều động – ${esc(s.hoTen)} (${esc(s.id)})</h3><button class="btn ghost sm" data-close>✕</button></div>
@@ -233,6 +235,7 @@ function quickMove(id) {
   <div class="btns"><button class="btn ok" id="qmGo">Ghi điều động</button></div></div>`;
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   C.$('#qmTo').onchange = e => { if (e.target.value === (s.duAn || '')) { C.$('#qmTu').value = a.tuNgay || today(); C.$('#qmDen').value = a.denNgayDuKien || ''; } else { C.$('#qmTu').value = today(); C.$('#qmDen').value = ''; } };
+  if (preset != null) C.$('#qmTo').value = preset === '_none' ? '' : preset;
   C.$('#qmTo').dispatchEvent(new Event('change'));
   C.$('#qmGo').onclick = async () => {
     const tu = C.$('#qmTu').value || today(), den = C.$('#qmDen').value;
@@ -341,6 +344,8 @@ export function staffClick(a, e) {
   switch (a.dataset.act) {
     case 'psExp': ST.exp.has(a.dataset.id) ? ST.exp.delete(a.dataset.id) : ST.exp.add(a.dataset.id); C.rerender('staff'); return true;
     case 'psView': ST.view = a.dataset.k; C.rerender('staff'); return true;
+    case 'psProjF': ST.proj = ST.proj === a.dataset.id ? '' : a.dataset.id; C.rerender('staff'); return true;
+    case 'psCertF': ST.cert = ST.cert === a.dataset.id ? '' : a.dataset.id; C.rerender('staff'); return true;
     case 'psMove': quickMove(a.dataset.id); return true;
     case 'psOpen': if (e?.target?.closest('[data-drag]') && ST.dragging) return true; openProfile(a.dataset.id); return true;
     case 'psNew': if (!can('staff.w')) return true; openProfile('', true); return true;
@@ -354,6 +359,7 @@ export function staffInput(t) {
   return false;
 }
 export function staffChange(t) {
+  if (t.dataset?.psto) { const v = t.value; t.value = ''; if (v) quickMove(t.dataset.psto, v); return true; }
   const m = { psProj: 'proj', psRole: 'role', psCert: 'cert' }[t.id];
   if (m) { ST[m] = t.value; C.rerender('staff'); return true; }
   if (t.id === 'psLeft') { ST.showLeft = t.checked; C.rerender('staff'); return true; }
