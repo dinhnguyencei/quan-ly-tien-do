@@ -541,3 +541,4 @@ body.shell #tab-route .viewer-host{height:100%}
   .auth-cover .auth-cv{width:min(100%,640px);border-radius:16px 16px 0 0}
   .auth-cover>.auth-card{flex:none;width:min(100%,640px);height:auto;min-height:0;border-radius:0 0 16px 16px}
 }
+.auth[hidden],.auth.auth-cover[hidden]{display:none!important}
