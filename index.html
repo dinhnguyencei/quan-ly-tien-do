@@ -16,13 +16,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b3b66'/%3E%3Cpath d='M3 14h26v3H3zM6 17h3v11H6zM14.5 17h3v11h-3zM23 17h3v11h-3z' fill='%23fff'/%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-BDXcEFxH.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-yx7vakhg.css">
+  <script type="module" crossorigin src="./assets/index-Cnrd2m5T.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-qL1m9i4R.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <span class="logo-box"><img id="hdrLogo" src="./assets/logo-full-6VfLOd2X.png" alt="Logo Hoàng Long"></span>
+    <span class="logo-box"><img id="hdrLogo" src="./assets/logo-hl-Dl0-BW4P.png" alt="Logo Hoàng Long"></span>
     <div class="brand-t"><div class="lab">LAS-XD 58.042 <span>· Công ty CP TVXD Hoàng Long</span></div><h1 id="projName">Theo dõi tiến độ thi công cầu</h1><small id="bridgeInfo"></small></div>
   </div>
   <div class="top-ctrl">
@@ -41,27 +41,32 @@
   <span class="notice-r"><span id="saveInfo"></span> <button class="btn sm" data-act="backup">Sao lưu JSON</button></span>
 </div>
 <nav class="tabs" id="tabs">
-  <button data-tab="summary">🗂️ Tiến độ tổng thể</button>
-  <button data-tab="tover" hidden>📊 Tổng quan hầm</button>
-  <button data-tab="t3d" hidden>🧊 Mô hình 3D hầm</button>
-  <button data-tab="tinput" hidden>📋 Nhập tiến độ hầm</button>
-  <button data-tab="route" hidden>🗺️ Toàn tuyến 3D</button>
-  <button data-tab="overview">📊 Tổng quan cầu</button>
-  <button data-tab="model">🧊 Mô hình 3D</button>
-  <button data-tab="table">📋 Nhập tiến độ</button>
-  <button data-tab="yard">🏗️ Bãi đúc dầm</button>
-  <button data-tab="tests">🔬 Siêu âm/PDA</button>
-  <button data-tab="daily">🧪 TN hằng ngày</button>
-  <span class="tab-sep" id="ptnSep" title="Các chức năng quản lý phòng thí nghiệm">PHÒNG THÍ NGHIỆM</span>
-  <button data-tab="ptnhome" id="tabPtnHome">🏛 Tổng quan PTN</button>
-  <button data-tab="tasks" id="tabTasks">⚠️ Công việc</button>
-  <button data-tab="samples" id="tabSamples">🧪 Phép thử</button>
-  <button data-tab="pay" id="tabPay">💰 Thanh toán</button>
-  <button data-tab="staff" id="tabStaff">👷 Nhân sự</button>
-  <button data-tab="equip" id="tabEquip">🧰 Thiết bị</button>
-  <button data-tab="report">🖨️ Báo cáo</button>
-  <button data-tab="logs" id="tabLogs" hidden>🕘 Nhật ký</button>
-  <button data-tab="settings">⚙️ Cài đặt</button>
+  <span class="tab-sep sb-grp" id="grpOv">TỔNG QUAN</span>
+  <button data-tab="summary">Tiến độ tổng thể</button>
+  <button data-tab="tover" hidden>Tổng quan hầm</button>
+  <button data-tab="overview">Tổng quan cầu</button>
+  <button data-tab="model">Mô hình 3D</button>
+  <button data-tab="t3d" hidden>Mô hình 3D hầm</button>
+  <button data-tab="route" hidden>Mô hình 3D toàn tuyến</button>
+  <span class="tab-sep sb-grp" id="grpIn">NHẬP LIỆU</span>
+  <button data-tab="table">Nhập tiến độ</button>
+  <button data-tab="tinput" hidden>Nhập tiến độ hầm</button>
+  <button data-tab="tests">Thí nghiệm cọc</button>
+  <button data-tab="tasks" id="tabTasks">Công việc và cảnh báo</button>
+  <button data-tab="yard" id="tabYard">Bãi đúc dầm</button>
+  <button data-tab="daily" id="tabDaily">Thí nghiệm hằng ngày</button>
+  <span class="tab-sep sb-grp" id="ptnSep" title="Các chức năng quản lý phòng thí nghiệm">PHÒNG THÍ NGHIỆM</span>
+  <button data-tab="ptnhome" id="tabPtnHome">Tổng quan phòng thí nghiệm</button>
+  <button data-tab="staff" id="tabStaff">Nhân sự</button>
+  <button data-tab="equip" id="tabEquip">Thiết bị</button>
+  <button data-tab="catalog" id="tabCatalog">Danh mục phép thử</button>
+  <button data-tab="samples" id="tabSamples">Phép thử</button>
+  <button data-tab="pay" id="tabPay">Thanh toán</button>
+  <span class="tab-sep sb-grp" id="grpAdm">QUẢN TRỊ</span>
+  <button data-tab="report">Báo cáo</button>
+  <button data-tab="users" id="tabUsers" hidden>Người dùng và phân quyền</button>
+  <button data-tab="logs" id="tabLogs" hidden>Nhật ký thay đổi</button>
+  <button data-tab="settings" id="tabSettings">Cài đặt</button>
 </nav>
 <main>
   <section class="tab" id="tab-summary"></section>
@@ -94,9 +99,11 @@
   <section class="tab" id="tab-pay"></section>
   <section class="tab" id="tab-staff"></section>
   <section class="tab" id="tab-equip"></section>
-  <section class="tab" id="tab-report"></section>
+  <section class="tab" id="tab-report"><div id="rpBody"></div><div id="ptnRepHost" class="no-print"></div></section>
   <section class="tab" id="tab-logs"></section>
   <section class="tab" id="tab-settings"></section>
+  <section class="tab" id="tab-users"></section>
+  <section class="tab" id="tab-catalog"></section>
 </main>
 
 <!-- Khung mô hình 3D (được di chuyển giữa tab Mô hình và tab Bảng tiến độ) -->
@@ -111,10 +118,13 @@
       <button data-view="top" title="Mặt bằng">Bằng</button>
       <button data-view="front" title="Nhìn dọc tuyến">Dọc</button>
     </span>
-    <button class="fs-btn" id="fsBtn" title="Xem mô hình toàn màn hình (Esc để thoát)">⛶ Toàn màn hình</button>
-    <details class="v-layers"><summary>☰ Lớp</summary><div id="layerList"></div></details>
+    <details class="v-layers"><summary>Lớp hiển thị</summary><div id="layerList"></div></details>
+    <button class="btn xs ghost v-sp" id="spBtn" data-act="spToggle" title="Bật / tắt bảng thông tin cấu kiện">Bảng thông tin</button>
+    <button class="fs-btn" id="fsBtn" title="Xem mô hình toàn màn hình (Esc để thoát)">Toàn màn hình</button>
+    <button class="btn xs ghost v-min" data-act="tbMin" title="Thu gọn thanh chọn và chú giải">Ẩn</button>
   </div>
-  <details class="v-legend" id="legendBox" open><summary>Chú giải</summary><div id="legend"></div></details>
+  <div class="v-hint">Kéo để xoay · cuộn / chụm 2 ngón để phóng to · chuột phải / 2 ngón để di chuyển · nhấp đúp để về toàn cảnh · sơ đồ minh họa, không theo kích thước thiết kế</div>
+  <details class="v-legend" id="legendBox"><summary>Chú giải</summary><div id="legend"></div></details>
   <div class="v-nav" id="vNav">
     <div class="v-mode"><button data-nav="rotate" class="on" title="Kéo chuột/ngón tay để XOAY">⟳ Xoay</button><button data-nav="pan" title="Kéo chuột/ngón tay để DI CHUYỂN (rê) mô hình">✋ Di chuyển</button></div>
     <div class="v-pad">
