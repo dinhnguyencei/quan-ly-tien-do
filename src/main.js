@@ -177,13 +177,21 @@ function remapTab(t) {
 // ================================================================ v5.37 – module Phòng thí nghiệm tải động (src/ptn.js)
 let PT = null, PTP = null;
 let initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff, initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, eqLocName, initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData, initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData, initPtnReport, initPtnHome, renderPtnHome, ptnHomeClick, initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount;
+// v5.40: trang còn giữ bản cũ (đệm của service worker) mà máy chủ đã đổi tệp → tải lại trang một lần để lấy bản mới
+function staleChunk(e) {
+  if (!/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(e?.message || e)) || !navigator.onLine) return false;
+  try { const t = +sessionStorage.getItem('chunk-reload') || 0; if (Date.now() - t < 60000) return false; sessionStorage.setItem('chunk-reload', Date.now()); } catch (er) { return false; }
+  toast('Ứng dụng vừa có bản mới – đang tải lại…', 3000); setTimeout(() => location.reload(), 600); return true;
+}
+addEventListener('vite:preloadError', e => { if (staleChunk(e.payload || { message: 'dynamically imported module' })) e.preventDefault(); });
+addEventListener('unhandledrejection', e => { if (staleChunk(e.reason)) e.preventDefault(); });
 function loadPtn() {
   return PTP ||= import('./ptn.js').then(m => {
     ({ initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff, initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData, initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData, initPtnReport, initPtnHome, renderPtnHome, ptnHomeClick, initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } = m); eqLocName = m.locName; PT = m;
     ptnBoot(); applyStaffTab(); taskBadge();
     if (['staff', 'equip', 'tasks', 'samples', 'pay', 'ptnhome', 'catalog'].includes(tab)) render();
     return m;
-  }).catch(e => { PTP = null; toast('Không tải được phần Phòng thí nghiệm – kiểm tra mạng rồi thử lại.', 5000); throw e; });
+  }).catch(e => { PTP = null; if (staleChunk(e)) return new Promise(() => { }); toast('Không tải được phần Phòng thí nghiệm – kiểm tra mạng rồi thử lại.', 5000); throw e; });
 }
 const ptnWait = id => () => { const h = $('#tab-' + id); if (h) h.innerHTML = '<div class="card"><p class="muted">Đang tải phần Phòng thí nghiệm…</p></div>'; loadPtn().catch(() => { }); };
 

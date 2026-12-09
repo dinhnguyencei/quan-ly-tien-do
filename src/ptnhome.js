@@ -78,7 +78,7 @@ export function renderPtnHome() {
       const M = inProj(p.id), roles = {}; M.forEach(s => roles[s.chucVu || 'Khác'] = (roles[s.chucVu || 'Khác'] || 0) + 1);
       return `<div class="ph-proj ${p.id === C.PID() ? 'cur' : ''}">${ring(p.overall, 76, 8)}<div class="ph-pi"><b title="${esc(p.name)}">${esc(C.projShort(p.id))}</b><span class="small muted ph-pn">${esc(p.name)}</span>
         <span class="small">${esc(p.type)} · ${p.n} hạng mục${p.warn ? ` · <b class="tk-late">${p.warn} cảnh báo quá hạn</b>` : ''}</span>
-        ${SD ? `<span class="small"><b>${M.length}</b> nhân sự${M.length ? ': ' + Object.entries(roles).map(([r, n]) => `${n} ${esc(r.toLowerCase())}`).join(', ') : ''}</span>` : ''}
+        ${SD ? `<span class="small"><b>${M.length}</b> nhân sự${M.length ? ': ' + Object.entries(roles).map(([r, n]) => `${n} ${esc(r)}`).join(', ') : ''}</span>` : ''}
         <span class="ph-pa">${p.id === C.PID() ? '<span class="ps-b ps-ok">đang mở</span> <button class="btn xs ghost" data-act="phGo" data-k="summary">Xem tiến độ</button>' : `<button class="btn xs ghost" data-act="phProj" data-id="${esc(p.id)}">Mở dự án</button>`}</span></div></div>`; })()).join('')}</div>`;
   // (3) bố trí nhân sự theo dự án
   const alloc = SD ? (() => {
