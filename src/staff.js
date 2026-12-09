@@ -143,7 +143,7 @@ function certLine(s) {
 function asgCell(s) { return `<b class="ps-where">${esc(projShort(s.duAn) || 'Chưa phân công')}</b>`; }
 // cột "Điều động": đã điều đi → dự án và ngày điều động; chưa điều động → để trống (bấm vào ô để điều động)
 function moveCell(s) {
-  const a = s.duAn ? curAsg(s.id) : null, dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null, ed = can('staff.w') && s.trangThai !== 'left';
+  const a0 = s.duAn ? curAsg(s.id) : null, a = a0?.tuNgay ? a0 : null, dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null, ed = can('staff.w') && s.trangThai !== 'left';
   const info = a ? `<b>${esc(projShort(a.projectId || s.duAn))}</b><div class="ps-dd">từ ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` đến ${C.fmtDate(dk)}` : ''}${n != null && n < 0 ? ` <b class="tk-late">(quá ${-n} ngày)</b>` : n != null && n <= 15 ? ` <b class="ps-t-soon">(còn ${n} ngày)</b>` : ''}</div>` : '';
   return ed ? `<button type="button" class="ps-mv ${a ? '' : 'empty'}" data-act="psMove" data-id="${esc(s.id)}" title="Bấm để điều động ${esc(s.hoTen)}">${info}</button>` : info;
 }
