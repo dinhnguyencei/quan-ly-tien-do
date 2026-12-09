@@ -3,7 +3,7 @@
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
 const CACHE = 'qltd-5.40.0';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/index-C0eQ4xVv.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-BfsOFiiJ.js", "assets/ptn-xXOBlUjo.js", "assets/tab-report-DEOVqyMH.js", "assets/tab-settings-Gay3LdEh.js", "assets/tab-lin-DZWDwUDU.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-Dql8mh2T.js", "assets/model3d-CH1plLL_.js", "assets/tunnel3d-DOypEFKA.js", "assets/cloud-firebase-DQ5a2ClA.js"];
+const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/index-B-XAddZa.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-Ba0mcGHE.js", "assets/ptn-CThf0vlh.js", "assets/tab-report-Ir3VWrL6.js", "assets/tab-settings-BPe5JQ8D.js", "assets/tab-lin-uzYnb6y1.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-K-k8u_KT.js", "assets/model3d-DAMmEsor.js", "assets/tunnel3d-DDUMVzz_.js", "assets/cloud-firebase-CHwhCFfe.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
