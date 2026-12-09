@@ -24,8 +24,8 @@ export function initEquip(ctx) { C = ctx; }
 // ---------------------------------------------------------------- vị trí: dự án (projectId) · PTN chính ('ptn') · trạm ('tram:<tên>')
 const TRAM = ['Quảng Ngãi', 'Gia Lai', 'Khánh Hòa', 'Vĩnh Long', 'Tây Ninh'];
 const projShort = pid => { const p = C.regList().find(x => x.id === pid), n = (p?.name || pid || '').replace(/^Dự án\s*/i, ''); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 24); };
-const locs = () => [['ptn', 'PTN chính'], ...C.regList().map(p => [p.id, projShort(p.id)]), ...TRAM.map(t => ['tram:' + t, 'Trạm ' + t])];
-const locName = v => !v ? '–' : v === 'ptn' ? 'PTN chính' : v.startsWith('tram:') ? 'Trạm ' + v.slice(5) : projShort(v);
+const locs = () => [['ptn', 'Phòng thí nghiệm chính'], ...C.regList().map(p => [p.id, projShort(p.id)]), ...[...new Set([...EQ.list.map(e => e.viTri), ...EQ.tr.map(t => t.to)].filter(v => String(v || '').startsWith('ext:')))].map(v => [v, v.slice(4)]), ...TRAM.map(t => ['tram:' + t, 'Trạm ' + t])];
+const locName = v => !v ? '–' : v === 'ptn' ? 'Phòng thí nghiệm chính' : String(v).startsWith('ext:') ? v.slice(4) : v.startsWith('tram:') ? 'Trạm ' + v.slice(5) : projShort(v);
 function locParse(s) {
   const t = nfc(String(s || '')); if (!t) return '';
   if (/ptn/i.test(t)) return 'ptn';
@@ -63,13 +63,24 @@ async function put(col, o) {
 
 // ---------------------------------------------------------------- hiệu chuẩn
 export function addMonths(d, m) { if (!d || !m) return ''; const [y, mo, da] = d.split('-').map(Number), t = new Date(Date.UTC(y, mo - 1 + +m, 1)); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(da, last)); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); }
+// v5.44: loại thiết bị – Hiệu chuẩn / Kiểm định / Công cụ (không cần hiệu chuẩn). Chưa ghi loại = Hiệu chuẩn.
+export const LOAI_TB = ['Hiệu chuẩn', 'Kiểm định', 'Công cụ'];
+export const loaiTB = e => LOAI_TB.includes(e?.loaiTB) ? e.loaiTB : 'Hiệu chuẩn';
+const isTool = e => loaiTB(e) === 'Công cụ';
+const CK_DEF = 12; // chu kỳ mặc định (tháng) khi chưa nhập
+const ckOf = e => +e?.chuKy || CK_DEF;
+/** hạn hiệu chuẩn / kiểm định tiếp theo = ngày hiệu chuẩn gần nhất + chu kỳ (mặc định 12 tháng) */
+export const nextCal = e => isTool(e) ? '' : e?.ngayHC ? addMonths(e.ngayHC, ckOf(e)) : (e?.ngayHetHan || '');
+const hcWord = e => loaiTB(e) === 'Kiểm định' ? 'kiểm định' : 'hiệu chuẩn';
 export function calStatus(e) {
   if (e.tinhTrang === 'Thanh lý') return 'na';
+  if (isTool(e)) return 'tool';
+  e = { ...e, ngayHetHan: nextCal(e) };
   if (!e.ngayHetHan) return 'unknown';
   const d = daysTo(e.ngayHetHan); return d < 0 ? 'expired' : d <= CAL_T() ? 'soon' : 'ok';
 }
-const CS = { ok: ['ok', 'Còn hạn'], soon: ['soon', 'Sắp hết hạn'], expired: ['exp', 'Hết hạn HC'], unknown: ['unk', 'Chưa có HC'], na: ['na', 'Thanh lý'] };
-const badge = st => `<span class="ps-b ps-${CS[st][0]}">${CS[st][1]}</span>`;
+const CS = { ok: ['ok', 'Đã hiệu chuẩn – còn hạn'], soon: ['soon', 'Sắp đến hạn'], expired: ['exp', 'Quá hạn'], unknown: ['unk', 'Chưa hiệu chuẩn'], na: ['na', 'Thanh lý'], tool: ['tool', 'Không cần hiệu chuẩn'] };
+const badge = (st, e) => `<span class="ps-b ps-${CS[st][0]}">${e && st === 'ok' && loaiTB(e) === 'Kiểm định' ? 'Đã kiểm định – còn hạn' : e && st === 'unknown' && loaiTB(e) === 'Kiểm định' ? 'Chưa kiểm định' : CS[st][1]}</span>`;
 const TTC = { 'Đang sử dụng': 'ok', 'Hỏng': 'exp', 'Đang sửa': 'soon', 'Chờ hiệu chuẩn': 'soon', 'Thanh lý': 'unk' };
 const ttBadge = t => `<span class="ps-b ps-${TTC[t] || 'unk'}">${esc(t || '–')}</span>`;
 const transitOf = e => EQ.tr.find(t => t.status === 'transit' && (t.items || []).some(i => i.maTB === e.id));
@@ -77,7 +88,7 @@ export function equipWarnings() {
   const out = [];
   for (const e of EQ.list) {
     const st = calStatus(e);
-    if (st === 'expired' || st === 'soon') out.push({ kind: 'cal', id: e.id, proj: e.viTri || '', due: e.ngayHetHan, days: daysTo(e.ngayHetHan), level: st === 'expired' ? 'late' : 'soon', text: `${e.id} ${e.ten}: ${st === 'expired' ? 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) : 'hết hạn hiệu chuẩn ' + C.fmtDate(e.ngayHetHan) + ` (còn ${daysTo(e.ngayHetHan)} ngày)`} · ${locName(e.viTri)}` });
+    const nx = nextCal(e); if (st === 'expired' || st === 'soon') out.push({ kind: 'cal', id: e.id, proj: e.viTri || '', due: nx, days: daysTo(nx), level: st === 'expired' ? 'late' : 'soon', text: `${e.id} ${e.ten}: ${st === 'expired' ? 'quá hạn ' + hcWord(e) + ' ' + C.fmtDate(nx) : 'đến hạn ' + hcWord(e) + ' ' + C.fmtDate(nx) + ` (còn ${daysTo(nx)} ngày)`} · ${locName(e.viTri)}` });
     if (e.tinhTrang === 'Hỏng') out.push({ kind: 'broken', id: e.id, proj: e.viTri || '', level: 'late', text: `${e.id} ${e.ten}: đang hỏng, chưa xử lý · ${locName(e.viTri)}` });
   }
   for (const t of EQ.tr) if (t.status === 'transit') out.push({ kind: 'transfer', id: t.soPhieu, proj: t.to, due: t.ngay, level: daysTo(t.ngay) < -3 ? 'late' : 'soon', text: `Phiếu ${t.soPhieu}: ${t.items.length} thiết bị → ${locName(t.to)} chưa xác nhận nhận (gửi ${C.fmtDate(t.ngay)})` });
@@ -92,15 +103,16 @@ export function renderEquip() {
   load();
   if (!EQ.loaded) { host.innerHTML = `<div class="card"><p class="muted">${EQ.err ? 'Không đọc được dữ liệu thiết bị: ' + esc(EQ.err) : 'Đang tải dữ liệu thiết bị…'}</p></div>`; return; }
   const act = EQ.list.filter(e => e.tinhTrang !== 'Thanh lý');
-  const L = EQ.list.filter(e => (!EQ.loc || (e.viTri || '') === EQ.loc) && (!EQ.st || e.tinhTrang === EQ.st) && (!EQ.cs || calStatus(e) === EQ.cs || (EQ.cs === 'warn' && ['expired', 'soon', 'unknown'].includes(calStatus(e))))
+  const L = EQ.list.filter(e => (!EQ.loai || loaiTB(e) === EQ.loai) && (!EQ.loc || (e.viTri || '') === EQ.loc) && (!EQ.st || e.tinhTrang === EQ.st) && (!EQ.cs || calStatus(e) === EQ.cs || (EQ.cs === 'warn' && ['expired', 'soon', 'unknown'].includes(calStatus(e))))
     && (!EQ.q || `${e.id} ${e.ten} ${e.model} ${e.serial} ${e.hang}`.toLowerCase().includes(EQ.q.toLowerCase()))).sort((a, b) => a.id.localeCompare(b.id, 'vi', { numeric: true }));
   const n = k => act.filter(e => calStatus(e) === k).length, pend = EQ.tr.filter(t => t.status === 'transit').length;
   host.innerHTML = `
   <div class="kpis">
     <div class="kpi"><b>${act.length}</b><span>thiết bị (không tính thanh lý)</span></div>
-    <div class="kpi ${n('expired') ? 'bad' : ''}"><b>${n('expired')}</b><span>hết hạn hiệu chuẩn</span></div>
+    <div class="kpi ${n('expired') ? 'bad' : ''}"><b>${n('expired')}</b><span>quá hạn hiệu chuẩn / kiểm định</span></div>
     <div class="kpi ${n('soon') ? 'warn' : ''}"><b>${n('soon')}</b><span>sắp hết hạn (≤ ${CAL_T()} ngày)</span></div>
-    <div class="kpi"><b>${n('unknown')}</b><span>chưa có hiệu chuẩn</span></div>
+    <div class="kpi"><b>${n('unknown')}</b><span>chưa hiệu chuẩn</span></div>
+    <div class="kpi"><b>${n('tool')}</b><span>công cụ không cần hiệu chuẩn</span></div>
     <div class="kpi ${act.filter(e => e.tinhTrang === 'Hỏng').length ? 'bad' : ''}"><b>${act.filter(e => e.tinhTrang === 'Hỏng' || e.tinhTrang === 'Đang sửa').length}</b><span>hỏng / đang sửa</span></div>
     <div class="kpi ${pend ? 'warn' : ''}"><b>${pend}</b><span>phiếu điều chuyển chờ nhận</span></div>
   </div>
@@ -116,29 +128,42 @@ function listHTML(L) {
     <input type="search" id="eqQ" placeholder="Tìm mã, tên, model, serial…" value="${esc(EQ.q)}">
     <select id="eqLoc"><option value="">Mọi vị trí</option>${locs().map(([v, n]) => `<option value="${esc(v)}" ${EQ.loc === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     <select id="eqSt"><option value="">Mọi tình trạng</option>${TT.map(t => `<option ${EQ.st === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <select id="eqCs"><option value="">Mọi trạng thái hiệu chuẩn</option><option value="warn" ${EQ.cs === 'warn' ? 'selected' : ''}>Cần chú ý</option>${['ok', 'soon', 'expired', 'unknown'].map(k => `<option value="${k}" ${EQ.cs === k ? 'selected' : ''}>${CS[k][1]}</option>`).join('')}</select>
-    ${EQ.sel.size ? `<b>${EQ.sel.size} đã chọn</b><button class="btn sm" data-act="eqTransfer">🚚 Lập phiếu điều chuyển</button><button class="btn sm ghost" data-act="eqQR">▦ In tem QR</button><button class="btn sm ghost" data-act="eqSelNone">Bỏ chọn</button>` : '<span class="muted small">Tích ô ☐ để chọn nhiều thiết bị → điều chuyển / in tem QR.</span>'}
+    <select id="eqCs"><option value="">Mọi trạng thái hiệu chuẩn</option><option value="warn" ${EQ.cs === 'warn' ? 'selected' : ''}>Cần chú ý</option>${['ok', 'soon', 'expired', 'unknown', 'tool'].map(k => `<option value="${k}" ${EQ.cs === k ? 'selected' : ''}>${CS[k][1]}</option>`).join('')}</select>
+    <select id="eqLoai"><option value="">Mọi loại thiết bị</option>${LOAI_TB.map(t => `<option ${EQ.loai === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    ${EQ.sel.size ? `<b>${EQ.sel.size} đã chọn</b><button class="btn sm" data-act="eqTransfer">Điều chuyển các thiết bị đã chọn</button><button class="btn sm ghost" data-act="eqQR">▦ In tem QR</button><button class="btn sm ghost" data-act="eqSelNone">Bỏ chọn</button>` : '<span class="muted small">Tích ô ☐ để chọn nhiều thiết bị → điều chuyển / in tem QR.</span>'}
   </div>
-  <div class="tbl-wrap"><table class="grid compact"><thead><tr><th><input type="checkbox" data-act="eqSelAll" ${L.length && L.every(e => EQ.sel.has(e.id)) ? 'checked' : ''}></th><th>Mã</th><th>Tên thiết bị</th><th>Model / serial</th><th>Vị trí</th><th>Phụ trách</th><th>Hiệu chuẩn đến</th><th>Trạng thái HC</th><th>Tình trạng</th></tr></thead><tbody>
-  ${L.map(e => { const tr = transitOf(e), pt = staffData().list.find(s => s.id === e.nguoiPT); return `<tr class="${e.tinhTrang === 'Thanh lý' ? 'ps-left' : ''}"><td><input type="checkbox" data-eqsel="${esc(e.id)}" ${EQ.sel.has(e.id) ? 'checked' : ''}></td><td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}"><b>${esc(e.id)}</b></a></td><td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}">${esc(e.ten)}</a></td><td class="small">${esc([e.model, e.serial].filter(Boolean).join(' · '))}</td>
-    <td>${esc(locName(e.viTri))}${tr ? `<br><span class="ps-b ps-soon">🚚 → ${esc(locName(tr.to))}</span>` : ''}</td><td class="small">${esc(pt ? pt.hoTen : e.nguoiPT || '')}</td><td class="nowrap">${C.fmtDate(e.ngayHetHan) || '–'}</td><td>${badge(calStatus(e))}</td><td>${ttBadge(e.tinhTrang)}</td></tr>`; }).join('') || `<tr><td colspan="9" class="muted center">Chưa có thiết bị – bấm "⬇ File mẫu" để điền danh sách rồi "📥 Nhập Excel", hoặc "＋ Thêm thiết bị".</td></tr>`}</tbody></table></div>
-  <p class="tiny muted">Ngày hết hạn = ngày hiệu chuẩn gần nhất + chu kỳ. Cảnh báo trước ${CAL_T()} ngày (Cài đặt → Cảnh báo).</p>`;
+  <div class="tbl-wrap eq-tbl"><table class="grid compact"><thead><tr><th><input type="checkbox" data-act="eqSelAll" ${L.length && L.every(e => EQ.sel.has(e.id)) ? 'checked' : ''}></th><th>Mã</th><th>Tên thiết bị</th><th>Loại</th><th>Vị trí</th><th>Điều chuyển</th><th>Ngày hiệu chuẩn / kiểm định</th><th>Hiệu chuẩn tiếp theo</th><th>Trạng thái</th><th>Tình trạng</th></tr></thead><tbody>
+  ${L.map(e => { const st = calStatus(e), nx = nextCal(e), d = nx ? daysTo(nx) : null; return `<tr class="${e.tinhTrang === 'Thanh lý' ? 'ps-left' : ''}"><td><input type="checkbox" data-eqsel="${esc(e.id)}" ${EQ.sel.has(e.id) ? 'checked' : ''}></td><td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}"><b>${esc(e.id)}</b></a></td>
+    <td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}">${esc(e.ten)}</a>${e.model || e.serial ? `<div class="ps-dd">${esc([e.model, e.serial].filter(Boolean).join(' · '))}</div>` : ''}</td>
+    <td class="small">${esc(loaiTB(e))}</td><td class="small">${esc(locName(e.viTri))}</td><td>${trCell(e)}</td>
+    <td class="nowrap">${isTool(e) ? '<span class="muted">–</span>' : C.fmtDate(e.ngayHC) || '<span class="muted">chưa nhập</span>'}${!isTool(e) && e.ngayHC ? `<div class="ps-dd">chu kỳ ${ckOf(e)} tháng${e.chuKy ? '' : ' (mặc định)'}</div>` : ''}</td>
+    <td class="nowrap">${nx ? `<b class="${st === 'expired' ? 'tk-late' : st === 'soon' ? 'ps-t-soon' : ''}">${C.fmtDate(nx)}</b><div class="ps-dd">${d < 0 ? 'quá ' + -d + ' ngày' : 'còn ' + d + ' ngày'}</div>` : '<span class="muted">–</span>'}</td>
+    <td>${badge(st, e)}</td><td>${ttBadge(e.tinhTrang)}</td></tr>`; }).join('') || `<tr><td colspan="10" class="muted center">Chưa có thiết bị – bấm "Tải file mẫu" để điền danh sách rồi "Nhập Excel", hoặc "Thêm thiết bị".</td></tr>`}
+  </tbody></table></div>
+  <p class="tiny muted">Hiệu chuẩn tiếp theo = ngày hiệu chuẩn (kiểm định) gần nhất + chu kỳ; chưa nhập chu kỳ thì tính 12 tháng. Công cụ không cần hiệu chuẩn thì không cảnh báo. Cảnh báo trước ${CAL_T()} ngày (Cài đặt → Cảnh báo).</p>`;
+}
+// cột "Điều chuyển": thiết bị đã điều chuyển → nơi đến và ngày; chưa điều chuyển → trống (bấm vào ô để điều chuyển)
+const lastTr = e => EQ.tr.filter(t => (t.items || []).some(i => i.maTB === e.id)).sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''))[0];
+function trCell(e) {
+  const t = lastTr(e), ed = canEd() && e.tinhTrang !== 'Thanh lý';
+  const info = t ? `<b>${esc(locName(t.to))}</b><div class="ps-dd">${t.status === 'transit' ? 'đang chuyển · gửi ' : 'từ '}${C.fmtDate(t.ngay)}</div>` : '';
+  return ed ? `<button type="button" class="ps-mv ${t ? '' : 'empty eq-mv'}" data-act="eqMove" data-id="${esc(e.id)}" title="Bấm để điều chuyển ${esc(e.id)}">${info}</button>` : info;
 }
 function transfersHTML() {
   const L = [...EQ.tr].sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''));
   return `<div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Số phiếu</th><th>Ngày</th><th>Thiết bị</th><th>Từ → Đến</th><th>Người giao</th><th>Người nhận</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead><tbody>
   ${L.map(t => `<tr><td><b>${esc(t.soPhieu)}</b></td><td>${C.fmtDate(t.ngay)}</td><td class="small">${t.items.map(i => esc(i.maTB)).join(', ')}</td><td class="small">${esc([...new Set(t.items.map(i => locName(i.from)))].join(', '))} → <b>${esc(locName(t.to))}</b></td><td class="small">${esc(t.nguoiGiao)}</td><td class="small">${esc(t.nguoiNhan)}</td><td class="small">${esc(t.lyDo)}</td>
     <td>${t.status === 'received' ? `<span class="ps-b ps-ok">Đã nhận ${C.fmtDate(t.ngayNhan)}</span>` : '<span class="ps-b ps-soon">Đang vận chuyển</span>'}</td>
-    <td class="nowrap">${t.status === 'transit' && canEd() ? `<button class="btn xs" data-act="eqRecv" data-id="${esc(t.id)}">✔ Xác nhận đã nhận</button> ` : ''}<button class="btn xs ghost" data-act="eqPrintTr" data-id="${esc(t.id)}">🖨 Phiếu</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có phiếu điều chuyển. Ở Danh sách, tích chọn thiết bị → "🚚 Lập phiếu điều chuyển".</td></tr>'}</tbody></table></div>`;
+    <td class="nowrap">${t.status === 'transit' && canEd() ? `<button class="btn xs" data-act="eqRecv" data-id="${esc(t.id)}">✔ Xác nhận đã nhận</button> ` : ''}<button class="btn xs ghost" data-act="eqPrintTr" data-id="${esc(t.id)}">🖨 Phiếu</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có phiếu điều chuyển. Ở Danh sách, tích chọn thiết bị → "Điều chuyển các thiết bị đã chọn".</td></tr>'}</tbody></table></div>`;
 }
 function calendarHTML() {
   const [y, m] = (EQ.month || today().slice(0, 7)).split('-').map(Number), first = new Date(Date.UTC(y, m - 1, 1)), days = new Date(Date.UTC(y, m, 0)).getUTCDate(), off = (first.getUTCDay() + 6) % 7;
   const key = d => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  const ev = {}; for (const e of EQ.list) if (e.ngayHetHan && e.tinhTrang !== 'Thanh lý') (ev[e.ngayHetHan] ||= []).push(e);
+  const ev = {}; for (const e of EQ.list) { const nx = nextCal(e); if (nx && e.tinhTrang !== 'Thanh lý') (ev[nx] ||= []).push(e); }
   const cells = []; for (let i = 0; i < off; i++) cells.push('<div class="cal-d na"></div>');
   for (let d = 1; d <= days; d++) { const k = key(d), E = ev[k] || []; cells.push(`<div class="cal-d ${k === today() ? 'today' : ''}"><span>${d}</span>${E.map(e => `<a href="#" data-act="eqOpen" data-id="${esc(e.id)}" class="cal-e ps-${CS[calStatus(e)][0]}">${esc(e.id)}</a>`).join('')}</div>`); }
   const mon = n => { const t = new Date(Date.UTC(y, m - 1 + n, 1)); return t.toISOString().slice(0, 7); };
-  const up = EQ.list.filter(e => e.ngayHetHan && e.tinhTrang !== 'Thanh lý' && daysTo(e.ngayHetHan) <= 90).sort((a, b) => a.ngayHetHan.localeCompare(b.ngayHetHan));
+  const up = EQ.list.filter(e => nextCal(e) && e.tinhTrang !== 'Thanh lý' && daysTo(nextCal(e)) <= 90).map(e => ({ ...e, ngayHetHan: nextCal(e) })).sort((a, b) => a.ngayHetHan.localeCompare(b.ngayHetHan));
   return `<div class="cal-h"><button class="btn sm ghost" data-act="eqMonth" data-k="${mon(-1)}">◀</button><b>Tháng ${m}/${y} – ngày hết hạn hiệu chuẩn</b><button class="btn sm ghost" data-act="eqMonth" data-k="${mon(1)}">▶</button><button class="btn sm ghost" data-act="eqMonth" data-k="${today().slice(0, 7)}">Tháng này</button></div>
   <div class="cal">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<div class="cal-w">${x}</div>`).join('')}${cells.join('')}</div>
   <h4>Hết hạn trong 90 ngày tới / đã quá hạn (${up.length})</h4><table class="grid compact"><tbody>${up.map(e => `<tr><td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}"><b>${esc(e.id)}</b></a> ${esc(e.ten)}</td><td>${esc(locName(e.viTri))}</td><td>${C.fmtDate(e.ngayHetHan)}</td><td>${badge(calStatus(e))}</td></tr>`).join('') || '<tr><td class="muted">Không có.</td></tr>'}</tbody></table>`;
@@ -162,14 +187,16 @@ function openEquip(id, isNew = false) {
   <div class="imp-prev ps-prof">
     <div class="eq-top"><div class="row3">
       ${F('id', 'Mã thiết bị *', 'text', isNew ? '' : 'disabled')}${F('ten', 'Tên thiết bị *')}${F('model', 'Model')}${F('serial', 'Số serial')}${F('hang', 'Hãng sản xuất')}${F('nuoc', 'Nước sản xuất')}${F('namSD', 'Năm đưa vào sử dụng', 'number')}${F('phamVi', 'Phạm vi đo')}${F('doChinhXac', 'Độ chính xác')}
+      <label>Loại thiết bị<select data-ef="loaiTB">${LOAI_TB.map(t => `<option value="${t}" ${loaiTB(e) === t ? 'selected' : ''}>${t}${t === 'Công cụ' ? ' (không cần hiệu chuẩn)' : ''}</option>`).join('')}</select></label>
       <label>Tình trạng<select data-ef="tinhTrang">${TT.map(t => `<option ${e.tinhTrang === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Vị trí hiện tại<select data-ef="viTri" ${isNew ? '' : 'disabled title="Đổi bằng phiếu điều chuyển"'}>${locs().map(([v, n]) => `<option value="${esc(v)}" ${e.viTri === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <label>Người phụ trách<select data-ef="nguoiPT"><option value="">–</option>${staffOpts.map(s => `<option value="${esc(s.id)}" ${e.nguoiPT === s.id ? 'selected' : ''}>${esc(s.hoTen)} (${esc(s.id)})</option>`).join('')}</select></label>
     </div>${isNew ? '' : `<div class="eq-qr">${qrSVG(e.id, 3)}<span class="tiny muted">Quét để mở lý lịch</span></div>`}</div>
     <label class="full">Chỉ tiêu liên quan (STT, cách nhau dấu ;)<input data-ef="chiTieu" value="${esc((e.chiTieu || []).join('; '))}" placeholder="VD 22; 23; 26"></label>
     <label class="full">Ghi chú<input data-ef="ghiChu" value="${esc(e.ghiChu || '')}"></label>
-    <h4>Hiệu chuẩn hiện hành</h4>
-    <div class="row3">${F('donViHC', 'Đơn vị hiệu chuẩn')}${F('soGCN', 'Số giấy chứng nhận')}${F('ngayHC', 'Ngày hiệu chuẩn', 'date')}${F('chuKy', 'Chu kỳ (tháng)', 'number', 'min="1" max="120"')}<label>Hết hạn (tự tính)<input id="eqExp" value="${C.fmtDate(addMonths(e.ngayHC, e.chuKy)) || '–'}" disabled></label><label>Trạng thái<span>${badge(calStatus({ ...e, ngayHetHan: addMonths(e.ngayHC, e.chuKy) }))}</span></label></div>
+    <div id="eqHcBox" ${isTool(e) ? 'hidden' : ''}><h4>Hiệu chuẩn / kiểm định hiện hành</h4>
+    <div class="row3">${F('donViHC', 'Đơn vị hiệu chuẩn / kiểm định')}${F('soGCN', 'Số giấy chứng nhận')}${F('ngayHC', 'Ngày hiệu chuẩn / kiểm định', 'date')}${F('chuKy', 'Chu kỳ (tháng) – để trống = 12', 'number', 'min="1" max="120" placeholder="12"')}<label>Hiệu chuẩn tiếp theo (tự tính)<input id="eqExp" value="${C.fmtDate(nextCal(e)) || '–'}" disabled></label><label>Trạng thái<span id="eqStB">${badge(calStatus(e), e)}</span></label></div></div>
+    <p class="small muted" id="eqToolNote" ${isTool(e) ? '' : 'hidden'}>Công cụ không cần hiệu chuẩn – không theo dõi hạn và không cảnh báo.</p>
     ${isNew ? '' : `<h4>Lịch sử hiệu chuẩn / bảo trì / sửa chữa</h4>
     ${ed ? `<div class="row3 eq-cal"><label>Loại<select id="cLoai">${['Hiệu chuẩn', 'Kiểm định', 'Bảo trì', 'Sửa chữa'].map(x => `<option>${x}</option>`).join('')}</select></label><label>Ngày<input type="date" id="cNgay" value="${today()}"></label><label>Đơn vị<input id="cDv" value="${esc(e.donViHC || '')}"></label><label>Số GCN / biên bản<input id="cSo"></label><label>Chu kỳ (tháng)<input type="number" id="cCk" value="${esc(e.chuKy || 12)}"></label><label>Kết quả / nội dung<input id="cKq" placeholder="Đạt, thay cảm biến…"></label></div><div class="btns"><button class="btn sm" id="cAdd">＋ Ghi nhận</button><span class="tiny muted">Hiệu chuẩn / kiểm định tự cập nhật ngày hết hạn của thiết bị.</span></div>` : ''}
     <table class="grid compact"><thead><tr><th>Ngày</th><th>Loại</th><th>Đơn vị</th><th>Số GCN</th><th>Hết hạn</th><th>Kết quả</th></tr></thead><tbody>${cals.map(c => `<tr><td>${C.fmtDate(c.ngay)}</td><td>${esc(c.loai)}</td><td>${esc(c.donVi)}</td><td>${esc(c.soGCN)}</td><td>${C.fmtDate(c.ngayHetHan) || '–'}</td><td>${esc(c.ketQua)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có.</td></tr>'}</tbody></table>
@@ -177,8 +204,9 @@ function openEquip(id, isNew = false) {
     <div class="btns">${ed ? '<button class="btn ok" id="eqSave">💾 Lưu</button>' : ''}${isNew ? '' : `<button class="btn ghost" data-act="eqQROne" data-id="${esc(e.id)}">▦ In tem QR</button>`}</div>
   </div>`;
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
-  const read = () => { dlg.querySelectorAll('[data-ef]').forEach(el => { const k = el.dataset.ef; let v = el.value.trim(); if (k === 'chiTieu') v = v.split(/[;,\s]+/).map(Number).filter(x => x > 0); else if (k === 'chuKy' || k === 'namSD') v = v ? +v : null; e[k] = v; }); e.id = (e.id || '').toUpperCase(); e.ngayHetHan = addMonths(e.ngayHC, e.chuKy) || ''; };
-  dlg.querySelectorAll('[data-ef="ngayHC"],[data-ef="chuKy"]').forEach(el => el.oninput = () => { read(); C.$('#eqExp').value = C.fmtDate(e.ngayHetHan) || '–'; });
+  const read = () => { dlg.querySelectorAll('[data-ef]').forEach(el => { const k = el.dataset.ef; let v = el.value.trim(); if (k === 'chiTieu') v = v.split(/[;,\s]+/).map(Number).filter(x => x > 0); else if (k === 'chuKy' || k === 'namSD') v = v ? +v : null; e[k] = v; }); e.id = (e.id || '').toUpperCase(); e.ngayHetHan = nextCal(e) || ''; };
+  const upd = () => { read(); C.$('#eqExp').value = C.fmtDate(nextCal(e)) || '–'; C.$('#eqStB').innerHTML = badge(calStatus(e), e); C.$('#eqHcBox').hidden = isTool(e); C.$('#eqToolNote').hidden = !isTool(e); };
+  dlg.querySelectorAll('[data-ef="ngayHC"],[data-ef="chuKy"],[data-ef="loaiTB"]').forEach(el => el.oninput = el.onchange = upd);
   const sv = C.$('#eqSave'); if (sv) sv.onclick = async () => {
     read();
     if (!/^[A-Z0-9][A-Z0-9\-_.]*$/.test(e.id)) { C.toast('Mã thiết bị chỉ gồm chữ, số, dấu - (VD TB-001).'); return; }
@@ -188,7 +216,7 @@ function openEquip(id, isNew = false) {
   };
   const ca = C.$('#cAdd'); if (ca) ca.onclick = async () => {
     read();
-    const c = { id: uid(), maTB: e.id, loai: C.$('#cLoai').value, ngay: C.$('#cNgay').value, donVi: C.$('#cDv').value.trim(), soGCN: C.$('#cSo').value.trim(), chuKy: +C.$('#cCk').value || null, ketQua: C.$('#cKq').value.trim() };
+    const c = { id: uid(), maTB: e.id, loai: C.$('#cLoai').value, ngay: C.$('#cNgay').value, donVi: C.$('#cDv').value.trim(), soGCN: C.$('#cSo').value.trim(), chuKy: +C.$('#cCk').value || CK_DEF, ketQua: C.$('#cKq').value.trim() };
     if (!c.ngay) { C.toast('Chọn ngày.'); return; }
     if (/Hiệu chuẩn|Kiểm định/.test(c.loai)) { c.ngayHetHan = addMonths(c.ngay, c.chuKy); Object.assign(e, { ngayHC: c.ngay, chuKy: c.chuKy, donViHC: c.donVi || e.donViHC, soGCN: c.soGCN || e.soGCN, ngayHetHan: c.ngayHetHan }); if (e.tinhTrang === 'Chờ hiệu chuẩn') e.tinhTrang = 'Đang sử dụng'; }
     if (c.loai === 'Sửa chữa' && e.tinhTrang !== 'Thanh lý' && /xong|đạt|ok/i.test(c.ketQua)) e.tinhTrang = 'Đang sử dụng';
@@ -199,6 +227,12 @@ function openEquip(id, isNew = false) {
 
 // ---------------------------------------------------------------- điều chuyển
 function nextNo() { const y = today().slice(0, 4), n = EQ.tr.filter(t => (t.soPhieu || '').includes('-' + y + '-')).length + 1; return `ĐC-${y}-${String(n).padStart(3, '0')}`; }
+// nơi đến: khớp tên nơi có sẵn, nếu không thì là dự án mới (lưu 'ext:<tên>')
+function locOf(txt) {
+  const t = nfc(txt || ''); if (!t) return '';
+  const k = t.toLowerCase(), hit = locs().find(([v, n]) => n.toLowerCase() === k || v.toLowerCase() === k);
+  return hit ? hit[0] : (locParse(t) || 'ext:' + t.replace(/\s+/g, ' '));
+}
 function transferDialog(ids) {
   const items = ids.map(i => EQ.list.find(e => e.id === i)).filter(Boolean);
   const busy = items.filter(transitOf); if (busy.length) { C.toast(`${busy.map(e => e.id).join(', ')} đang trên phiếu điều chuyển chưa nhận.`, 5000); return; }
@@ -206,14 +240,18 @@ function transferDialog(ids) {
   const dlg = C.$('#dlgHelp');
   dlg.innerHTML = `<div class="dlg-h"><h3>🚚 Phiếu điều chuyển ${nextNo()}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
     <table class="grid compact"><thead><tr><th>Mã</th><th>Tên thiết bị</th><th>Từ</th><th>Trạng thái HC</th></tr></thead><tbody>${items.map(e => `<tr><td><b>${esc(e.id)}</b></td><td>${esc(e.ten)}</td><td>${esc(locName(e.viTri))}</td><td>${badge(calStatus(e))}</td></tr>`).join('')}</tbody></table>
-    <div class="row3"><label>Đến<select id="trTo">${locs().map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select></label><label>Ngày giao<input type="date" id="trNgay" value="${today()}"></label><label>Người giao<input id="trGiao" list="trStaff"></label><label>Người nhận<input id="trNhan" list="trStaff"></label></div><datalist id="trStaff">${staffOpts}</datalist>
+    <div class="row3"><label>Chuyển đến dự án / nơi<input id="trTo" list="trToL" placeholder="Chọn nơi có sẵn hoặc gõ tên dự án mới" autocomplete="off"><datalist id="trToL">${locs().map(([, n]) => `<option value="${esc(n)}">`).join('')}</datalist></label><label>Ngày giao<input type="date" id="trNgay" value="${today()}"></label><label>Người giao<input id="trGiao" list="trStaff"></label><label>Người nhận<input id="trNhan" list="trStaff"></label></div><datalist id="trStaff">${staffOpts}</datalist>
     <label class="full">Lý do<input id="trLyDo" placeholder="VD: phục vụ thí nghiệm cọc khoan nhồi cầu Sông Ba"></label>
-    <div class="btns"><button class="btn ok" id="trGo">✔ Tạo phiếu (Đang vận chuyển)</button><span class="tiny muted">Vị trí thiết bị chỉ đổi khi người nhận bấm "Xác nhận đã nhận".</span></div></div>`;
+    <label class="chk"><input type="checkbox" id="trDone" checked> Đã giao đến nơi – cập nhật vị trí ngay (bỏ tích nếu còn đang vận chuyển, chờ người nhận xác nhận)</label>
+    <div class="btns"><button class="btn ok" id="trGo">Ghi điều chuyển</button></div></div>`;
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   C.$('#trGo').onclick = async () => {
-    const to = C.$('#trTo').value; if (items.every(e => e.viTri === to)) { C.toast('Thiết bị đã ở vị trí này.'); return; }
-    const t = { id: uid(), soPhieu: nextNo(), ngay: C.$('#trNgay').value || today(), to, nguoiGiao: C.$('#trGiao').value.trim(), nguoiNhan: C.$('#trNhan').value.trim(), lyDo: C.$('#trLyDo').value.trim(), items: items.map(e => ({ maTB: e.id, ten: e.ten, from: e.viTri || '' })), status: 'transit', by: (C.ME() || {}).email || 'local' };
-    await put('equipmentTransfers', t); EQ.sel.clear(); dlg.close(); EQ.view = 'transfers'; C.rerender('equip'); C.toast(`Đã tạo phiếu ${t.soPhieu}`); printTransfer(t);
+    const to = locOf(C.$('#trTo').value); if (!to) { C.toast('Chọn hoặc gõ nơi chuyển đến.'); return; } if (items.every(e => e.viTri === to)) { C.toast('Thiết bị đã ở vị trí này.'); return; }
+    const done = C.$('#trDone').checked;
+    const t = { id: uid(), soPhieu: nextNo(), ngay: C.$('#trNgay').value || today(), to, nguoiGiao: C.$('#trGiao').value.trim(), nguoiNhan: C.$('#trNhan').value.trim(), lyDo: C.$('#trLyDo').value.trim(), items: items.map(e => ({ maTB: e.id, ten: e.ten, from: e.viTri || '' })), status: done ? 'received' : 'transit', by: (C.ME() || {}).email || 'local' };
+    if (done) { t.ngayNhan = t.ngay; t.xacNhanBoi = t.by; }
+    await put('equipmentTransfers', t); if (done) for (const e of items) await put('equipment', { ...e, viTri: to });
+    EQ.sel.clear(); dlg.close(); C.rerender('equip'); C.toast(`Đã ghi điều chuyển ${t.soPhieu}: ${items.length} thiết bị → ${locName(to)}`);
   };
   dlg.showModal();
 }
@@ -247,7 +285,7 @@ function printQR(ids) {
 export function equipDeepLink() { const id = new URLSearchParams(location.search).get('tb'); if (!id) return false; load(); const go = () => { if (!EQ.loaded) return setTimeout(go, 400); openEquip(id); }; go(); return true; }
 
 // ---------------------------------------------------------------- nhập Excel thiết bị (xem trước + báo lỗi từng dòng)
-const HMAP = [['id', /mã thiết bị/i], ['ten', /tên thiết bị/i], ['model', /^model/i], ['serial', /serial/i], ['hang', /hãng/i], ['nuoc', /nước/i], ['namSD', /năm/i], ['phamVi', /phạm vi/i], ['doChinhXac', /chính xác/i], ['donViHC', /đơn vị hiệu chuẩn/i], ['soGCN', /giấy chứng nhận/i], ['ngayHC', /ngày hiệu chuẩn/i], ['chuKy', /chu kỳ/i], ['tinhTrang', /tình trạng/i], ['viTri', /vị trí/i], ['nguoiPT', /phụ trách/i], ['chiTieu', /chỉ tiêu/i], ['ghiChu', /ghi chú/i]];
+const HMAP = [['loaiTB', /^loại/i], ['id', /mã thiết bị/i], ['ten', /tên thiết bị/i], ['model', /^model/i], ['serial', /serial/i], ['hang', /hãng/i], ['nuoc', /nước/i], ['namSD', /năm/i], ['phamVi', /phạm vi/i], ['doChinhXac', /chính xác/i], ['donViHC', /đơn vị hiệu chuẩn/i], ['soGCN', /giấy chứng nhận/i], ['ngayHC', /ngày hiệu chuẩn/i], ['chuKy', /chu kỳ/i], ['tinhTrang', /tình trạng/i], ['viTri', /vị trí/i], ['nguoiPT', /phụ trách/i], ['chiTieu', /chỉ tiêu/i], ['ghiChu', /ghi chú/i]];
 const xlDate = v => { if (v === '' || v == null) return ''; if (typeof v === 'number') return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10); const m = String(v).match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; const n = String(v).match(/(\d{4})-(\d{2})-(\d{2})/); return n ? n[0] : null; };
 function importExcel() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx';
@@ -264,7 +302,8 @@ function importExcel() {
       const e = { id: g('id').toUpperCase(), ten: g('ten'), model: g('model'), serial: g('serial'), hang: g('hang'), nuoc: g('nuoc'), namSD: g('namSD') ? +g('namSD') || null : null, phamVi: g('phamVi'), doChinhXac: g('doChinhXac'), donViHC: g('donViHC'), soGCN: g('soGCN'), chuKy: g('chuKy') ? +g('chuKy') : null, tinhTrang: g('tinhTrang') || 'Đang sử dụng', nguoiPT: g('nguoiPT').toUpperCase(), chiTieu: g('chiTieu').split(/[;,\s]+/).map(Number).filter(x => x > 0), ghiChu: g('ghiChu') };
       if (/dòng ví dụ/i.test(e.ghiChu) && e.id === 'TB-001') return;
       const dh = map.ngayHC == null ? '' : xlDate(r[map.ngayHC]); if (dh === null) errs.push('ngày hiệu chuẩn sai'); else e.ngayHC = dh;
-      e.ngayHetHan = addMonths(e.ngayHC, e.chuKy);
+      { const l = g('loaiTB'); e.loaiTB = /công cụ|không cần/i.test(l) ? 'Công cụ' : /kiểm định/i.test(l) ? 'Kiểm định' : l ? 'Hiệu chuẩn' : ''; }
+      e.ngayHetHan = nextCal(e);
       const vt = g('viTri'); e.viTri = locParse(vt) || (vt ? null : 'ptn'); if (e.viTri === null) errs.push(`vị trí "${vt}" không có`);
       if (!e.id) errs.push('thiếu mã'); else if (!/^[A-Z0-9][A-Z0-9\-_.]*$/.test(e.id)) errs.push('mã có ký tự lạ'); else if (seen.has(e.id)) errs.push('trùng mã trong file');
       if (!e.ten) errs.push('thiếu tên');
@@ -281,7 +320,7 @@ function importExcel() {
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     C.$('#eqImpGo').onclick = async () => {
       C.$('#eqImpGo').disabled = true; let n = 0;
-      try { for (const x of ok) { const cur = EQ.list.find(z => z.id === x.e.id), m = { ...(cur || {}) }; for (const [k, v] of Object.entries(x.e)) if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) m[k] = v; if (cur) m.viTri = cur.viTri; m.ngayHetHan = addMonths(m.ngayHC, m.chuKy); await put('equipment', m); n++; } dlg.close(); C.toast(`Đã nhập ${n} thiết bị`, 4000); C.rerender('equip'); }
+      try { for (const x of ok) { const cur = EQ.list.find(z => z.id === x.e.id), m = { ...(cur || {}) }; for (const [k, v] of Object.entries(x.e)) if (v !== '' && v != null && !(Array.isArray(v) && !v.length)) m[k] = v; if (cur) m.viTri = cur.viTri; m.ngayHetHan = nextCal(m); await put('equipment', m); n++; } dlg.close(); C.toast(`Đã nhập ${n} thiết bị`, 4000); C.rerender('equip'); }
       catch (e) { C.toast(`Dừng ở thiết bị thứ ${n + 1}: ${e.message}`, 6000); C.$('#eqImpGo').disabled = false; }
     };
     dlg.showModal();
@@ -307,9 +346,9 @@ function importCatalog() {
   inp.click();
 }
 function exportXlsx() {
-  const rows = [['DANH SÁCH THIẾT BỊ – PHÒNG THÍ NGHIỆM LAS-XD 58.042'], [`Ngày xuất ${C.fmtDate(today())}`], [], ['Mã thiết bị', 'Tên thiết bị', 'Model', 'Số serial', 'Hãng', 'Nước', 'Năm SD', 'Phạm vi đo', 'Độ chính xác', 'Đơn vị HC', 'Số GCN', 'Ngày HC', 'Chu kỳ (tháng)', 'Hết hạn HC', 'Trạng thái HC', 'Tình trạng', 'Vị trí', 'Người phụ trách', 'Chỉ tiêu', 'Ghi chú'],
-    ...[...EQ.list].sort((a, b) => a.id.localeCompare(b.id, 'vi', { numeric: true })).map(e => [e.id, e.ten, e.model, e.serial, e.hang, e.nuoc, e.namSD, e.phamVi, e.doChinhXac, e.donViHC, e.soGCN, C.fmtDate(e.ngayHC), e.chuKy, C.fmtDate(e.ngayHetHan), CS[calStatus(e)][1], e.tinhTrang, locName(e.viTri), e.nguoiPT, (e.chiTieu || []).join('; '), e.ghiChu])];
-  C.download(`thiet-bi_${today().replace(/-/g, '')}.xlsx`, C.toXLSX([{ name: 'Thiet bi', rows, widths: [12, 34, 14, 14, 14, 10, 8, 16, 14, 22, 16, 11, 9, 11, 13, 14, 16, 12, 16, 24] }]));
+  const rows = [['DANH SÁCH THIẾT BỊ – PHÒNG THÍ NGHIỆM LAS-XD 58.042'], [`Ngày xuất ${C.fmtDate(today())}`], [], ['Loại', 'Mã thiết bị', 'Tên thiết bị', 'Model', 'Số serial', 'Hãng', 'Nước', 'Năm sử dụng', 'Phạm vi đo', 'Độ chính xác', 'Đơn vị hiệu chuẩn', 'Số giấy chứng nhận', 'Ngày hiệu chuẩn', 'Chu kỳ (tháng)', 'Hiệu chuẩn tiếp theo', 'Trạng thái hiệu chuẩn', 'Tình trạng', 'Vị trí', 'Người phụ trách', 'Chỉ tiêu', 'Ghi chú'],
+    ...[...EQ.list].sort((a, b) => a.id.localeCompare(b.id, 'vi', { numeric: true })).map(e => [loaiTB(e), e.id, e.ten, e.model, e.serial, e.hang, e.nuoc, e.namSD, e.phamVi, e.doChinhXac, e.donViHC, e.soGCN, C.fmtDate(e.ngayHC), isTool(e) ? '' : ckOf(e), C.fmtDate(nextCal(e)), CS[calStatus(e)][1], e.tinhTrang, locName(e.viTri), e.nguoiPT, (e.chiTieu || []).join('; '), e.ghiChu])];
+  C.download(`thiet-bi_${today().replace(/-/g, '')}.xlsx`, C.toXLSX([{ name: 'Thiet bi', rows, widths: [12, 12, 34, 14, 14, 14, 10, 8, 16, 14, 22, 16, 11, 9, 13, 20, 14, 16, 12, 16, 24] }]));
 }
 
 // ---------------------------------------------------------------- sự kiện
@@ -327,6 +366,7 @@ export function equipClick(a) {
     case 'eqSelAll': { const on = a.checked, ids = [...C.$$('[data-eqsel]')].map(x => x.dataset.eqsel); ids.forEach(i => on ? EQ.sel.add(i) : EQ.sel.delete(i)); break; }
     case 'eqSelNone': EQ.sel.clear(); break;
     case 'eqTransfer': if (canEd()) transferDialog([...EQ.sel]); return true;
+    case 'eqMove': if (canEd()) transferDialog([a.dataset.id]); return true;
     case 'eqQR': printQR([...EQ.sel]); return true;
     case 'eqQROne': printQR([a.dataset.id]); return true;
     case 'eqRecv': if (canEd()) receive(a.dataset.id); return true;
@@ -342,7 +382,7 @@ export function equipInput(t) {
 }
 export function equipChange(t) {
   if (t.dataset.eqsel) { t.checked ? EQ.sel.add(t.dataset.eqsel) : EQ.sel.delete(t.dataset.eqsel); C.rerender('equip'); return true; }
-  const m = { eqLoc: 'loc', eqSt: 'st', eqCs: 'cs' }[t.id]; if (!m) return false;
+  const m = { eqLoc: 'loc', eqSt: 'st', eqCs: 'cs', eqLoai: 'loai' }[t.id]; if (!m) return false;
   EQ[m] = t.value; C.rerender('equip'); return true;
 }
 export const equipData = () => EQ;

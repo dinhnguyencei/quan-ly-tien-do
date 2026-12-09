@@ -2,7 +2,7 @@
 // Gom số liệu các module (theo quyền người xem) → in / PDF, Word (.doc), Excel. Chỉ đọc, không ghi dữ liệu.
 import { can } from './perms.ts';
 import { staffData, certStatus } from './staff.js';
-import { equipData, calStatus, locName } from './equipment.js';
+import { equipData, calStatus, locName, nextCal } from './equipment.js';
 import { samplesData } from './samples.js';
 import { paymentsData } from './payments.js';
 import { ptnInfo } from './ptnhome.js';
@@ -34,7 +34,7 @@ export function buildReport(m, pid = '') {
     const cal = E.cal.filter(c => inM(c.ngay, m) && L.some(e => e.id === c.maTB));
     S.push({ title: '4. Thiết bị hiệu chuẩn / kiểm định trong tháng', note: cal.length ? '' : 'Không có.', head: ['Mã TB', 'Tên thiết bị', 'Ngày', 'Đơn vị / số GCN', 'Hiệu lực đến'],
       rows: cal.map(c => { const e = L.find(x => x.id === c.maTB) || {}; return [c.maTB, e.ten || '', C.fmtDate(c.ngay), [c.donVi, c.soGCN].filter(Boolean).join(' · '), C.fmtDate(c.ngayHetHan)]; }) });
-    const due = L.filter(e => { const st = calStatus(e); return st === 'expired' || st === 'unknown' || (e.ngayHetHan && e.ngayHetHan <= lastDay(nextM(m))); });
+    const due = L.filter(e => { const st = calStatus(e); if (st === 'tool' || st === 'na') return false; const nx = nextCal(e); return st === 'expired' || st === 'unknown' || (nx && nx <= lastDay(nextM(m))); }).map(e => ({ ...e, ngayHetHan: nextCal(e) }));
     S.push({ title: '5. Thiết bị quá hạn hoặc đến hạn hiệu chuẩn trong tháng tới', note: due.length ? '' : 'Không có.', head: ['Mã TB', 'Tên thiết bị', 'Vị trí', 'Hiệu lực đến', 'Tình trạng'],
       rows: due.sort((a, b) => (a.ngayHetHan || '').localeCompare(b.ngayHetHan || '')).map(e => [e.id, e.ten, locName(e.viTri), e.ngayHetHan ? C.fmtDate(e.ngayHetHan) : 'chưa có', e.tinhTrang]) });
     const tr = E.tr.filter(t => inM(t.ngay, m) && (!pid || t.to === pid || (t.items || []).some(i => i.from === pid)));
