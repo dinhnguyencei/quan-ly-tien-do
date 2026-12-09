@@ -89,8 +89,8 @@ export function staffWarnings() {
 }
 
 // ---------------------------------------------------------------- tên dự án
-const projName = pid => { if (!pid) return 'Chưa phân công'; const p = C.regList().find(x => x.id === pid); return p ? (p.name || pid).replace(/^Dự án\s*/i, '') : pid; };
-const projShort = pid => { const n = projName(pid); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 22); };
+const projName = pid => { if (!pid) return 'Chưa phân công'; if (String(pid).startsWith('ext:')) return pid.slice(4); const p = C.regList().find(x => x.id === pid); return p ? (p.name || pid).replace(/^Dự án\s*/i, '') : pid; };
+const projShort = pid => { if (String(pid || '').startsWith('ext:')) return pid.slice(4); const n = projName(pid); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 22); };
 const curAsg = maNV => ST.asg.filter(a => a.maNV === maNV && !a.denNgay).sort((a, b) => (b.tuNgay || '').localeCompare(a.tuNgay || ''))[0];
 
 // ---------------------------------------------------------------- giao diện
@@ -100,16 +100,16 @@ export function renderStaff() {
   load();
   if (!ST.loaded) { host.innerHTML = `<div class="card"><p class="muted">${ST.err ? 'Không đọc được dữ liệu nhân sự: ' + esc(ST.err) : 'Đang tải dữ liệu nhân sự…'}</p></div>`; return; }
   const active = ST.list.filter(s => s.trangThai !== 'left');
-  const L = ST.list.filter(s => (ST.showLeft || s.trangThai !== 'left') && (!ST.proj || (s.duAn || '') === (ST.proj === '_none' ? '' : ST.proj)) && (!ST.role || (s.chucVu || '') === ST.role)
+  const L = ST.list.filter(s => (ST.showLeft || s.trangThai !== 'left') && (!ST.proj || (ST.proj === '_none' ? !s.duAn || !(C.regList().some(p => p.id === s.duAn) || String(s.duAn).startsWith('ext:')) : s.duAn === ST.proj)) && (!ST.role || (s.chucVu || '') === ST.role)
     && (!ST.cert || personStatus(s) === ST.cert || (ST.cert === 'warn' && ['expired', 'soon', 'unknown', 'none'].includes(personStatus(s))))
     && (!ST.q || `${s.id} ${s.hoTen} ${s.chucVu} ${(s.certs || []).map(c => c.ten).join(' ')}`.toLowerCase().includes(ST.q.toLowerCase())))
     .sort((a, b) => (+a.stt || 999) - (+b.stt || 999) || a.hoTen.localeCompare(b.hoTen, 'vi'));
   const cnt = k => active.filter(s => personStatus(s) === k).length;
   const roles = [...new Set(ST.list.map(s => s.chucVu).filter(Boolean))].sort();
-  const projs = C.regList();
+  const projs = C.regList(), places = [...projs.map(p => p.id), ...new Set(ST.list.map(x => x.duAn).filter(v => String(v || '').startsWith('ext:')))];
   host.innerHTML = `
   <div class="ps-sum">
-    <div class="ps-sb"><div class="ps-sb-h"><b>${active.length}</b><span>nhân sự đang làm việc</span></div><div class="ps-sb-l">${projs.map(p => `<button class="ps-chip ${ST.proj === p.id ? 'on' : ''}" data-act="psProjF" data-id="${esc(p.id)}"><span>${esc(projShort(p.id))}</span><b>${active.filter(s => s.duAn === p.id).length}</b></button>`).join('')}<button class="ps-chip ${ST.proj === '_none' ? 'on' : ''}" data-act="psProjF" data-id="_none"><span>Chưa phân công</span><b>${active.filter(s => !projs.some(p => p.id === s.duAn)).length}</b></button></div></div>
+    <div class="ps-sb"><div class="ps-sb-h"><b>${active.length}</b><span>nhân sự đang làm việc</span></div><div class="ps-sb-l">${places.map(pid => `<button class="ps-chip ${ST.proj === pid ? 'on' : ''}" data-act="psProjF" data-id="${esc(pid)}"><span>${esc(projShort(pid))}</span><b>${active.filter(s => s.duAn === pid).length}</b></button>`).join('')}<button class="ps-chip ${ST.proj === '_none' ? 'on' : ''}" data-act="psProjF" data-id="_none"><span>Chưa phân công</span><b>${active.filter(s => !places.includes(s.duAn)).length}</b></button></div></div>
     <div class="ps-sb"><div class="ps-sb-h"><b>${active.reduce((a, s) => a + (s.certs || []).filter(isCC).length, 0)}</b><span>chứng chỉ</span></div><div class="ps-sb-l">
       <button class="ps-chip ${cnt('expired') ? 'bad' : ''}" data-act="psCertF" data-id="expired"><span>Người có chứng chỉ quá hạn</span><b>${cnt('expired')}</b></button>
       <button class="ps-chip ${cnt('soon') ? 'warn' : ''}" data-act="psCertF" data-id="soon"><span>Sắp hết hạn (≤ ${CERT_T()} ngày)</span><b>${cnt('soon')}</b></button>
@@ -117,7 +117,7 @@ export function renderStaff() {
   </div>
   <div class="filters">
     <input type="search" id="psQ" placeholder="Tìm tên, mã nhân viên, chứng chỉ…" value="${esc(ST.q)}">
-    <select id="psProj"><option value="">Tất cả dự án</option>${projs.map(p => `<option value="${esc(p.id)}" ${ST.proj === p.id ? 'selected' : ''}>${esc(projShort(p.id))}</option>`).join('')}<option value="_none" ${ST.proj === '_none' ? 'selected' : ''}>Chưa phân công</option></select>
+    <select id="psProj"><option value="">Tất cả dự án</option>${places.map(pid => `<option value="${esc(pid)}" ${ST.proj === pid ? 'selected' : ''}>${esc(projShort(pid))}</option>`).join('')}<option value="_none" ${ST.proj === '_none' ? 'selected' : ''}>Chưa phân công</option></select>
     <select id="psRole"><option value="">Mọi chức vụ</option>${roles.map(r => `<option ${ST.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
     <select id="psCert"><option value="">Mọi trạng thái chứng chỉ</option><option value="warn" ${ST.cert === 'warn' ? 'selected' : ''}>Cần chú ý (quá hạn, sắp hết hạn)</option>${['ok', 'soon', 'expired', 'none'].map(k => `<option value="${k}" ${ST.cert === k ? 'selected' : ''}>${ST_LB[k][1]}</option>`).join('')}</select>
     <label class="chk sm"><input type="checkbox" id="psLeft" ${ST.showLeft ? 'checked' : ''}> Hiện người đã nghỉ</label>
@@ -140,17 +140,17 @@ function certLine(s) {
   return `<button type="button" class="ps-cc" data-act="psExp" data-id="${esc(s.id)}" aria-expanded="${open}"><b>${L.length} chứng chỉ</b> ${L.slice(0, 2).map(c => `<span class="ps-tag ps-${ST_LB[certStatus(c)][0]}" title="${esc(c.ten)}${c.ngayHetHan ? ' – hết hạn ' + C.fmtDate(c.ngayHetHan) : ' – không thời hạn'}">${esc(shortName(c.ten))}</span>`).join('')}${L.length > 2 ? `<span class="ps-more">+${L.length - 2}</span>` : ''}<span class="ps-car">${open ? '▴' : '▾'}</span></button>${open ? `<div class="ps-exp-l">${L.map(certItem).join('')}</div>` : ''}`;
 }
 // v5.40: nơi làm việc hiện tại + thời gian điều động (từ ngày – đến ngày dự kiến)
-function asgCell(s) {
-  const a = curAsg(s.id), dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null;
-  const when = a ? `<div class="ps-dd">điều đến ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` – ${C.fmtDate(dk)}` : ''}${n != null && n < 0 ? ` <b class="tk-late">(quá ${-n} ngày)</b>` : n != null && n <= 15 ? ` <b class="ps-t-soon">(còn ${n} ngày)</b>` : ''}</div>` : '';
-  return `<div class="ps-where"><b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${when}</div>`;
+function asgCell(s) { return `<b class="ps-where">${esc(projShort(s.duAn) || 'Chưa phân công')}</b>`; }
+// cột "Điều động": đã điều đi → dự án và ngày điều động; chưa điều động → để trống (bấm vào ô để điều động)
+function moveCell(s) {
+  const a = s.duAn ? curAsg(s.id) : null, dk = a?.denNgayDuKien, n = dk ? daysTo(dk) : null, ed = can('staff.w') && s.trangThai !== 'left';
+  const info = a ? `<b>${esc(projShort(a.projectId || s.duAn))}</b><div class="ps-dd">từ ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` đến ${C.fmtDate(dk)}` : ''}${n != null && n < 0 ? ` <b class="tk-late">(quá ${-n} ngày)</b>` : n != null && n <= 15 ? ` <b class="ps-t-soon">(còn ${n} ngày)</b>` : ''}</div>` : '';
+  return ed ? `<button type="button" class="ps-mv ${a ? '' : 'empty'}" data-act="psMove" data-id="${esc(s.id)}" title="Bấm để điều động ${esc(s.hoTen)}">${info}</button>` : info;
 }
-// ô "Chuyển đến dự án": chọn dự án → mở hộp điều động (nhập ngày đi, ngày về dự kiến)
-const moveSel = s => can('staff.w') && s.trangThai !== 'left' ? `<select class="ps-to" data-psto="${esc(s.id)}" title="Chuyển ${esc(s.hoTen)} đến dự án khác"><option value="">Chuyển đến…</option>${[...C.regList().map(p => [p.id, projShort(p.id)]), ['_none', 'Chưa phân công']].filter(([v]) => v !== (s.duAn || '_none')).map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join('')}</select>` : '';
 function tableHTML(L) {
-  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc</th><th>Chuyển đến dự án</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc</th><th>Điều động</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
   ${L.map((s, i) => `<tr class="${s.trangThai === 'left' ? 'ps-left' : ''}"><td>${s.stt || i + 1}</td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}">${esc(s.hoTen)}</a>${(s.canCheck || []).length ? ' <span title="' + esc(s.canCheck.join('\n')) + '">⚑</span>' : ''}</td>
-    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td>${moveSel(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
+    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td>${moveCell(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
 }
 const initials = n => (n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
 const card = (s, drag) => { const st = personStatus(s), n = (s.certs || []).filter(isCC).length; return `<div class="ps-card ${s.trangThai === 'left' ? 'ps-left' : ''} ps-st-${ST_LB[st][0]}" ${drag ? `draggable="true" data-drag="${esc(s.id)}"` : ''} data-act="psOpen" data-id="${esc(s.id)}">
@@ -159,7 +159,7 @@ const card = (s, drag) => { const st = personStatus(s), n = (s.certs || []).filt
   <span class="ps-meta">${n ? n + ' chứng chỉ' : 'Chưa có chứng chỉ'} ${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(st)}</span></div></div>`; };
 function cardsHTML(L) { return `<div class="ps-cards">${L.map(s => card(s, false)).join('') || '<p class="muted">Không có nhân sự phù hợp.</p>'}</div>`; }
 function boardHTML(L, projs) {
-  const cols = [...projs.map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công']];
+  const cols = [...projs.map(p => [p.id, projShort(p.id)]), ...[...new Set(ST.list.map(x => x.duAn).filter(v => String(v || '').startsWith('ext:')))].map(v => [v, v.slice(4)]), ['', 'Chưa phân công']];
   return `<p class="small muted">Kéo thẻ sang cột dự án khác để điều động (ghi lịch sử phân công, hoàn tác được trong 10 giây). Trên điện thoại: mở hồ sơ → "Điều động".</p>
   <div class="ps-board">${cols.map(([pid, n]) => { const M = L.filter(s => (s.duAn || '') === pid && s.trangThai !== 'left'); return `<div class="ps-col" data-drop="${esc(pid)}"><h4>${esc(n)} <span class="muted">(${M.length})</span></h4>${M.map(s => card(s, true)).join('')}</div>`; }).join('')}</div>`;
 }
@@ -192,7 +192,7 @@ function openProfile(id, isNew = false) {
       <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Tên</th><th>Số hiệu / nơi cấp</th><th>Loại</th><th>Ngày cấp</th><th>Ngày hết hạn <span class="muted small">(trống = không thời hạn)</span></th><th>Trạng thái</th><th></th></tr></thead><tbody id="pfCerts">${s.certs.map(certRow).join('')}</tbody></table></div>
       <div class="btns"><button class="btn sm ghost" id="pfAddC">＋ Thêm bằng cấp / chứng chỉ</button></div>
       <h4>Điều động – phân công</h4>
-      <div class="pf-grid"><label>Điều động đến dự án<select id="pfTo">${[...C.regList().map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công']].map(([v, n]) => `<option value="${esc(v)}" ${v === (s.duAn || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div class="pf-grid"><label>Điều động đến dự án${destHTML('pfTo', s.duAn)}</label>
       <label>Vai trò tại dự án<input id="pfVt" value="${esc(curAsg(s.id)?.vaiTro || s.chucVu || '')}"></label>
       <label>Từ ngày<input type="date" id="pfTu" value="${esc(curAsg(s.id)?.tuNgay || today())}"></label>
       <label>Đến ngày (dự kiến)<input type="date" id="pfDen" value="${esc(curAsg(s.id)?.denNgayDuKien || '')}" title="Để trống nếu chưa xác định"></label>
@@ -214,33 +214,42 @@ function openProfile(id, isNew = false) {
       if (!s.hoTen) { C.toast('Nhập họ và tên.'); return; }
       if (C.$('#pfClr')?.checked) s.canCheck = [];
       s.certs = s.certs.filter(c => c.ten);
-      try { const to = C.$('#pfTo')?.value || '', o = asgForm(); await saveStaff(s, pv); if (isNew && to) { ST.list.some(x => x.id === s.id) || ST.list.push({ ...s }); await moveStaff(s.id, to, o, true); } C.toast('Đã lưu hồ sơ ' + s.hoTen); dlg.close(); C.rerender('staff'); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
+      try { const to = C.$('#pfTo') ? destOf(C.$('#pfTo')) : '', o = asgForm(); await saveStaff(s, pv); if (isNew && to) { ST.list.some(x => x.id === s.id) || ST.list.push({ ...s }); await moveStaff(s.id, to, o, true); } C.toast('Đã lưu hồ sơ ' + s.hoTen); dlg.close(); C.rerender('staff'); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
     };
     const lf = C.$('#pfLeft'); if (lf) lf.onclick = async () => { if (s.trangThai !== 'left' && !confirm(`Đánh dấu ${s.hoTen} đã nghỉ việc? (Hồ sơ vẫn được giữ, không xóa.)`)) return; head(); certsFromForm(); s.trangThai = s.trangThai === 'left' ? 'active' : 'left'; s.ngayNghi = s.trangThai === 'left' ? today() : null; await saveStaff(s, pv); if (s.trangThai === 'left') { const a = curAsg(s.id); if (a) await saveAsg({ ...a, denNgay: today() }); } dlg.close(); C.rerender('staff'); };
-    const mv = C.$('#pfMove'); if (mv) mv.onclick = async () => { head(); certsFromForm(); await moveStaff(s.id, C.$('#pfTo').value, asgForm()); dlg.close(); };
+    const mv = C.$('#pfMove'); if (mv) mv.onclick = async () => { head(); certsFromForm(); await moveStaff(s.id, destOf(C.$('#pfTo')), asgForm()); dlg.close(); };
   };
   draw(); dlg.showModal();
 }
 
 // ---------------------------------------------------------------- hộp điều động nhanh (từ bảng nhân sự)
+// v5.42: nơi điều động – chọn dự án có sẵn hoặc gõ tên dự án mới (lưu dạng 'ext:<tên>', không cần tạo dự án trong ứng dụng)
+const NONE_TXT = 'Chưa phân công / phòng thí nghiệm chính';
+const destOpts = () => [...new Set([...C.regList().map(p => projShort(p.id)), ...ST.list.map(x => x.duAn).filter(v => String(v || '').startsWith('ext:')).map(v => v.slice(4)), ...ST.asg.map(a => a.projectId).filter(v => String(v || '').startsWith('ext:')).map(v => v.slice(4)), NONE_TXT])];
+const destHTML = (id, cur) => `<input id="${id}" list="${id}L" value="" data-cur="${esc(cur || '')}" placeholder="${esc(cur ? 'Đang ở ' + projShort(cur) + ' – chọn hoặc gõ dự án mới' : 'Chọn dự án có sẵn hoặc gõ tên dự án mới')}" autocomplete="off"><datalist id="${id}L">${destOpts().map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+function destOf(el) {
+  const t = (el?.value || '').trim(); if (!t) return el?.dataset.cur || ''; if (t === NONE_TXT || /^chưa phân công/i.test(t)) return '';
+  const k = t.toLowerCase(), p = C.regList().find(x => projShort(x.id).toLowerCase() === k || projName(x.id).toLowerCase() === k || (x.name || '').toLowerCase() === k || x.id.toLowerCase() === k);
+  return p ? p.id : 'ext:' + t.replace(/\s+/g, ' ');
+}
 function quickMove(id, preset) {
   const s = ST.list.find(x => x.id === id); if (!s) return;
   const a = curAsg(id) || {}, dlg = C.$('#dlgHelp');
   dlg.innerHTML = `<div class="dlg-h"><h3>Điều động – ${esc(s.hoTen)} (${esc(s.id)})</h3><button class="btn ghost sm" data-close>✕</button></div>
   <div class="imp-prev"><p class="small">Đang ở: <b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${a.tuNgay ? ` từ ${C.fmtDate(a.tuNgay)}` : ''}${a.denNgayDuKien ? ` đến ${C.fmtDate(a.denNgayDuKien)} (dự kiến)` : ''}</p>
-  <div class="pf-grid"><label>Điều động đến dự án<select id="qmTo">${[...C.regList().map(p => [p.id, projShort(p.id)]), ['', 'Chưa phân công / phòng thí nghiệm chính']].map(([v, n]) => `<option value="${esc(v)}" ${v === (s.duAn || '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+  <div class="pf-grid"><label>Điều động đến dự án${destHTML('qmTo', preset && preset !== '_none' ? preset : s.duAn)}</label>
   <label>Vai trò tại dự án<input id="qmVt" value="${esc(a.vaiTro || s.chucVu || '')}"></label>
   <label>Từ ngày<input type="date" id="qmTu" value="${esc(today())}"></label><label>Đến ngày (dự kiến)<input type="date" id="qmDen" value=""></label>
   <label style="grid-column:1/-1">Hạng mục phụ trách<input id="qmHm" value="${esc(a.hangMuc || '')}"></label></div>
   <div class="btns"><button class="btn ok" id="qmGo">Ghi điều động</button></div></div>`;
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
-  C.$('#qmTo').onchange = e => { if (e.target.value === (s.duAn || '')) { C.$('#qmTu').value = a.tuNgay || today(); C.$('#qmDen').value = a.denNgayDuKien || ''; } else { C.$('#qmTu').value = today(); C.$('#qmDen').value = ''; } };
-  if (preset != null) C.$('#qmTo').value = preset === '_none' ? '' : preset;
+  C.$('#qmTo').oninput = C.$('#qmTo').onchange = e => { if (destOf(e.target) === (s.duAn || '')) { C.$('#qmTu').value = a.tuNgay || today(); C.$('#qmDen').value = a.denNgayDuKien || ''; } else { C.$('#qmTu').value = today(); C.$('#qmDen').value = ''; } };
+  if (preset && preset !== '_none') C.$('#qmTo').value = projShort(preset);
   C.$('#qmTo').dispatchEvent(new Event('change'));
   C.$('#qmGo').onclick = async () => {
     const tu = C.$('#qmTu').value || today(), den = C.$('#qmDen').value;
     if (den && den < tu) { C.toast('Đến ngày phải sau từ ngày.'); return; }
-    dlg.close(); await moveStaff(id, C.$('#qmTo').value, { vaiTro: C.$('#qmVt').value.trim(), tuNgay: tu, denNgayDuKien: den, hangMuc: C.$('#qmHm').value.trim() });
+    dlg.close(); await moveStaff(id, destOf(C.$('#qmTo')), { vaiTro: C.$('#qmVt').value.trim(), tuNgay: tu, denNgayDuKien: den, hangMuc: C.$('#qmHm').value.trim() });
   };
   dlg.showModal();
 }

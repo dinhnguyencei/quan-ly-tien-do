@@ -59,7 +59,8 @@ export function renderPtnHome() {
   if (!H.proj && !H.projBusy && C.projSummaries) { H.projBusy = true; C.projSummaries().then(L => { H.proj = L; }).catch(e => { H.proj = [{ id: '', name: 'Không đọc được', err: e.message }]; }).finally(() => { H.projBusy = false; C.rerender('ptnhome'); }); }
   const P = (H.proj || []).filter(p => !p.err), reg = C.regList();
   const SD = can('staff.r') ? staffData() : null, staff = SD ? SD.list.filter(s => s.trangThai !== 'left') : [];
-  const inProj = pid => staff.filter(s => s.duAn === pid), unassigned = staff.filter(s => !reg.some(p => p.id === s.duAn));
+  const extP = [...new Set(staff.map(s => s.duAn).filter(v => String(v || '').startsWith('ext:')))];
+  const inProj = pid => staff.filter(s => s.duAn === pid), unassigned = staff.filter(s => !reg.some(p => p.id === s.duAn) && !extP.includes(s.duAn));
   let T = []; if (can('tasks.r')) try { T = collectTasks().filter(x => x.state === 'open'); } catch (e) { }
   const EQ = can('equip.r') ? equipData().list.filter(e => e.tinhTrang !== 'Thanh lý') : null, cs = EQ ? EQ.map(calStatus) : [];
   const eqOver = cs.filter(x => x === 'expired' || x === 'unknown').length, eqSoon = cs.filter(x => x === 'soon').length;
@@ -68,7 +69,7 @@ export function renderPtnHome() {
   // (1) hàng chỉ số
   const tiles = `<div class="ph-tiles">
     ${tile('Dự án đang thực hiện', H.proj ? P.length : '…', H.proj ? `hoàn thành trung bình ${avg.toFixed(1)}%` : 'đang tính tiến độ', 'summary')}
-    ${SD ? tile('Tổng nhân sự', SD.loaded ? staff.length : '…', `${reg.length ? staff.length - unassigned.length : 0} người tại dự án · ${unassigned.length} chưa phân công`, 'staff') : ''}
+    ${SD ? tile('Tổng nhân sự', SD.loaded ? staff.length : '…', `${staff.length - unassigned.length} người tại dự án · ${unassigned.length} chưa phân công`, 'staff') : ''}
     ${EQ ? tile('Thiết bị', EQ.length, `${eqOver} quá hạn · ${eqSoon} sắp đến hạn hiệu chuẩn`, 'equip', eqOver ? 'bad' : '') : ''}
     ${can('tasks.r') ? tile('Cảnh báo cần xử lý', T.length, `${T.filter(x => x.level === 'red').length} quá hạn`, 'tasks', T.some(x => x.level === 'red') ? 'bad' : '') : ''}
     ${CB ? tile('Năng lực phép thử', CB.n + ' chỉ tiêu', CB.dot ? (CB.dot.hieuLucDen ? 'hiệu lực đến ' + C.fmtDate(CB.dot.hieuLucDen) : 'chưa nhập thời hạn hiệu lực') : 'chưa ghi nhận đợt công bố', 'catalog', CB.status?.[0] === 'exp' ? 'bad' : '') : ''}
@@ -82,7 +83,7 @@ export function renderPtnHome() {
         <span class="ph-pa">${p.id === C.PID() ? '<span class="ps-b ps-ok">đang mở</span> <button class="btn xs ghost" data-act="phGo" data-k="summary">Xem tiến độ</button>' : `<button class="btn xs ghost" data-act="phProj" data-id="${esc(p.id)}">Mở dự án</button>`}</span></div></div>`; })()).join('')}</div>`;
   // (3) bố trí nhân sự theo dự án
   const alloc = SD ? (() => {
-    const cols = [...reg.map(p => [p.id, C.projShort(p.id), inProj(p.id)]), ['', 'Phòng thí nghiệm chính / chưa phân công', unassigned]], mx = Math.max(1, ...cols.map(c => c[2].length));
+    const cols = [...reg.map(p => [p.id, C.projShort(p.id), inProj(p.id)]), ...extP.map(pid => [pid, pid.slice(4), inProj(pid)]), ['', 'Phòng thí nghiệm chính / chưa phân công', unassigned]], mx = Math.max(1, ...cols.map(c => c[2].length));
     return `<div class="ph-alloc">${cols.map(([pid, n, M]) => `<div class="ph-ar"><span class="ph-an" title="${esc(n)}">${esc(n)}</span><span class="ph-ab"><i style="width:${(M.length / mx * 100).toFixed(1)}%"></i></span><b>${M.length}</b>
       <div class="ph-names">${M.slice().sort((a, b) => (a.chucVu || '').localeCompare(b.chucVu || '', 'vi')).map(s => `<span title="${esc(s.chucVu || '')}">${esc(s.hoTen)}</span>`).join('') || '<span class="muted">–</span>'}</div></div>`).join('')}</div>`;
   })() : '';
