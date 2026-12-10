@@ -67,6 +67,7 @@ class MockBackend {
       if (!write) { if (r === null ? ok : IN(r)) return; deny(); }
       if (IN(w)) return; deny();
     }
+    if (col === 'ctpay') { if (role === 'admin' || role === 'editor') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; } else if (['admin', 'editor'].includes(role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
     if (!u) err();

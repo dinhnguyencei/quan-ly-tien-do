@@ -194,6 +194,17 @@ function loadPtn() {
     return m;
   }).catch(e => { PTP = null; if (staleChunk(e)) return new Promise(() => { }); toast('Không tải được phần Phòng thí nghiệm – kiểm tra mạng rồi thử lại.', 5000); throw e; });
 }
+// v5.46 – Thanh toán nhà thầu (tải động src/ctpay.js)
+let CTP = null, CTPP = null;
+function loadCtp() {
+  return CTPP ||= import('./ctpay.js').then(m => {
+    m.initCtpay({ $, esc, toast, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID,
+      bridges: () => ALLIDS().filter(id => S.bridges[id]).map(id => ({ id, name: S.bridges[id].config.name || id, km: S.bridges[id].config.km || '' })), active: () => S.active,
+      logsPath: () => P.logs(), rerender: t => { if (tab === t) render(); } });
+    CTP = m; if (tab === 'ctpay') render(); return m;
+  }).catch(e => { CTPP = null; if (staleChunk(e)) return new Promise(() => { }); toast('Không tải được phần Thanh toán nhà thầu – kiểm tra mạng rồi thử lại.', 5000); throw e; });
+}
+const ctpOK = () => !ONLINE || isAdmin() || ME?.role === 'editor';
 const ptnWait = id => () => { const h = $('#tab-' + id); if (h) h.innerHTML = '<div class="card"><p class="muted">Đang tải phần Phòng thí nghiệm…</p></div>'; loadPtn().catch(() => { }); };
 
 // ================================================================ v5.39 – ẩn / hiện mục trên menu (cờ trong Cài đặt, chỉ quản trị); dữ liệu cũ giữ nguyên
@@ -208,6 +219,7 @@ const userTabOK = t => !ONLINE || !ME || isAdmin() || !Array.isArray(ME.tabs) ||
 const firstTab = () => [...$$('#tabs button[data-tab]')].find(b => !b.hidden)?.dataset.tab || 'summary';
 function applyMenuFlags() {
   for (const t of Object.keys(MENU_FLAGS)) { const b = $(`#tabs button[data-tab=${t}]`); if (b && menuHidden(t)) b.hidden = true; }
+  const cb = $('#tabCtpay'); if (cb) cb.hidden = !ctpOK();
   $$('#tabs button[data-tab]').forEach(b => { if (!userTabOK(b.dataset.tab)) b.hidden = true; });
   const shell = document.body.classList.contains('shell');
   const u = $('#tabUsers'); if (u) u.hidden = !(shell && ONLINE && isAdmin());
@@ -229,6 +241,7 @@ const canTab = c => c === 'any' ? ptnRole() !== 'none' : can(c);
 function applyStaffTab() { if (BOOTED && ptnRole() !== 'none' && !PTP) loadPtn().catch(() => { }); for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !canTab(c); } const sp = $('#ptnSep'); if (sp) sp.hidden = ptnRole() === 'none'; applyMenuFlags(); }
 function setTab(t) {
   if (PTN_TABS[t] && !canTab(PTN_TABS[t])) t = 'summary';
+  if (t === 'ctpay' && !ctpOK()) t = 'summary';
   if (menuHidden(t)) t = t === 'yard' ? 'overview' : 'summary';
   if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isAdmin())) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
@@ -255,7 +268,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog') })[tab]?.();
+  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) h.innerHTML = '<div class="card"><p class="muted">Đang tải…</p></div>'; loadCtp().catch(() => { }); } })[tab]?.();
   if (tab === 'report') { const h = $('#ptnRepHost'); if (h && PT?.ptnRepCardHTML && !h.firstChild) h.innerHTML = PT.ptnRepCardHTML(); }
   if (BOOTED) taskBadge();
 }

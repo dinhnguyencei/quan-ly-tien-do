@@ -571,3 +571,39 @@ body.shell #tab-route .viewer-host{height:100%}
 .eq-tbl table{min-width:930px}
 .eq-tbl th:nth-child(2){width:84px}.eq-tbl th:nth-child(4){width:80px}.eq-tbl th:nth-child(5),.eq-tbl th:nth-child(6){width:112px}.eq-tbl th:nth-child(7){width:100px}.eq-tbl th:nth-child(8){width:100px}.eq-tbl th:nth-child(9){width:118px}.eq-tbl th:nth-child(10){width:86px}
 .eq-tbl th:nth-child(9){width:112px}.eq-tbl th:nth-child(10){width:94px}
+
+/* v5.46 – Thanh toán nhà thầu: cây hạng mục đã thanh toán */
+.ctp-bar select{max-width:320px}
+.ctp-kpis .kpi{position:relative}
+.ctp-bar-i{display:block;height:5px;border-radius:3px;background:var(--line,#e3e8ef);margin-top:6px;overflow:hidden}
+.ctp-bar-i>i{display:block;height:100%;background:var(--done,#d33)}
+.ctp-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.ctp-tree{overflow-x:auto;font-size:13px}
+.ctp-row{display:grid;grid-template-columns:minmax(300px,1fr) 56px 96px 96px 120px 132px 120px;gap:8px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line,#e9edf2);min-width:980px}
+.ctp-row:hover{background:rgba(31,111,209,.05)}
+.ctp-head{font-weight:600;font-size:12px;color:var(--muted,#667);position:sticky;top:0;background:var(--card,#fff);z-index:1;border-bottom:2px solid var(--line,#dde3ea)}
+.ctp-row .num{text-align:right;font-variant-numeric:tabular-nums}
+.ctp-row.lv0{font-weight:600;background:rgba(31,111,209,.04)}
+.ctp-n{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctp-tg{width:20px;flex:0 0 20px;border:0;background:none;cursor:pointer;color:inherit;font-size:12px;padding:0}
+.ctp-ic{flex:0 0 auto;font-size:13px}
+.ctp-c{color:var(--muted,#667);font-weight:600}
+.ctp-pb{display:inline-block;width:64px;height:7px;border-radius:4px;background:var(--line,#e3e8ef);overflow:hidden;vertical-align:middle;margin-right:6px}
+.ctp-pb>i{display:block;height:100%;background:#e0a100}
+.ctp-row.full .ctp-pb>i{background:#1e9e57}
+.ctp-row.none .ctp-pb>i{background:transparent}
+.ctp-row.stale{opacity:.5}
+.ctp-row small{font-variant-numeric:tabular-nums}
+.ctp-empty p{max-width:760px}
+.ctp-prev .ctp-cols{margin:6px 0}
+.ctp-colgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:6px}
+.ctp-colgrid label{display:flex;flex-direction:column;font-size:12px;gap:2px}
+.ctp-colgrid select{max-width:100%}
+.ctp-pv{max-height:52vh;overflow:auto;border:1px solid var(--line,#e3e8ef);border-radius:6px}
+.ctp-pv tr.grp td{font-weight:600;background:rgba(31,111,209,.04)}
+.btn.xs{padding:0 5px;min-height:20px;font-size:11px;line-height:18px}
+.ok-t{color:#1e7d46}.warn-t{color:#b35c00}
+body.dark .ctp-head{background:var(--card,#1b2230)}
+:root[data-theme=dark] .ctp-kpis .kpi b{color:#e6ecf8}
+:root[data-theme=dark] .ctp-head{background:var(--card)}
+:root[data-theme=dark] .ok-t{color:#5fd08f}:root[data-theme=dark] .warn-t{color:#f0a64a}
