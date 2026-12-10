@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-5.45.0';
+const CACHE = 'qltd-5.46.0';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-BQyreJWz.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-COvKaPsp.js", "assets/ptn-iDd8aWwG.js", "assets/tab-report-Cskr5ylX.js", "assets/tab-settings-MYGeFJwO.js", "assets/tab-lin-BBtGPXoN.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-CfYT2oeU.js", "assets/model3d-BVmkqywB.js", "assets/tunnel3d-BnElEQcD.js", "assets/cloud-firebase-3LVPmsJn.js"];
+const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-DHX3KBC3.css", "assets/firebase-D5hC421u.js", "assets/three-BsUiBkQ7.js", "assets/index-BWghmJqF.js", "assets/ptn-ByzNGZ1r.js", "assets/ctpay-BxCdLnId.js", "assets/tab-report-U9uQM6Bb.js", "assets/tab-settings-BUG4RmCw.js", "assets/tab-lin-VYJjngGv.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-DKhQi9hY.js", "assets/model3d-DZg-aUVt.js", "assets/tunnel3d-CviUcKME.js", "assets/cloud-firebase-D3KNy13G.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
