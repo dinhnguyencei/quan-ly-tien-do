@@ -1,5 +1,13 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.6.0 – Hạng mục C (đợt 1): địa chỉ trang, tìm nhanh Ctrl+K, dự án yêu thích, dải ngày cũ (beta 11/12/2026)
+
+- **Mỗi trang có địa chỉ riêng** (`src/router.js`): `#/du-an/{dự án}/{trang}/{hạng mục}`, `#/ptn/{trang}`, `#/quan-tri/{trang}`, `#/bao-cao`; thêm `?ngay=YYYY-MM-DD` khi đang xem ngày cũ. Gửi link là người nhận mở đúng dự án, trang, cầu/hầm và ngày xem; nút Quay lại / Tiến tới của trình duyệt dùng được. Link sai hoặc dự án không được xem → báo và mở dự án gần nhất.
+- **Tìm nhanh Ctrl+K** (hoặc nút kính lúp trên thanh đầu): trang, dự án, hạng mục, cấu kiện, block hầm, mẫu, thiết bị, phép thử, nhân sự; gõ không dấu vẫn tìm được; ↑ ↓ Enter để chọn, Esc để đóng.
+- **Ô chọn dự án**: dự án ★ yêu thích (đánh dấu ở Cài đặt → danh sách dự án, lưu trên máy này) lên đầu; từ 5 dự án trở lên tách nhóm Yêu thích / Gần đây / Tất cả.
+- **Dải báo đang xem ngày cũ** ở đầu trang, có nút "Về hôm nay".
+- Kiểm thử: 7 test đơn vị cho địa chỉ trang (13/13 unit), kịch bản link sâu, Quay lại, ngày cũ, Ctrl+K trên máy tính và điện thoại, hồi quy mọi tab.
+
 ## 6.5.1 – sửa lỗi triển khai (beta + bản chính 11/12/2026)
 
 > **11/12/2026 20:00**: luật Firestore 6.5 đã xuất bản lên tien-do-9-cau (khớp mã băm bản 172/172 test); 6.5.1 lên trang chính (bản 6.2 giữ ở nhánh `backup-6.2`). Đã kiểm tra: mọi trang của trang chính có nội dung, `dashboards/company` được ghi trên máy chủ thật.

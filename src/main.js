@@ -1,4 +1,5 @@
 import { syncCol } from './data/sync';
+import { buildHash, parseHash, ITEM_TABS } from './router.js';
 import { STRICT, IS_BETA, BETA_SHARES_PROD, ROOT_ADMIN_EMAILS, SESSION_DAYS } from './config';
 import './style.css';
 import './shell.css';
@@ -77,6 +78,37 @@ let LASTB = null;                         // cầu chọn gần nhất (khi đan
 let CF = null, PROG = null, CAST = null;     // cầu đang chọn
 let comps = [], MODEL = null, E = null, viewer = null;
 let D = todayISO();
+// 6.6: địa chỉ trang lúc mở (#/du-an/…) – quyết định dự án, trang, hạng mục, ngày xem ban đầu
+const ROUTE0 = parseHash(location.hash);
+let ROUTING = false;
+if (ROUTE0.d) D = ROUTE0.d;
+function syncHash(push = true) {
+  if (!BOOTED || ROUTING || !PID) return;
+  const h = buildHash({ pid: PID, tab, item: S.active, d: D !== todayISO() ? D : '' });
+  if (h === location.hash) return;
+  try { history[push ? 'pushState' : 'replaceState'](null, '', h); } catch (e) { }
+}
+// Quay lại / Tiến tới của trình duyệt, hoặc dán link
+function applyRoute() {
+  if (!location.hash.startsWith('#/')) return;          // liên kết nội bộ href="#" – không phải địa chỉ trang
+  const r = parseHash(location.hash);
+  if (r.pid && r.pid !== PID) { if (REG?.[r.pid] && canSeeProj(r.pid)) { try { localStorage.setItem('cau-proj', r.pid); } catch (e) { } location.reload(); } return; }
+  ROUTING = true;
+  try {
+    const d = r.d || todayISO(); if (d !== D) { D = d; $('#viewDate').value = D; recompute(); }
+    if (r.item && S.bridges[r.item] && r.item !== S.active) useBridge(r.item);
+    if (r.tab && r.tab !== tab) setTab(r.tab);
+    pastBar();
+  } finally { ROUTING = false; }
+}
+window.addEventListener('popstate', () => { if (BOOTED) applyRoute(); });
+// dải báo khi đang xem ngày cũ
+function pastBar() {
+  const el = $('#pastBar'); if (!el) return;
+  const past = D !== todayISO();
+  el.hidden = !past;
+  if (past) setHTML(el, `<span>⚠ Đang xem số liệu <b>đến ngày ${esc(fmtDate(D))}</b> – không phải hôm nay. Số liệu nhập sau ngày này không hiện.</span><button class="btn xs" data-act="pastToday">Về hôm nay</button>`);
+}
 let tab = 'summary', selected = null, focusVal = 'all';
 const T = { cat: 'pile', loc: '', st: '', q: '', sel: new Set(), bulkDate: '', view: (() => { try { return localStorage.getItem('tView') || 'list'; } catch (e) { return 'list'; } })(), lastSel: '' };
 let storageWhere = '', reportImg = '';
@@ -101,6 +133,7 @@ function useBridge(id, keepTab = true) {
   if (LIN()) {
     $('#bridgeSel').value = PRIM(id); try { localStorage.setItem('cau-active', id); } catch (e) { } TSEL = null; applyRO(); tunnelBuild();
     if (nt !== tab) { recompute(false); setTab(nt); } else { applyTabsKind(); recompute(keepTab); }
+    syncHash();
     return;
   }
   selected = null; focusVal = 'all'; T.sel.clear(); T.loc = ''; T.q = ''; T.st = '';
@@ -109,6 +142,7 @@ function useBridge(id, keepTab = true) {
   applyRO();
   rebuildGeometry();
   if (nt !== tab) { recompute(false); setTab(nt); } else { applyTabsKind(); recompute(keepTab); }
+  syncHash();
 }
 
 // ----------------------------------------------------------------- lưu
@@ -274,6 +308,7 @@ function setTab(t) {
   if (t === 'route' && M3.road) routeAttach();
   render();
   try { localStorage.setItem('cau-tab', t); } catch (e) { }
+  syncHash();
 }
 function render() {
   applyBranding();
@@ -1892,22 +1927,40 @@ const MP = { sel: null, data: null, busy: false };
 
 // ================================================================ BỔ SUNG (v5.23): tìm cấu kiện · cảnh báo mới · khóa phạm vi nhà thầu
 // ---- tìm mã cấu kiện ở mọi cầu / hầm của dự án đang mở
-function gSearch(q) {
-  q = q.trim().toUpperCase(); const out = []; if (q.length < 2) return out;
+// 6.6: tìm nhanh (Ctrl+K) – trang, dự án, hạng mục, cấu kiện, mẫu, thiết bị, nhân sự, phép thử; gõ không dấu vẫn tìm được
+const ND = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase();
+function gSearch(q0) {
+  const q = ND(q0.trim()); const out = []; if (q.length < 2) return out;
+  const hit = (...xs) => xs.some(x => ND(x).includes(q)), ex = x => ND(x) === q;
+  // trang (chỉ các trang đang hiện trên menu)
+  for (const b of $$('#tabs button[data-tab]')) if (!b.hidden && hit(b.textContent)) out.push({ id: b.dataset.tab, code: b.textContent.replace(/\s*\d+\s*$/, '').trim(), kind: 'page', name: '', where: 'Trang', exact: ex(b.textContent), w: 3 });
+  // dự án
+  for (const p of regList()) if (p.id !== PID && canSeeProj(p.id) && (!isArchived(p.id) || isAdmin()) && hit(p.name, p.code, p.pkg)) out.push({ id: p.id, code: p.code || '', kind: 'proj', name: p.name || p.id, where: 'Dự án' + (p.station ? ' · ' + p.station : ''), exact: ex(p.code || ''), w: 2 });
   for (const id of ALLIDS()) {
     const c = S.bridges[id]?.config; if (!c) continue; const k = KIND(c);
-    if (k === 'bridge') { for (const x of modelOf(id).comps) if (x.code.toUpperCase().includes(q) || x.name.toUpperCase().includes(q)) { out.push({ id, code: x.code, kind: 'bridge', name: x.name, where: c.name, exact: x.code.toUpperCase() === q }); if (out.length > 200) break; } }
-    else if (k === 'tunnel') for (const b of layoutBlocks(c)) if (b.name.toUpperCase().includes(q) || b.code.toUpperCase().includes(q)) out.push({ id, code: b.code, kind: 'tunnel', name: (/^block/i.test(b.name) ? '' : 'Block ') + b.name + ' · ' + fmtKm(b.s, 0), where: c.name, exact: b.name.toUpperCase() === q });
+    if (hit(c.name, c.stt, c.km) && !isSec(id)) out.push({ id, code: String(c.stt ?? id), kind: 'item', name: c.name, where: (k === 'bridge' ? 'Cầu' : k === 'tunnel' ? 'Hầm' : 'Đường') + ' · ' + (c.km || ''), exact: ex(c.name), w: 2 });
+    if (k === 'bridge') { for (const x of modelOf(id).comps) if (ND(x.code).includes(q) || ND(x.name).includes(q)) { out.push({ id, code: x.code, kind: 'bridge', name: x.name, where: c.name, exact: ND(x.code) === q, w: 1 }); if (out.length > 400) break; } }
+    else if (k === 'tunnel') for (const b of layoutBlocks(c)) if (ND(b.name).includes(q) || ND(b.code).includes(q)) out.push({ id, code: b.code, kind: 'tunnel', name: (/^block/i.test(b.name) ? '' : 'Block ') + b.name + ' · ' + fmtKm(b.s) + ' – ' + fmtKm(b.e), where: c.name, exact: ND(b.code) === q, w: 1 });
   }
-  if (!PT) return out;
-  const SMD = samplesData();
-  if (SMD.loaded) for (const x of SMD.list) if (!x.deleted && `${x.id} ${x.maCK || ''}`.toUpperCase().includes(q)) out.push({ id: x.id, code: x.id, kind: 'sample', name: (x.maCK || '') + ' ' + (x.loaiMau || ''), where: 'Sổ nhận mẫu', exact: x.id.toUpperCase() === q });
-  const ED = equipData();
-  if (ED.loaded) for (const e of ED.list) if (`${e.id} ${e.ten} ${e.serial || ''}`.toUpperCase().includes(q)) out.push({ id: e.id, code: e.id, kind: 'equip', name: e.ten, where: 'Thiết bị', exact: e.id.toUpperCase() === q });
-  const SD = staffData();
-  if (SD.loaded) for (const p of SD.list) if (`${p.id} ${p.hoTen}`.toUpperCase().includes(q)) out.push({ id: p.id, code: p.id, kind: 'staff', name: p.hoTen + ' · ' + (p.chucVu || ''), where: 'Nhân sự', exact: p.id.toUpperCase() === q });
-  return out.sort((a, b) => b.exact - a.exact || a.code.length - b.code.length).slice(0, 25);
+  if (PT) {
+    const SMD = samplesData();
+    if (SMD.loaded) for (const x of SMD.list) if (!x.deleted && hit(x.id, x.maCK)) out.push({ id: x.id, code: x.id, kind: 'sample', name: (x.maCK || '') + ' ' + (x.loaiMau || ''), where: 'Sổ nhận mẫu', exact: ex(x.id), w: 1 });
+    const ED = equipData();
+    if (ED.loaded) {
+      for (const e of ED.list) if (hit(e.id, e.ten, e.serial)) out.push({ id: e.id, code: e.id, kind: 'equip', name: e.ten, where: 'Thiết bị', exact: ex(e.id), w: 1 });
+      for (const c of ED.cat || []) if (!c.deleted && hit(c.chiTieu, c.tieuChuan, c.nhom)) out.push({ id: c.id, code: c.tieuChuan || '', kind: 'cat', name: c.chiTieu || '', where: 'Danh mục phép thử' + (c.nhom ? ' · ' + c.nhom : ''), exact: ex(c.chiTieu), w: 1 });
+    }
+    const SD = staffData();
+    if (SD.loaded) for (const p of SD.list) if (hit(p.id, p.hoTen)) out.push({ id: p.id, code: p.id, kind: 'staff', name: p.hoTen + ' · ' + (p.chucVu || ''), where: 'Nhân sự', exact: ex(p.id) || ex(p.hoTen), w: 1 });
+  }
+  return out.sort((a, b) => b.exact - a.exact || b.w - a.w || a.code.length - b.code.length).slice(0, 30);
 }
+function openFind() {
+  const g = $('.gsearch'); if (g && g.parentElement !== document.body) document.body.appendChild(g);   // ra khỏi thanh đầu (bị ẩn ở giao diện mới)
+  document.body.classList.add('gs-open');
+  const i = $('#gSearch'); i.focus(); i.select(); gSearchShow();
+}
+function closeFind() { document.body.classList.remove('gs-open'); $('#gRes').hidden = true; }
 function gSearchShow() {
   const el = $('#gRes'), L = gSearch($('#gSearch').value);
   if (!$('#gSearch').value.trim()) { el.hidden = true; return; }
@@ -1915,7 +1968,11 @@ function gSearchShow() {
   el.hidden = false;
 }
 function gGo(id, code, kind) {
-  $('#gRes').hidden = true; $('#gSearch').value = '';
+  $('#gRes').hidden = true; $('#gSearch').value = ''; closeFind();
+  if (kind === 'page') { setTab(id); return; }
+  if (kind === 'proj') { switchProject(id); return; }
+  if (kind === 'item') { useBridge(id); if (!ITEM_TABS.has(tab)) setTab(KIND(S.bridges[id].config) === 'bridge' ? 'overview' : 'tover'); return; }
+  if (kind === 'cat') { setTab('catalog'); return; }
   if (['staff', 'equip', 'sample'].includes(kind) && !PT) return;
   if (kind === 'staff') { setTab('staff'); openStaff(id); return; }
   if (kind === 'equip') { setTab('equip'); openEquip(id); return; }
@@ -2033,7 +2090,7 @@ function projListHTML() {
   const L = regList(); if (!L.length) return '';
   const adm = isAdmin();
   return `<h4>Các dự án (${L.length})</h4><div class="tbl-wrap"><table class="grid compact"><thead><tr><th>#</th><th>Tên dự án</th><th>Mã</th><th>Trạm</th><th>Trạng thái</th><th>Ngày tạo</th><th></th></tr></thead><tbody>
-   ${L.map((p, k) => `<tr class="${p.id === PID ? 'hl' : ''}"><td>${k + 1}</td><td><b>${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</b>${p.id === PID ? ' <span class="stag ok">đang mở</span>' : ''}${p.pkg ? `<br><span class="small muted">Gói ${esc(p.pkg)}${p.owner ? ' · CĐT ' + esc(p.owner) : ''}</span>` : ''}</td>
+   ${L.map((p, k) => `<tr class="${p.id === PID ? 'hl' : ''}"><td>${k + 1}</td><td><button class="btn xs ghost" data-act="projFav" data-id="${esc(p.id)}" title="${projFav().includes(p.id) ? 'Bỏ yêu thích' : 'Yêu thích (lên đầu ô chọn dự án trên máy này)'}">${projFav().includes(p.id) ? '★' : '☆'}</button> <b>${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</b>${p.id === PID ? ' <span class="stag ok">đang mở</span>' : ''}${p.pkg ? `<br><span class="small muted">Gói ${esc(p.pkg)}${p.owner ? ' · CĐT ' + esc(p.owner) : ''}</span>` : ''}</td>
    <td>${esc(p.code || '')}</td><td>${esc(p.station || '')}</td>
    <td>${adm ? `<select data-pstat="${esc(p.id)}">${Object.entries(PSTATUS).map(([v, n]) => `<option value="${v}" ${(p.status || 'active') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` : esc(PSTATUS[p.status || 'active'])}</td>
    <td>${p.createdAt ? fmtDate(p.createdAt.slice(0, 10)) : ''}</td>
@@ -2465,12 +2522,22 @@ function bind() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('pseudo-fs')) { document.body.classList.remove('pseudo-fs'); $$('.fs-host').forEach(x => x.classList.remove('fs-host')); fsLabel(); } });
   $('#bridgeSel').addEventListener('change', e => { useBridge(e.target.value); });
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
-  $('#viewDate').addEventListener('change', e => { if (e.target.value) { D = e.target.value; recompute(); refreshDialog(); } });
-  $('#btnToday').onclick = () => { D = todayISO(); $('#viewDate').value = D; recompute(); };
+  $('#viewDate').addEventListener('change', e => { if (e.target.value) { D = e.target.value; recompute(); refreshDialog(); pastBar(); syncHash(false); } });
+  $('#btnToday').onclick = () => { D = todayISO(); $('#viewDate').value = D; recompute(); pastBar(); syncHash(false); };
   $('#btnUndo').onclick = undoLast;
   $('#gSearch').addEventListener('input', gSearchShow);
-  $('#gSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const a = $('#gRes a'); if (a) { e.preventDefault(); gGo(a.dataset.id, a.dataset.code, a.dataset.k); } } else if (e.key === 'Escape') { $('#gRes').hidden = true; } });
-  document.addEventListener('click', e => { if (!e.target.closest('.gsearch')) $('#gRes').hidden = true; });
+  $('#gSearch').addEventListener('keydown', e => {
+    const L = [...$$('#gRes a')], i = L.findIndex(a => a.classList.contains('on'));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!L.length) return;
+      const j = e.key === 'ArrowDown' ? (i + 1) % L.length : (i <= 0 ? L.length - 1 : i - 1);
+      L.forEach((a, k) => a.classList.toggle('on', k === j)); L[j].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') { const a = L[i] || L[0]; if (a) { e.preventDefault(); gGo(a.dataset.id, a.dataset.code, a.dataset.k); } }
+    else if (e.key === 'Escape') { closeFind(); e.target.blur(); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.gsearch') && !e.target.closest('#findBtn')) closeFind(); });
+  // Ctrl+K / ⌘K: tìm nhanh ở mọi trang
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openFind(); } });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); undoLast(); } });
   // chọn dãy dòng bằng Shift + bấm ô chọn
   document.addEventListener('click', e => {
@@ -2654,6 +2721,8 @@ function bind() {
         break;
       }
       case 'memOff': { const m = MB.list.find(x => x.id === a.dataset.id); if (m && confirm(`Thu hồi quyền của ${m.name || m.id} trong dự án này?`)) memberSave(m.id, { role: '', sc: [] }).then(ok => { if (ok) renderSettings(); }); break; }
+      case 'pastToday': $('#btnToday').click(); break;
+      case 'projFav': { const f = projFav(), id = a.dataset.id; LSJ('cau-proj-fav', f.includes(id) ? f.filter(x => x !== id) : [...f, id]); fillProjSel(); renderSettings(); break; }
       case 'uOn': if (isAdmin() && confirm('Bật lại tài khoản này?')) userUpdate(a.dataset.id, { active: true, disabledReason: null, updatedAt: new Date().toISOString() }); break;
       case 'invTpl': inviteTemplate(); break;
       case 'invXls': inviteFromExcel(); break;
@@ -2857,7 +2926,12 @@ const BKEY = (id, pid = PID) => pid === 'main' ? id : pid + ':' + id;        // 
 const OWN = (k, pid = PID) => pid === 'main' ? !k.includes(':') : k.startsWith(pid + ':');
 const unKey = k => k.includes(':') ? k.split(':').slice(1).join(':') : k;
 const regList = () => Object.entries(REG || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || '').localeCompare(b.createdAt || ''));
-function switchProject(pid) { try { localStorage.setItem('cau-proj', pid); } catch (e) { } location.reload(); }
+function switchProject(pid) {
+  try { localStorage.setItem('cau-proj', pid); } catch (e) { }
+  projTouch(pid);
+  try { history.replaceState(null, '', buildHash({ pid, tab: ITEM_TABS.has(tab) ? 'summary' : tab })); } catch (e) { }
+  location.reload();
+}
 let SETUP_DONE = {};
 async function saveRegistry() {
   if (ONLINE) return CLOUD.set('meta/registry', clone({ projects: REG, setupDone: SETUP_DONE }));
@@ -3360,6 +3434,9 @@ function startData() {
   const pickFirst = () => {
     {
       let want = ''; try { want = localStorage.getItem('cau-proj') || ''; } catch (e) { }
+      if (ROUTE0.pid && REG[ROUTE0.pid]) want = ROUTE0.pid;
+      else if (ROUTE0.pid) setTimeout(() => toast('Link trỏ tới dự án không có hoặc bạn chưa được xem – đã mở dự án gần nhất.', 5000), 2500);
+      if (ROUTE0.pid && REG[ROUTE0.pid] && !canSeeProj(ROUTE0.pid)) setTimeout(() => toast('Bạn chưa được xem dự án trong link – đã mở dự án gần nhất.', 5000), 2500);
       // người nhập liệu mở lần đầu → vào dự án có cầu được giao
       const vis = regList().filter(p => canSeeProj(p.id));
       if (!vis.length) { showAuth('wait', 'Tài khoản của bạn chưa được giao dự án nào – liên hệ quản trị.'); return; }
@@ -3647,11 +3724,23 @@ function applyBranding() {
   document.title = 'Quản lý tiến độ';
   const tb = $('#tabs button[data-tab=summary]'); if (tb) tb.textContent = '🗂️ Tiến độ tổng thể';
 }
+// 6.6: ô chọn dự án – ★ yêu thích (máy này) lên đầu, rồi gần đây, rồi tất cả; tìm theo tên/mã ở Ctrl+K
+const LSJ = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '[]'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } return []; };
+const projFav = () => LSJ('cau-proj-fav'), projRecent = () => LSJ('cau-proj-recent');
+function projTouch(pid) { LSJ('cau-proj-recent', [pid, ...projRecent().filter(x => x !== pid)].slice(0, 5)); }
 function fillProjSel() {
   const sel = $('#projSel'); if (!sel || !REG) return;
   const L = regList().filter(p => canSeeProj(p.id) && (!isArchived(p.id) || isAdmin() || p.id === PID));
-  setHTML(sel, L.map(p => `<option value="${esc(p.id)}" ${p.id === PID ? 'selected' : ''}>${isArchived(p.id) ? '🗄 ' : ''}${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</option>`).join('')
-    + (isAdmin() ? '<option value="__new">＋ Tạo dự án mới…</option>' : ''));
+  const nm = p => `${isArchived(p.id) ? '🗄 ' : ''}${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}`;
+  const o = (p, star) => `<option value="${esc(p.id)}" ${p.id === PID ? 'selected' : ''}>${star ? '★ ' : ''}${nm(p)}</option>`;
+  const fav = projFav(), rec = projRecent();
+  const F = L.filter(p => fav.includes(p.id)), R = rec.map(id => L.find(p => p.id === id)).filter(p => p && !fav.includes(p.id) && p.id !== PID).slice(0, 3);
+  const rest = L.filter(p => !F.includes(p) && !R.includes(p));
+  const grouped = L.length > 4 && (F.length || R.length);
+  setHTML(sel, grouped
+    ? `${F.length ? `<optgroup label="★ Yêu thích">${F.map(p => o(p)).join('')}</optgroup>` : ''}${R.length ? `<optgroup label="Gần đây">${R.map(p => o(p)).join('')}</optgroup>` : ''}<optgroup label="Tất cả dự án">${rest.map(p => o(p)).join('')}</optgroup>`
+      + (isAdmin() ? '<option value="__new">＋ Tạo dự án mới…</option>' : '')
+    : [...F, ...L.filter(p => !F.includes(p))].map(p => o(p, fav.includes(p.id))).join('') + (isAdmin() ? '<option value="__new">＋ Tạo dự án mới…</option>' : ''));
   $('#projSelWrap').hidden = L.length < 2 && !isAdmin();
 }
 function fillBridgeSel() {
@@ -3762,7 +3851,7 @@ function ptnBoot() {
 function bootUI() {
   $('#viewDate').value = D;
   setTimeout(() => checkNewWarnings(0), 2500);
-  initShell({ user: () => ME ? { name: ME.name, email: ME.email, role: ME.role, photo: ME.photo || ME.photoURL || '' } : null, online: () => !!ONLINE, setTab: t => setTab(t), tab: () => tab, redCount: () => { try { return can('tasks.r') ? openRedCount() : 0; } catch (e) { return 0; } }, canTasks: () => can('tasks.r') });
+  initShell({ openFind: () => openFind(), user: () => ME ? { name: ME.name, email: ME.email, role: ME.role, photo: ME.photo || ME.photoURL || '' } : null, online: () => !!ONLINE, setTab: t => setTab(t), tab: () => tab, redCount: () => { try { return can('tasks.r') ? openRedCount() : 0; } catch (e) { return 0; } }, canTasks: () => can('tasks.r') });
   viewer = lazyBridgeViewer(onPick, LAYERS); prefetch3d();
   initDataTables();
   apply3D();
@@ -3784,9 +3873,11 @@ function bootUI() {
   userChip();
   setTimeout(autoSetup, 1500);
   let t0 = 'summary'; try { t0 = localStorage.getItem('cau-tab') || 'summary'; } catch (e) { }
+  if (ROUTE0.tab && (!ROUTE0.pid || ROUTE0.pid === PID)) t0 = ROUTE0.tab;
+  if (ROUTE0.item && ROUTE0.pid === PID && S.bridges[ROUTE0.item]) S.active = ROUTE0.item;
   tab = $('#tab-' + t0) && !(t0 === 'logs' && !ONLINE) ? t0 : 'summary';
-  useBridge(S.active, false);
-  setTab(tab);
+  ROUTING = true; useBridge(S.active, false); setTab(tab); ROUTING = false;
+  syncHash(false); pastBar();
   setNet();
   window.__app = { get S() { return S; }, get E() { return E; }, get ME() { return ME; }, comps: () => comps, viewer: () => viewer, setDate: d => { D = d; $('#viewDate').value = d; recompute(); }, use: id => useBridge(id), sync: () => syncNow(), rv: () => RV };
 }

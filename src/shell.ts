@@ -7,7 +7,7 @@ import { setHTML, insertHTML } from './ui/html';
 export interface ShellUser { name?: string; email?: string; role?: string; photo?: string }
 type Ctx = {
   setTab: (t: string) => void; tab: () => string; redCount: () => number; canTasks: () => boolean;
-  user: () => ShellUser | null; online: () => boolean;
+  user: () => ShellUser | null; online: () => boolean; openFind?: () => void;
 };
 let C: Ctx;
 const LS = { shell: 'ui-shell', theme: 'ui-theme', hide: 'ui-sb-hide' };
@@ -60,6 +60,7 @@ export function initShell(ctx: Ctx) {
   const tools = document.createElement('div'); tools.className = 'hd-tools';
   setHTML(tools, `<span class="sync" id="syncDot" tabindex="0"><i></i><span class="sync-t"></span></span>
     <button class="hd-ic" id="hdMore" title="Dự án, hạng mục, ngày xem" aria-label="Bộ chọn">⋯</button>
+    <button class="hd-ic" id="findBtn" title="Tìm nhanh (Ctrl+K)" aria-label="Tìm nhanh"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
     <button class="hd-ic" id="bellBtn" title="Công việc và cảnh báo" aria-label="Thông báo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-n" hidden></span></button>
     <button class="hd-ic" id="themeBtn"></button>
     <span class="av-wrap"><button class="avatar" id="avatarBtn" aria-haspopup="menu" aria-expanded="false"></button><div class="av-menu" id="avatarMenu" role="menu" hidden></div></span>`);
@@ -84,6 +85,7 @@ export function initShell(ctx: Ctx) {
     if (el.closest('#drawerBtn')) { if (mobile()) drawer(true); else { const h = !document.body.classList.contains('sb-hide'); document.body.classList.toggle('sb-hide', h); set(LS.hide, h ? '1' : '0'); setTimeout(() => dispatchEvent(new Event('resize')), 220); } return; }
     if (el.closest('#sbOv')) { drawer(false); return; }
     if (el.closest('#themeBtn')) { const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; set(LS.theme, cur); applyTheme(cur); return; }
+    if (el.closest('#findBtn')) { C.openFind?.(); return; }
     if (el.closest('#bellBtn')) { C.setTab('tasks'); return; }
     if (el.closest('#hdMore')) { document.body.classList.toggle('hd-open'); return; }
     if (el.closest('#avatarBtn')) { menu($('#avatarMenu')!.hidden); return; }

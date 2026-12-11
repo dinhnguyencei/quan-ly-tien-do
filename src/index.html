@@ -41,7 +41,7 @@
     <label class="vd">Xem đến ngày <input type="date" id="viewDate"></label>
     <button class="btn ghost" id="btnToday" title="Đặt ngày xem là hôm nay">Hôm nay</button>
     <button class="btn ghost" id="btnUndo" title="Hoàn tác thao tác nhập liệu gần nhất (Ctrl+Z)" disabled>↶ Hoàn tác</button>
-    <span class="gsearch"><input type="search" id="gSearch" placeholder="🔍 Tìm mã cấu kiện…" autocomplete="off" title="Tìm theo mã / tên: cọc (C15), bệ (T1-BE), dầm (N1-D3), block hầm… ở mọi cầu, hầm của dự án"><span id="gRes" class="g-res" hidden></span></span>
+    <span class="gsearch"><input type="search" id="gSearch" placeholder="🔍 Tìm trang, dự án, cầu, cọc, thiết bị, nhân sự… (Ctrl+K)" autocomplete="off" title="Tìm theo mã / tên: cọc (C15), bệ (T1-BE), dầm (N1-D3), block hầm… ở mọi cầu, hầm của dự án"><span id="gRes" class="g-res" hidden></span></span>
     <span id="userChip" class="user-chip" hidden></span>
     <button class="btn ghost" id="btnHelp">❔ Hướng dẫn</button>
   </div>
@@ -79,6 +79,7 @@
   <button data-tab="settings" id="tabSettings">Cài đặt</button>
 </nav>
 <main>
+  <div class="past-bar" id="pastBar" hidden role="status"></div>
   <section class="tab" id="tab-summary"></section>
   <section class="tab" id="tab-tover"></section>
   <section class="tab" id="tab-t3d"><div class="split"><div class="viewer-host" id="host-t3d"><div class="t3d-bar" id="t3dBar"></div></div><aside class="side" id="t3dSide"></aside></div></section>
