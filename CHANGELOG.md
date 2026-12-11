@@ -1,5 +1,15 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.8.0 – Hạng mục C (đợt 2b): hệ thống thiết kế, biểu tượng SVG, bảng dữ liệu dùng chung (beta 11/12/2026)
+
+- **Biến thiết kế** `src/tokens.css`: màu theo logo (#2E3192, #ED1C24, #0b3b66), màu trạng thái (`--c-done` đỏ = đã thi công; `--c-late` tím = quá hạn; `--c-soon` cam = sắp đến hạn; `--c-ok`, `--c-info`), cỡ chữ, khoảng cách, bo góc, bóng; bản tối riêng.
+- **4 mốc màn hình** (≤ 600 · ≤ 900 · ≤ 1200 · > 1200) thay 17 mốc cũ (640, 700, 720, 760, 800, 820, 1000, 1100, 1250, 1280, 1300, 1400, 1500…). Kiểm bằng ảnh chụp 14 trang × 5 độ rộng (390/768/1024/1366/1440) trước–sau, so từng điểm ảnh: chỉ 3/70 ảnh đổi, đều có chủ ý (Tổng quan cầu 3 cột ở 1366; vòng % hiện ở Tổng quan dự án 1366/1440). Thanh đầu gọn ở mọi độ rộng (trước: ≤ 1500 px). Container query cho trang Việc của tôi.
+- **Biểu tượng SVG** (bộ Lucide, giấy phép ISC – `src/ui/icons.ts`) cho menu bên và thanh dưới điện thoại, thay ký tự / emoji.
+- **Màu cảnh báo đổi được**: Cài đặt → Giao diện → Màu quá hạn / Màu sắp đến hạn (lưu trên máy, có nút Màu mặc định). Trang Việc của tôi, Công việc và cảnh báo, dải ngày cũ dùng các màu này; đỏ chỉ còn cho "đã thi công".
+- **Bảng dữ liệu dùng chung** `src/ui/table.js`: sắp xếp (bấm tiêu đề), lọc từng cột (gõ không dấu / chọn), chọn cột hiện (lưu trên máy), phân trang 50/100/200/Tất cả, cuộn ảo khi Tất cả > 300 dòng, cột đầu và tiêu đề cố định, xuất Excel đúng phần đang lọc và các cột đang hiện. Áp dụng trước cho **Nhật ký thay đổi**.
+- Lỗi bắt được nhờ test: dòng bảng `<tr>` làm sạch rời (ngoài `<table>`) bị bỏ → cuộn ảo dựng trong bảng tạm rồi chuyển dòng. Đã rà toàn bộ mã: không chỗ nào khác gắn dòng bảng rời.
+- Kiểm thử: 20/20 unit (thêm 7 test bảng, môi trường jsdom), kịch bản 500 dòng nhật ký (lọc, sắp xếp, trang, cột, Excel 75 dòng đang lọc), hồi quy mọi tab, Ctrl+K, địa chỉ trang, vai trò, trình tạo dự án.
+
 ## 6.7.0 – Hạng mục C (đợt 2a): "Việc của tôi hôm nay", menu 5 nhóm thu gọn được (beta 11/12/2026)
 
 - **Trang chủ "Việc của tôi hôm nay"** (`src/home.js`, `#/viec-cua-toi`, mặc định khi mở lần đầu, logo trên thanh đầu cũng về đây):

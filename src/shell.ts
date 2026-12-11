@@ -4,13 +4,14 @@
 // Không đổi logic các tab: vẫn dùng nút #tabs button[data-tab]. Giao diện cũ: Cài đặt → Giao diện, hoặc ?ui=classic.
 import { PENDING } from './cloud.js';
 import { setHTML, insertHTML } from './ui/html';
+import { icon, hasIcon } from './ui/icons';
 export interface ShellUser { name?: string; email?: string; role?: string; photo?: string }
 type Ctx = {
   setTab: (t: string) => void; tab: () => string; redCount: () => number; canTasks: () => boolean;
   user: () => ShellUser | null; online: () => boolean; openFind?: () => void;
 };
 let C: Ctx;
-const LS = { shell: 'ui-shell', theme: 'ui-theme', hide: 'ui-sb-hide', fold: 'ui-sb-fold' };
+const LS = { shell: 'ui-shell', theme: 'ui-theme', hide: 'ui-sb-hide', fold: 'ui-sb-fold', late: 'ui-c-late', soon: 'ui-c-soon' };
 // 6.7: nhóm menu thu gọn (lưu trên máy) – nhóm chứa trang đang mở luôn mở
 const folded = (): string[] => { try { return JSON.parse(get(LS.fold) || '[]'); } catch { return []; } };
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -31,9 +32,15 @@ function decorate(b: HTMLElement) {
   const t = (b.textContent || '').trim().replace(/^[\p{Extended_Pictographic}️‍\s]+/u, '');
   b.textContent = ''; b.title = t;
   const s = document.createElement('span'); s.className = 'lb'; s.textContent = t; b.append(s); if (badge) b.append(badge);
+  const k = b.dataset.tab || ''; if (hasIcon(k)) insertHTML(b, 'afterbegin', icon(k));   // 6.8: biểu tượng SVG
 }
 const label = (t: string) => ($(`#tabs button[data-tab="${t}"] .lb`)?.textContent || $(`#tabs button[data-tab="${t}"]`)?.textContent || '').trim();
 
+// 6.8: màu cảnh báo (quá hạn / sắp đến hạn) người dùng chọn – lưu trên máy, ghi đè biến --c-late / --c-soon
+export function applyWarnColors() {
+  const r = document.documentElement.style;
+  for (const [k, v] of [['--c-late', get(LS.late)], ['--c-soon', get(LS.soon)]] as const) if (v && /^#[0-9a-f]{6}$/i.test(v)) r.setProperty(k, v); else r.removeProperty(k);
+}
 export function applyTheme(v = get(LS.theme) || 'light') {
   const dark = v === 'dark' || (v === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -44,7 +51,7 @@ const initials = (u: ShellUser | null) => { const n = (u?.name || u?.email || ''
 
 export function initShell(ctx: Ctx) {
   C = ctx;
-  applyTheme();
+  applyTheme(); applyWarnColors();
   if (!shellOn()) return;
   document.body.classList.add('shell');
   if (get(LS.hide) === '1') document.body.classList.add('sb-hide');
@@ -74,7 +81,7 @@ export function initShell(ctx: Ctx) {
   $('main')?.prepend(crumb);
   // ---- điện thoại: thanh dưới + lớp phủ
   const bot = document.createElement('nav'); bot.className = 'bnav'; bot.id = 'bnav';
-  setHTML(bot, BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + '<button data-bt="__more"><i class="ic">☰</i><span class="lb">Menu</span></button>');
+  setHTML(bot, BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + `<button data-bt="__more">${icon('menu', 20)}<span class="lb">Menu</span></button>`);
   document.body.append(bot);
   const ov = document.createElement('div'); ov.className = 'sb-ov'; ov.id = 'sbOv'; document.body.append(ov);
   const drawer = (on: boolean) => document.body.classList.toggle('drawer-on', on);
@@ -154,7 +161,7 @@ export function shellSync(t: string) {
     if (x.dataset.bt === '__more') return;
     const base = BOTTOM[i], k = vis(base) ? base : ALT[base] && vis(ALT[base]) ? ALT[base] : base;
     x.dataset.bt = k; x.hidden = !vis(k);
-    setHTML(x, `<i class="ic">${BICON[k] || '•'}</i><span class="lb">${BSHORT[k] || label(k)}</span>`);
+    setHTML(x, `${hasIcon(k) ? icon(k, 20) : `<i class="ic">${BICON[k] || '•'}</i>`}<span class="lb">${BSHORT[k] || label(k)}</span>`);
     x.classList.toggle('on', k === t);
   });
   shellBell(); syncUpdate();
@@ -172,10 +179,19 @@ export function uiCardHTML(): string {
   return `<div class="card"><h3>Giao diện</h3>
     <label class="small">Khung giao diện <select id="uiShell"><option value="1" ${sh ? 'selected' : ''}>Mới – menu bên trái</option><option value="0" ${sh ? '' : 'selected'}>Cũ – thanh tab ngang</option></select></label>
     <label class="small">Màu <select id="uiTheme"><option value="light" ${th === 'light' ? 'selected' : ''}>Sáng</option><option value="dark" ${th === 'dark' ? 'selected' : ''}>Tối</option><option value="auto" ${th === 'auto' ? 'selected' : ''}>Theo thiết bị</option></select></label>
-    <p class="tiny muted">Chỉ áp dụng trên thiết bị này. Đổi khung giao diện thì trang tự tải lại.</p></div>`;
+    <div class="ui-warn"><label class="small">Màu quá hạn <input type="color" id="uiCLate" value="${get(LS.late) || '#7c3aed'}"></label>
+      <label class="small">Màu sắp đến hạn <input type="color" id="uiCSoon" value="${get(LS.soon) || '#ea580c'}"></label>
+      <button class="btn xs ghost" id="uiCReset" type="button">Màu mặc định</button></div>
+    <p class="tiny muted">Đỏ luôn dành cho "đã thi công" trên 3D và bảng tiến độ; cảnh báo dùng màu riêng ở trên và luôn kèm chữ. Chỉ áp dụng trên thiết bị này. Đổi khung giao diện thì trang tự tải lại.</p></div>`;
 }
+document.addEventListener('click', e => {
+  if ((e.target as HTMLElement).id !== 'uiCReset') return;
+  try { localStorage.removeItem(LS.late); localStorage.removeItem(LS.soon); } catch { /* */ }
+  applyWarnColors(); const a = $('#uiCLate') as HTMLInputElement | null, b = $('#uiCSoon') as HTMLInputElement | null; if (a) a.value = '#7c3aed'; if (b) b.value = '#ea580c';
+});
 document.addEventListener('change', e => {
   const t = e.target as HTMLSelectElement;
   if (t.id === 'uiTheme') { set(LS.theme, t.value); applyTheme(t.value); }
   if (t.id === 'uiShell') { set(LS.shell, t.value); location.reload(); }
+  if (t.id === 'uiCLate' || t.id === 'uiCSoon') { set(t.id === 'uiCLate' ? LS.late : LS.soon, t.value); applyWarnColors(); }
 });

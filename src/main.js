@@ -1,6 +1,7 @@
 import { syncCol } from './data/sync';
 import { buildHash, parseHash, ITEM_TABS } from './router.js';
 import { STRICT, IS_BETA, BETA_SHARES_PROD, ROOT_ADMIN_EMAILS, SESSION_DAYS } from './config';
+import './tokens.css';
 import './style.css';
 import './shell.css';
 import './shell-dark.css';
@@ -28,6 +29,7 @@ import { initShell, shellSync, shellBell, uiCardHTML, shellUser } from './shell.
 import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts';
 import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
+import { dataTable } from './ui/table.js';
 import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDING } from './cloud.js';
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
@@ -3548,15 +3550,29 @@ function userChip() {
 }
 
 // ---------------------------------------------------------------- nhật ký
+// 6.8: bảng dùng chung (src/ui/table.js) – sắp xếp, lọc từng cột, chọn cột, phân trang, xuất Excel phần đang lọc
+const logTs = t => { const d = t?.toDate ? t.toDate() : t ? new Date(t) : null; return d && !isNaN(d) ? d : null; };
+let LOG_TBL = null;
 function renderLogs() {
   const el = $('#tab-logs'); if (!el) return;
-  const list = LOGS.filter(l => !logFilter || l.bridge === logFilter);
-  const ts = t => { const d = t?.toDate ? t.toDate() : t ? new Date(t) : null; return d ? d.toLocaleString('vi-VN') : '…'; };
-  setHTML(el, `<div class="card"><div class="page-h"><div><h2>Nhật ký cập nhật số liệu</h2><div class="muted">200 thay đổi gần nhất – ai nhập, lúc nào, thay đổi gì</div></div>
-    <select id="logFilter"><option value="">Tất cả các cầu</option>${BRIDGE_IDS.map(id => `<option value="${id}" ${id === logFilter ? 'selected' : ''}>${esc(S.bridges[id].config.name)}</option>`).join('')}</select></div>
-    <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Thời gian nhập</th><th>Người nhập</th><th>${TUNP() ? 'Ống hầm' : 'Cầu'}</th><th>Hạng mục</th><th>Mã</th><th>Trước</th><th>Sau</th></tr></thead><tbody>
-    ${list.map(l => `<tr><td class="nowrap">${ts(l.t)}</td><td>${esc(l.name || l.email)}</td><td>${esc(S.bridges[l.bridge]?.config.name || l.bridge)}</td><td>${esc(TUNP() && l.kind === 'prog' ? 'BT vỏ hầm' : KIND_LABEL[l.kind] || l.kind)}</td><td class="code">${esc(l.code)}</td><td class="muted">${esc(l.before)}</td><td><b>${esc(l.after)}</b></td></tr>`).join('') || '<tr><td colspan="7" class="muted center">Chưa có thay đổi nào.</td></tr>'}
-    </tbody></table></div></div>`);
+  const list = LOGS;
+  LOG_TBL ||= dataTable({
+    id: 'logs', exportName: `nhat-ky-${PID}`, sheet: 'Nhat ky', toXLSX, download, sort: 't', dir: -1, empty: 'Chưa có thay đổi nào.',
+    columns: [
+      { key: 't', label: 'Thời gian nhập', get: l => { const d = logTs(l.t); return d ? d.toLocaleString('vi-VN') : '…'; }, sortVal: l => logTs(l.t)?.getTime() || 0, nowrap: true, xw: 20 },
+      { key: 'who', label: 'Người nhập', get: l => l.name || l.email || '', filter: 'select', xw: 24 },
+      { key: 'br', label: TUNP() ? 'Ống hầm' : 'Hạng mục', get: l => S.bridges[l.bridge]?.config.name || l.bridge || '', filter: 'select', xw: 22 },
+      { key: 'kind', label: 'Loại', get: l => TUNP() && l.kind === 'prog' ? 'BT vỏ hầm' : KIND_LABEL[l.kind] || l.kind || '', filter: 'select', xw: 16 },
+      { key: 'code', label: 'Mã', get: l => l.code || '', html: l => `<span class="code">${esc(l.code || '')}</span>`, xw: 14 },
+      { key: 'before', label: 'Trước', get: l => l.before || '', html: l => `<span class="muted">${esc(l.before || '')}</span>`, xw: 30 },
+      { key: 'after', label: 'Sau', get: l => l.after || '', html: l => `<b>${esc(l.after || '')}</b>`, xw: 30 },
+      { key: 'email', label: 'Email', get: l => l.email || '', hide: true, xw: 26 },
+    ],
+  });
+  setHTML(el, `<div class="card"><div class="page-h"><div><h2>Nhật ký cập nhật số liệu</h2><div class="muted">200 thay đổi gần nhất – ai nhập, lúc nào, thay đổi gì. Bấm tiêu đề cột để sắp xếp, gõ vào ô dưới tiêu đề để lọc.</div></div>
+</div>
+    <div id="logTbl"></div></div>`);
+  LOG_TBL.render($('#logTbl'), list);
 }
 
 // ---------------------------------------------------------------- quản lý người dùng + kết nối (trong Cài đặt)
