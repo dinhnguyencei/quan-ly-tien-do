@@ -1,6 +1,8 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.2.0 – Hạng mục B (phần 2): giảm lượt đọc trang tiến độ (beta 11/12/2026)
+## 6.2.0 – Hạng mục B (phần 2): giảm lượt đọc trang tiến độ (beta + bản chính 11/12/2026)
+
+> Luật Firestore chặt hơn (bắt buộc `updatedAt == request.time` khi lưu tiến độ/cấu hình) **chưa bật**: máy còn mở tab 6.1 sẽ bị từ chối lưu. Bật sau khi các máy đã tải lại sang 6.2 (khoảng 2–3 ngày). Bản luật đã nằm trong `firebase/firestore.rules` và qua 98/98 test.
 
 ### Đã làm
 - Cấu hình + tiến độ công trình (bridges, progress; dự án gốc và projects/{p}/…) đồng bộ theo phần thay đổi: mọi lần ghi tự gắn `updatedAt` = giờ máy chủ; bộ đệm trên máy, tải lại đầy đủ mỗi 12 giờ.
