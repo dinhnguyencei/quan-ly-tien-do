@@ -2401,6 +2401,8 @@ const attach_ENV = { $, esc, toast, fmtDate, ME: () => ME, ONLINE: () => !!ONLIN
 function attach_load() { return attach_P ||= import('./attach.js').then(m => { m.initAttach(attach_ENV); attach_M = m; return m; }).catch(e => { attach_P = null; throw e; }); }
 addEventListener('att-refresh', () => { if (ONLINE) attach_load().then(m => m.refreshPanels()).catch(() => { }); });
 addEventListener('att-cfg', () => { attach_M?.resetCfg(); });
+// 6.11 – lấy lại cấu hình khi quay lại ứng dụng (quản trị vừa bật / tắt)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) attach_M?.resetCfg(); });
 function home_load() { return home_P ||= import('./home.js').then(m => { m.initHome(home_ENV); home_M = m; if (tab === 'home') render(); return m; }).catch(e => { home_P = null; throw e; }); }
 function renderHome() { if (home_M) return home_M.renderHome(); setHTML($('#tab-home'), '<div class="card"><p class="muted">Đang tải…</p></div>'); home_load().catch(() => toast('Không tải được trang – kiểm tra mạng rồi thử lại.')); }
 function renderReport(...a) { if (report_M) return report_M.renderReport(...a); report_load().then(m => m.renderReport(...a)).catch(() => { }); }

@@ -96,7 +96,7 @@ export async function flush() {
         const id = j.id;
         await E.CLOUD().set(`${colOf(j.kind, j.pid)}/${id}`, { key: keyOf(j.pid, j.kind, j.ref), pid: j.pid, kind: j.kind, ref: j.ref, item: j.item || '', name: x.name, fileId: x.fileId, url: x.url,
           thumb: x.thumb || '', mime: j.mime, size: x.size || j.size, takenAt: new Date(j.taken).toISOString(), by: (E.ME()?.email || '').toLowerCase(), note: j.note || '' });
-        await qDel(id);
+        await qDel(id); LIST.delete(keyOf(j.pid, j.kind, j.ref));
       } catch (e) {
         j.tries = (j.tries || 0) + 1; j.err = String(e.message || e).slice(0, 200); await qPut(j);
         if (j.tries >= 3 && j.tries % 3 === 0) E.toast('Chưa tải được tệp lên: ' + j.err, 6000);
@@ -109,11 +109,17 @@ export async function flush() {
 // ---------------------------------------------------------------- khung hiển thị (gắn vào hồ sơ cấu kiện, thiết bị, mẫu…)
 const LIST = new Map();   // key → { list, at }
 export async function refreshPanels() {
-  for (const el of document.querySelectorAll('.att[data-att]')) {
+  const els = document.querySelectorAll('.att[data-att]'); if (!els.length) return;
+  const c = await cfg().catch(() => ({}));
+  if (!c.url) {   // chưa bật: không đọc danh sách (không tốn lượt đọc), ẩn nút thêm
+    for (const el of els) { el.querySelector('.att-add')?.remove(); const box = el.querySelector('.att-l'); if (box) setHTML(box, '<span class="small muted">Chức năng đính kèm chưa bật (quản trị: Cài đặt → 📎 Ảnh / tệp đính kèm).</span>'); }
+    return;
+  }
+  for (const el of els) {
     const k = el.dataset.att, ctx = JSON.parse(el.dataset.ctx);
     let L = LIST.get(k);
     if (!L || Date.now() - L.at > 60000) {
-      try { L = { list: (await E.CLOUD().queryCol(colOf(ctx.kind, ctx.pid), 'key', k)).filter(a => !a.deleted), at: Date.now() }; } catch (e) { L = { list: [], at: Date.now(), err: e.message }; }
+      try { L = { list: (await E.CLOUD().queryCol(colOf(ctx.kind, ctx.pid), 'key', k)).filter(a => !a.deleted), at: Date.now() }; } catch (e) { L = { list: [], at: Date.now(), err: e.code === 'permission-denied' ? 'chưa có quyền xem' : e.message }; }
       LIST.set(k, L);
     }
     const Q = (await qAll().catch(() => [])).filter(j => keyOf(j.pid, j.kind, j.ref) === k);
