@@ -1,5 +1,20 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.4.0 – Hạng mục B (phần 4): trình tạo dự án, lưu trữ dự án (beta 11/12/2026)
+
+- **Trình tạo dự án** 5 bước (Loại & cách tạo → Thông tin chung → Hạng mục → Phụ trách dự án → Xem lại & tạo), mô-đun `src/wizard.js` tải khi cần.
+  - Loại: cầu · hầm · hỗn hợp (cầu + hầm + đường).
+  - Từ mẫu: cầu dầm Super T / dầm I / dầm bản (số nhịp, chiều dài nhịp, dầm/nhịp, cọc/mố, cọc/trụ, D, L cọc); ống hầm (lý trình, dài block, vỏ dày); đoạn đường (lý trình, bề rộng; tự trừ phần cầu, hầm trên đoạn).
+  - Dữ liệu từ mẫu được dựng đúng định dạng file mẫu Excel rồi chạy qua bộ đọc sẵn có (`parseTemplate`, `parseTunnelWorkbook`) → cùng bộ kiểm tra lỗi với đường nhập Excel.
+  - Nhân bản dự án có sẵn: chép cấu hình hạng mục, không chép số liệu thi công/thí nghiệm.
+  - Từ file Excel: giữ đường cũ (tải mẫu cầu/hầm, chọn file).
+  - Thông tin dự án lưu ở `meta/registry`: mã, chủ đầu tư, gói thầu, trạm phụ trách, trạng thái, loại. Mời Phụ trách dự án ngay khi tạo.
+- **Trạng thái dự án**: Đang thi công · Tạm dừng · Hoàn thành · **Lưu trữ (chỉ đọc)**. Dự án lưu trữ ẩn khỏi ô chọn dự án (quản trị vẫn thấy, có dấu 🗄), không ai nhập được kể cả quản trị; luật Firestore chặn ghi tiến độ, cấu hình công trình, thông tin dự án (đọc `meta/registry` chỉ khi ghi).
+- Mô hình 3D tuyến đường chỉ dựng cho bình đồ QN–PLK; đoạn đường của dự án khác hiện thông báo thay vì vẽ nhầm tuyến.
+- Thước lý trình dải "Đoạn đã thi công": bước vạch theo khoảng trống, tuyến ngắn không chồng nhãn.
+- Kiểm thử: 158/158 ca luật (thêm 9 ca lưu trữ), tạo thử 4 kiểu dự án trên máy chủ giả, hồi quy mọi tab 1440/390.
+- **Luật 6.4 chưa xuất bản**: trước khi xuất bản, trạng thái Lưu trữ chỉ khóa trên giao diện.
+
 ## 6.3.0 – Hạng mục B (phần 3): vai trò theo dự án, Ban giám đốc (beta 11/12/2026)
 
 > **Luật 6.3 đã xuất bản lên tien-do-9-cau ngày 11/12/2026** (bản trong Console khớp mã băm với bản đã qua 149 test). Trang chính 6.2 và beta 6.3 đọc dữ liệu bình thường. Luật 6.0 còn trong lịch sử Console để quay lại.
