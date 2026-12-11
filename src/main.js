@@ -236,7 +236,7 @@ function loadPtn() {
   return PTP ||= import('./ptn.js').then(m => {
     ({ initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff, initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData, initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData, initPtnReport, initPtnHome, renderPtnHome, ptnHomeClick, initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } = m); eqLocName = m.locName; PT = m;
     ptnBoot(); applyStaffTab(); taskBadge();
-    if (['staff', 'equip', 'tasks', 'samples', 'pay', 'ptnhome', 'catalog'].includes(tab)) render();
+    if (['staff', 'equip', 'tasks', 'samples', 'pay', 'ptnhome', 'catalog', 'home'].includes(tab)) render();
     return m;
   }).catch(e => { PTP = null; if (staleChunk(e)) return new Promise(() => { }); toast('Không tải được phần Phòng thí nghiệm – kiểm tra mạng rồi thử lại.', 5000); throw e; });
 }
@@ -316,7 +316,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
+  ({ home: renderHome, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
   if (tab === 'report') { const h = $('#ptnRepHost'); if (h && PT?.ptnRepCardHTML && !h.firstChild) setHTML(h, PT.ptnRepCardHTML()); }
   if (BOOTED) taskBadge();
 }
@@ -2342,6 +2342,30 @@ const report_ENV = {
   get MP() { return MP; }
 };
 function report_load() { return report_P ||= Promise.all([import('./tab-report.js'), lin_load()]).then(([m]) => { m.init(report_ENV); report_M = m; render(); return m; }).catch(e => { report_P = null; toast('Không tải được phần này – kiểm tra mạng rồi thử lại.', 5000); throw e; }); }
+// tên ngắn dự án (thẻ, nhãn): mã dự án nếu có, không thì rút gọn theo tên
+function PSHORT(pid) { const r = REG?.[pid]; if (r?.code) return r.code; const n = (r?.name || regList().find(p => p.id === pid)?.name || pid || '').replace(/^Dự án\s*/i, ''); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 24) || 'PTN'; }
+// 6.7: "Việc của tôi hôm nay" (src/home.js, tải khi cần)
+let home_M = null, home_P = null;
+const home_ENV = {
+  $, esc, fmtDate, ME: () => ME, PT: () => PT, can: c => can(c), ptnRole: () => ptnRole(), PID: () => PID, tab: () => tab,
+  bridgeWarnings: () => TUNP() ? [] : BRIDGE_IDS.flatMap(id => warningsFor(id)), bname: id => S.bridges[id]?.config?.name || id,
+  projShort: pid => PSHORT(pid), setTab: t => setTab(t), switchProject: pid => switchProject(pid),
+  projSummaries: () => report_load().then(m => m.projSummaries()),
+  tabVisible: t => { const b = $(`#tabs button[data-tab=${t}]`); return !!b && !b.hidden; },
+  roleChips: () => {
+    if (!ONLINE) return ['Làm việc trên máy (không đăng nhập)'];
+    const r = [ROLE_LABEL[ME?.role] || ME?.role], m = memRole(); if (m) r.push(`${MEM_LABEL[m]} – ${PSHORT(PID)}`);
+    const pr = ptnRole(); if (pr && !['none', 'admin', 'bgd'].includes(pr)) r.push(PTN_ROLES[pr] || pr); return r;
+  },
+  go: (k, id) => {
+    if (k === 'bridge') { if (S.bridges[id]) useBridge(id); setTab('tests'); return; }
+    if (k === 'tab') { setTab(id); return; }
+    if (!PT) return;
+    if (k === 'sample') { setTab('samples'); openSample(id); } else if (k === 'equip') { setTab('equip'); openEquip(id); } else if (k === 'staff') { setTab('staff'); openStaff(id); }
+  },
+};
+function home_load() { return home_P ||= import('./home.js').then(m => { m.initHome(home_ENV); home_M = m; if (tab === 'home') render(); return m; }).catch(e => { home_P = null; throw e; }); }
+function renderHome() { if (home_M) return home_M.renderHome(); setHTML($('#tab-home'), '<div class="card"><p class="muted">Đang tải…</p></div>'); home_load().catch(() => toast('Không tải được trang – kiểm tra mạng rồi thử lại.')); }
 function renderReport(...a) { if (report_M) return report_M.renderReport(...a); report_load().then(m => m.renderReport(...a)).catch(() => { }); }
 function reportHead(...a) { if (report_M) return report_M.reportHead(...a); report_load().then(m => m.reportHead(...a)).catch(() => { }); }
 function setPeriod(...a) { if (report_M) return report_M.setPeriod(...a); report_load().then(m => m.setPeriod(...a)).catch(() => { }); }
@@ -2586,6 +2610,7 @@ function bind() {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act, code = a.dataset.code;
     if (a.tagName === 'A') e.preventDefault();
+    if (home_M && home_M.homeClick(a)) return;
     if (PT && staffClick(a, e) || PT && equipClick(a) || PT && (tasksClick(a) || samplesClick(a) || paymentsClick(a) || ptnHomeClick(a) || PT.catalogClick(a))) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
@@ -2776,6 +2801,7 @@ function bind() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
+    if (home_M && home_M.homeChange(t)) return;
     if (PT && (staffChange(t) || equipChange(t) || tasksChange(t) || samplesChange(t) || paymentsChange(t) || PT.catalogChange(t))) return;
     if (t.classList.contains('cat3d')) { const v = t.value; if (v === 'route') setTab('route'); else { useBridge(v); setTab(KIND() === 'bridge' ? 'model' : 't3d'); } return; }
     if (t.dataset.rlayer) { RV?.setLayer(t.dataset.rlayer, t.checked); return; }
@@ -3722,7 +3748,8 @@ function applyBranding() {
   const lab = $('.brand-t .lab'); if (lab) { const [a, ...b] = (P.orgHeader || '').split('·'); setHTML(lab, `${esc(a.trim())}${b.length ? ` <span>· ${esc(b.join('·').trim())}</span>` : ''}`); }
   $('#hdrLogo').src = P.logo || DEF_LOGO;
   document.title = 'Quản lý tiến độ';
-  const tb = $('#tabs button[data-tab=summary]'); if (tb) tb.textContent = '🗂️ Tiến độ tổng thể';
+  // 6.7: nhóm "DỰ ÁN" trên menu mang tên ngắn dự án đang mở
+  const gp = $('#grpProj'); if (gp && REG) { const t = 'DỰ ÁN · ' + PSHORT(PID); if (gp.textContent !== t) gp.textContent = t; }
 }
 // 6.6: ô chọn dự án – ★ yêu thích (máy này) lên đầu, rồi gần đây, rồi tất cả; tìm theo tên/mã ở Ctrl+K
 const LSJ = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '[]'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } return []; };
@@ -3835,7 +3862,7 @@ function ptnBoot() {
     ctrWarns: () => CTR_ON() ? ctrWarnings() : [],
     concreteDue: () => { const t0 = todayISO(), t7 = addDays(t0, 7), G = {}, have = sampledCodes(PID); for (const id of TUNP() ? [] : BRIDGE_IDS) for (const r of concreteSamples(id)) if (!have.has(id + '|' + r.code)) for (const [age, d] of [[3, r.d3], [7, r.d7], [28, r.d28]]) if (d && d >= t0 && d <= t7) { const g = G[id + d + age] ||= { id, name: S.bridges[id].config.name, d, age, n: 0, L: [] }; g.n++; g.L.push(r.code); } return Object.values(G).map(g => ({ ...g, codes: g.L.slice(0, 8).join(', ') + (g.L.length > 8 ? '…' : '') })); },
     goTo: go => { if (!go) return; if (go.kind === 'bridge') { useBridge(go.id); setTab('tests'); } else if (go.kind === 'lin') { useBridge(go.id); setTab('tinput'); } else if (go.kind === 'staff') { setTab('staff'); openStaff(go.id); } else if (go.kind === 'equip') { setTab('equip'); openEquip(go.id); } else if (go.kind === 'equipTr') { equipShowTransfers(); setTab('equip'); } else if (go.kind === 'sample') { setTab('samples'); openSample(go.id); } else if (go.kind === 'pay') { setTab('pay'); openPay(go.id); } else if (go.kind === 'tab') { if (go.bridge) DY.bridge = go.bridge; setTab(go.id); } } });
-  const PSHORT = pid => { const n = (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '').replace(/^Dự án\s*/i, ''); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 24) || 'PTN'; };
+
   initSamples({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(),
     projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '',
     itemsOf: pid => pid === PID ? ALLIDS().filter(id => S.bridges[id] && !isSec(id)).map(id => [id, S.bridges[id].config.name]) : [],
@@ -3872,7 +3899,7 @@ function bootUI() {
   BOOTED = true; coverHide();
   userChip();
   setTimeout(autoSetup, 1500);
-  let t0 = 'summary'; try { t0 = localStorage.getItem('cau-tab') || 'summary'; } catch (e) { }
+  let t0 = 'home'; try { t0 = localStorage.getItem('cau-tab') || 'home'; } catch (e) { }
   if (ROUTE0.tab && (!ROUTE0.pid || ROUTE0.pid === PID)) t0 = ROUTE0.tab;
   if (ROUTE0.item && ROUTE0.pid === PID && S.bridges[ROUTE0.item]) S.active = ROUTE0.item;
   tab = $('#tab-' + t0) && !(t0 === 'logs' && !ONLINE) ? t0 : 'summary';

@@ -10,17 +10,19 @@ type Ctx = {
   user: () => ShellUser | null; online: () => boolean; openFind?: () => void;
 };
 let C: Ctx;
-const LS = { shell: 'ui-shell', theme: 'ui-theme', hide: 'ui-sb-hide' };
+const LS = { shell: 'ui-shell', theme: 'ui-theme', hide: 'ui-sb-hide', fold: 'ui-sb-fold' };
+// 6.7: nhóm menu thu gọn (lưu trên máy) – nhóm chứa trang đang mở luôn mở
+const folded = (): string[] => { try { return JSON.parse(get(LS.fold) || '[]'); } catch { return []; } };
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* chế độ riêng tư */ } };
 const $ = (s: string, r: ParentNode = document) => r.querySelector(s) as HTMLElement | null;
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
 export const shellOn = () => !/[?&]ui=classic/.test(location.search) && get(LS.shell) !== '0';
 // Thanh điều hướng dưới (điện thoại): 4 mục hay dùng + "Menu" mở ngăn kéo
-const BOTTOM = ['summary', 'model', 'table', 'tasks'];
-const BICON: Record<string, string> = { summary: '▦', model: '◩', t3d: '◩', table: '✎', tinput: '✎', tasks: '!' };
-const BSHORT: Record<string, string> = { summary: 'Tổng thể', model: 'Mô hình 3D', t3d: 'Mô hình 3D', table: 'Nhập liệu', tinput: 'Nhập liệu', tasks: 'Cảnh báo' };
-const ROLE: Record<string, string> = { admin: 'Quản trị', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
+const BOTTOM = ['home', 'summary', 'model', 'table'];   // 6.7: 'Việc của tôi' thay 'Cảnh báo' (chuông trên thanh đầu vẫn mở Cảnh báo)
+const BICON: Record<string, string> = { home: '✓', summary: '▦', model: '◩', t3d: '◩', table: '✎', tinput: '✎', tasks: '!' };
+const BSHORT: Record<string, string> = { home: 'Việc của tôi', summary: 'Tổng thể', model: 'Mô hình 3D', t3d: 'Mô hình 3D', table: 'Nhập liệu', tinput: 'Nhập liệu', tasks: 'Cảnh báo' };
+const ROLE: Record<string, string> = { admin: 'Quản trị', bgd: 'Ban giám đốc', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
 
 /** Bọc nhãn nút menu vào <span class="lb"> (bỏ biểu tượng đầu nhãn nếu còn), giữ huy hiệu số việc. */
 function decorate(b: HTMLElement) {
@@ -54,7 +56,7 @@ export function initShell(ctx: Ctx) {
   const logo = ($('#hdrLogo') as HTMLImageElement | null)?.src || '';
   const lead = document.createElement('div'); lead.className = 'hd-lead';
   setHTML(lead, `<button class="hd-ic" id="drawerBtn" aria-label="Mở / ẩn menu" title="Mở / ẩn menu">☰</button>
-    <a class="hd-brand" href="#" data-hd-home title="Về Tiến độ tổng thể"><span class="hd-logo"><img src="${logo}" alt="Hoàng Long"></span><span class="hd-name"><b>Quản lý tiến độ</b><small>Phòng thí nghiệm LAS-XD 58.042</small></span></a>`);
+    <a class="hd-brand" href="#" data-hd-home title="Về Việc của tôi hôm nay"><span class="hd-logo"><img src="${logo}" alt="Hoàng Long"></span><span class="hd-name"><b>Quản lý tiến độ</b><small>Phòng thí nghiệm LAS-XD 58.042</small></span></a>`);
   top.prepend(lead);
   const ctrl = $('.top-ctrl', top)!; ctrl.classList.add('hd-mid');
   const tools = document.createElement('div'); tools.className = 'hd-tools';
@@ -81,11 +83,13 @@ export function initShell(ctx: Ctx) {
   document.addEventListener('click', e => {
     const el = e.target as HTMLElement;
     if (!el.closest('.av-wrap')) menu(false);
-    if (el.closest('[data-hd-home]')) { e.preventDefault(); C.setTab('summary'); return; }
+    if (el.closest('[data-hd-home]')) { e.preventDefault(); C.setTab('home'); return; }
     if (el.closest('#drawerBtn')) { if (mobile()) drawer(true); else { const h = !document.body.classList.contains('sb-hide'); document.body.classList.toggle('sb-hide', h); set(LS.hide, h ? '1' : '0'); setTimeout(() => dispatchEvent(new Event('resize')), 220); } return; }
     if (el.closest('#sbOv')) { drawer(false); return; }
     if (el.closest('#themeBtn')) { const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; set(LS.theme, cur); applyTheme(cur); return; }
     if (el.closest('#findBtn')) { C.openFind?.(); return; }
+    const gr = el.closest('#tabs .sb-grp') as HTMLElement | null;
+    if (gr?.id) { const F = folded(), on = F.includes(gr.id); set(LS.fold, JSON.stringify(on ? F.filter(x => x !== gr.id) : [...F, gr.id])); shellSync(C.tab()); return; }
     if (el.closest('#bellBtn')) { C.setTab('tasks'); return; }
     if (el.closest('#hdMore')) { document.body.classList.toggle('hd-open'); return; }
     if (el.closest('#avatarBtn')) { menu($('#avatarMenu')!.hidden); return; }
@@ -134,10 +138,15 @@ export function shellSync(t: string) {
   const b = $(`#tabs button[data-tab="${t}"]`);
   let g: Element | null = b; while (g && !(g as HTMLElement).classList?.contains('sb-grp')) g = g.previousElementSibling;
   const cr = $('#crumb'); if (cr) cr.textContent = g ? (g.textContent || '').trim() : '';
+  const F = folded();
   document.querySelectorAll<HTMLElement>('#tabs .sb-grp').forEach(gr => {
-    let x = gr.nextElementSibling as HTMLElement | null, any = false;
-    while (x && !x.classList.contains('sb-grp')) { if (x.matches('button[data-tab]') && !x.hidden) any = true; x = x.nextElementSibling as HTMLElement | null; }
+    let x = gr.nextElementSibling as HTMLElement | null, any = false, cur = false;
+    const L: HTMLElement[] = [];
+    while (x && !x.classList.contains('sb-grp')) { if (x.matches('button[data-tab]')) { L.push(x); if (!x.hidden) any = true; if (x.dataset.tab === t) cur = true; } x = x.nextElementSibling as HTMLElement | null; }
     gr.hidden = !any;
+    const off = !!gr.id && F.includes(gr.id) && !cur;
+    gr.classList.toggle('fold', off); gr.setAttribute('role', 'button'); gr.tabIndex = 0; gr.setAttribute('aria-expanded', String(!off));
+    L.forEach(b => b.classList.toggle('g-off', off));
   });
   const ALT: Record<string, string> = { model: 't3d', table: 'tinput' };
   const vis = (k: string) => { const x = $(`#tabs button[data-tab="${k}"]`); return x && !x.hidden ? x : null; };

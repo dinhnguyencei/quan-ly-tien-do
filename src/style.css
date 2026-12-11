@@ -874,3 +874,38 @@ body.gs-open > .gsearch .g-res { display: block; position: static; width: 100%; 
 .past-bar[hidden] { display: none; }
 :root[data-theme=dark] .past-bar { background: #3a2410; border-color: #9a5a1c; color: #fed7aa; }
 :root[data-theme=dark] body.gs-open > .gsearch #gSearch { background: #0d1626; }
+
+/* 6.7 – Việc của tôi hôm nay */
+.hm { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
+.hm-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.hm-head h2 { margin: 0; font-size: 22px; } .hm-head p { margin: 2px 0 0; }
+.hm-roles { display: flex; gap: 6px; flex-wrap: wrap; }
+.hm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.hm-tile { background: var(--card, #fff); border: 1px solid var(--line, #e3e6ea); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.hm-tile b { font-size: 26px; line-height: 1.1; } .hm-tile span { font-size: 12.5px; color: var(--muted, #667); } .hm-tile em { font-style: normal; font-size: 11px; color: var(--muted, #667); }
+.hm-tile.bad { border-color: #c4b5fd; background: #f5f3ff; } .hm-tile.bad b { color: #6d28d9; }
+.hm-tile.warn { border-color: #fdba74; background: #fff7ed; } .hm-tile.warn b { color: #c2410c; }
+.hm-tile.ok b { color: #15803d; }
+.hm-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+@container (max-width: 820px) { .hm-grid { grid-template-columns: 1fr; } }
+.hm-side { display: flex; flex-direction: column; gap: 14px; }
+.hm-h { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; } .hm-h h3 { margin: 0; }
+.hm-me select { max-width: 240px; }
+.hm-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--line, #eef0f3); padding: 9px 8px; cursor: pointer; font: inherit; color: inherit; }
+.hm-row:hover { background: var(--hover, #f5f7fb); }
+.hm-row small { display: block; color: var(--muted, #667); font-size: 12px; margin-top: 1px; }
+.hm-row .hm-ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #eef2ff; color: #2E3192; }
+.hm-row .hm-lv { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.hm-bad { border-left-color: #7c3aed; } .hm-bad .hm-lv { color: #6d28d9; } .hm-bad .hm-ic { background: #ede9fe; color: #6d28d9; }
+.hm-warn { border-left-color: #f97316; } .hm-warn .hm-lv { color: #c2410c; } .hm-warn .hm-ic { background: #ffedd5; color: #c2410c; }
+.hm-empty { display: flex; gap: 12px; align-items: center; padding: 18px 8px; color: #15803d; } .hm-empty p { margin: 0; color: var(--text, #1e293b); }
+.hm-proj { display: grid; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 8px; align-items: center; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line, #eef0f3); padding: 8px 2px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.hm-proj.cur .hm-pn { color: #2E3192; } .hm-proj:hover { background: var(--hover, #f5f7fb); }
+.hm-pn { font-weight: 600; overflow: hidden; } .hm-pn small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted, #667); }
+.hm-bar { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; } .hm-bar i { display: block; height: 100%; background: #ED1C24; }
+.hm-pc { text-align: right; font-size: 13px; }
+.hm-sc { display: flex; flex-wrap: wrap; gap: 6px; } .hm-sc .btn { display: inline-flex; align-items: center; gap: 4px; }
+kbd { font: 11px/1 ui-monospace, monospace; padding: 2px 5px; border: 1px solid var(--line, #d0d5dd); border-bottom-width: 2px; border-radius: 4px; background: var(--card, #fff); }
+:root[data-theme=dark] .hm-tile.bad { background: #241a3d; border-color: #4c3a80; } :root[data-theme=dark] .hm-tile.warn { background: #33210f; border-color: #7a4512; }
+:root[data-theme=dark] .hm-row .hm-ic { background: #1c2a48; color: #a5b4fc; } :root[data-theme=dark] .hm-bar { background: #22324d; }

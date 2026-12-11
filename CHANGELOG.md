@@ -1,5 +1,18 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.7.0 – Hạng mục C (đợt 2a): "Việc của tôi hôm nay", menu 5 nhóm thu gọn được (beta 11/12/2026)
+
+- **Trang chủ "Việc của tôi hôm nay"** (`src/home.js`, `#/viec-cua-toi`, mặc định khi mở lần đầu, logo trên thanh đầu cũng về đây):
+  - Ô số: quá hạn, sắp đến hạn (≤ 7 ngày), cọc cần siêu âm / PDA / khoan mùn (dự án đang mở), phép thử cần nhập / duyệt, thiết bị cần hiệu chuẩn / sửa, chứng chỉ sắp hết hạn – chỉ hiện nguồn người dùng được xem theo quyền.
+  - "Cần làm": gom và xếp theo mức độ (việc được giao cho tôi trước, rồi quá hạn, rồi sắp đến hạn); bấm là mở đúng trang (Thí nghiệm cọc của cầu đó, hồ sơ mẫu, thiết bị, nhân sự). "Tôi là" = chọn hồ sơ nhân sự 1 lần (lưu trên máy) để thấy cảnh báo được giao cho mình.
+  - Tiến độ các dự án (tóm tắt công ty, 1 lượt đọc), lối tắt theo quyền.
+  - Không đọc thêm dữ liệu riêng: dùng dữ liệu các trang đã nạp.
+  - Cảnh báo dùng màu riêng (tím = quá hạn, cam = sắp đến hạn) kèm chữ; đỏ vẫn chỉ dùng cho "đã thi công".
+- **Menu 5 nhóm theo prompt**: Bảng điều khiển · Dự án (kèm tên ngắn dự án đang mở) · Phòng thí nghiệm · Báo cáo · Quản trị; trong nhóm Dự án xếp theo luồng việc (Tổng quan dự án → Tổng quan cầu/hầm → Nhập tiến độ → 3D → Thí nghiệm cọc → Bãi đúc dầm → Thí nghiệm hằng ngày → Công việc và cảnh báo). Bấm tên nhóm để thu gọn / mở (lưu trên máy); nhóm chứa trang đang mở luôn mở.
+- Thanh dưới trên điện thoại: "Việc của tôi" thay "Cảnh báo" (chuông trên thanh đầu vẫn mở Cảnh báo).
+- Tên ngắn dự án dùng **mã dự án** nếu đã nhập (trình tạo dự án).
+- Kiểm thử: 13/13 unit, kịch bản Việc của tôi (có cảnh báo cọc quá hạn → bấm → đúng trang), thu gọn nhóm, hồi quy mọi tab, Ctrl+K, địa chỉ trang.
+
 ## 6.6.0 – Hạng mục C (đợt 1): địa chỉ trang, tìm nhanh Ctrl+K, dự án yêu thích, dải ngày cũ (beta 11/12/2026)
 
 - **Mỗi trang có địa chỉ riêng** (`src/router.js`): `#/du-an/{dự án}/{trang}/{hạng mục}`, `#/ptn/{trang}`, `#/quan-tri/{trang}`, `#/bao-cao`; thêm `?ngay=YYYY-MM-DD` khi đang xem ngày cũ. Gửi link là người nhận mở đúng dự án, trang, cầu/hầm và ngày xem; nút Quay lại / Tiến tới của trình duyệt dùng được. Link sai hoặc dự án không được xem → báo và mở dự án gần nhất.
