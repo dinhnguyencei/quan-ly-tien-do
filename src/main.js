@@ -31,7 +31,7 @@ import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDIN
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
 import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole, APPROVED } from './perms.ts';
-import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
+import { ROUTE_CH0, ROUTE_CH1, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
 import { setHTML, insertHTML } from './ui/html';
 
