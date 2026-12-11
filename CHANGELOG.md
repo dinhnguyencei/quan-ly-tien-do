@@ -1,5 +1,14 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.5.0 – Hạng mục B (phần 5): tóm tắt công ty 1 lượt đọc (beta 11/12/2026)
+
+- `dashboards/company`: mỗi dự án một mục (tên, loại, % hoàn thành, số hạng mục, số cảnh báo quá hạn, người cập nhật, giờ máy chủ).
+  - Người nhập được dự án (quản trị, nhập liệu có công trình trong dự án, phụ trách / nhập liệu hiện trường) tự ghi mục của dự án đang mở: 15 giây sau lần lưu tiến độ (gộp nhiều lần lưu), và 45 giây sau khi mở dự án. Không đổi thì không ghi.
+  - Tổng quan phòng thí nghiệm: 1 lượt đọc thay cho đọc toàn bộ dữ liệu mọi dự án (trước đây hàng trăm lượt mỗi phiên). Dự án đang mở tính ngay trong máy; dự án chưa có mục tóm tắt vẫn đọc đầy đủ như cũ (chỉ tới khi có người lưu). Dự án lưu trữ không hiện.
+  - Luật: mỗi lần ghi chỉ đổi mục của MỘT dự án (`last`), người ghi phải nhập được dự án đó, `by` = email người ghi, giờ = giờ máy chủ, không ghi dự án lưu trữ.
+- Kiểm thử: 172/172 ca luật (thêm 14 ca tóm tắt), hồi quy mọi tab.
+- **Luật 6.5 chưa xuất bản** (gồm cả 6.4 lưu trữ): trước khi xuất bản, ghi/đọc tóm tắt bị từ chối và ứng dụng tự dùng cách đọc đầy đủ như 6.3.
+
 ## 6.4.0 – Hạng mục B (phần 4): trình tạo dự án, lưu trữ dự án (beta 11/12/2026)
 
 - **Trình tạo dự án** 5 bước (Loại & cách tạo → Thông tin chung → Hạng mục → Phụ trách dự án → Xem lại & tạo), mô-đun `src/wizard.js` tải khi cần.
