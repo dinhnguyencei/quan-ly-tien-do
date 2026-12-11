@@ -79,7 +79,7 @@ describe('Tấn công: tự nâng quyền', () => {
   it('email quản trị nhưng sai UID không tự lên quản trị', () => assertFails(setDoc(doc(as('khac', 'lasxd1229xl3qnhn@gmail.com'), 'users', 'khac'), { email: 'lasxd1229xl3qnhn@gmail.com', role: 'admin', bridges: [] })));
   it('hồ sơ cũ có trường lạ sẵn: quản trị vẫn sửa được quyền', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'leg1'), { role: 'editor' })));
   it('hồ sơ cũ có trường lạ sẵn: không thêm trường lạ mới', () => assertFails(updateDoc(doc(U('admin1'), 'users', 'leg1'), { khac: 2 })));
-  it('tiến độ cũ có trường lạ sẵn: vẫn nhập được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C3'), { prog: { a: 1 } })));
+  it('tiến độ cũ có trường lạ sẵn: vẫn nhập được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C3'), { prog: { a: 1 }, updatedAt: serverTimestamp() })));
   it('quản trị ghi trường lạ vào hồ sơ', () => assertFails(updateDoc(doc(U('admin1'), 'users', 'ed1'), { hack: 1 })));
   it('quản trị vô hiệu hóa người dùng: được', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'ed1'), { active: false, disabledReason: 'Nghỉ việc' })));
   it('không ai xóa cứng hồ sơ', () => assertFails(deleteDoc(doc(U('admin1'), 'users', 'ed1'))));
@@ -88,10 +88,13 @@ describe('Tấn công: tự nâng quyền', () => {
 });
 
 describe('Tấn công: ghi sang dự án / cầu không được giao', () => {
-  it('ghi cầu được giao: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { 'C1-1': { done: true, date: '2026-12-01' } } })));
+  it('ghi cầu được giao: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { 'C1-1': { done: true, date: '2026-12-01' } }, updatedAt: serverTimestamp() })));
   it('ghi cầu không được giao', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C2'), { prog: { x: 1 } })));
-  it('ghi dự án khác được giao đúng cầu: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), { prog: { a: 1 } })));
+  it('ghi dự án khác được giao đúng cầu: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), { prog: { a: 1 }, updatedAt: serverTimestamp() })));
   it('ghi dự án không được giao', () => assertFails(updateDoc(doc(U('ed1'), 'projects', 'khac', 'progress', 'X1'), { prog: { a: 1 } })));
+  it('bản ứng dụng cũ ghi tiến độ không kèm giờ máy chủ: bị từ chối', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 } })));
+  it('ghi tiến độ với giờ tự đặt: bị từ chối', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 }, updatedAt: '2026-12-01' })));
+  it('quản trị sửa cấu hình cầu kèm giờ máy chủ: được', () => assertSucceeds(setDoc(doc(U('admin1'), 'bridges', 'C1'), { config: { name: 'Cầu C1' }, updatedAt: serverTimestamp() })));
   it('ghi trường lạ vào tiến độ', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { hack: 1 })));
   it('người chỉ xem ghi tiến độ', () => assertFails(updateDoc(doc(U('view1'), 'progress', 'C1'), { prog: { a: 1 } })));
   it('người chỉ xem dự án main đọc dự án khác', () => assertFails(getDoc(doc(U('view1'), 'projects', 'qnhn', 'progress', 'K57'))));

@@ -1,3 +1,4 @@
+import { syncCol } from './data/sync';
 import { STRICT, IS_BETA, BETA_SHARES_PROD, ROOT_ADMIN_EMAILS, SESSION_DAYS } from './config';
 import './style.css';
 import './shell.css';
@@ -251,6 +252,7 @@ function setTab(t) {
   if (!userTabOK(t)) t = firstTab();
   applyTabsKind();
   if (t === 'logs') watchLogs();
+  watchUsers(t === 'users' || t === 'settings');
   tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t || (t === 'route' && !b.hidden && (b.dataset.tab === 'model' || b.dataset.tab === 't3d'))));
   $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
@@ -2884,6 +2886,14 @@ const KIND_LABEL = { wp: 'Lớp phòng nước', ctb: 'CTB', btmd: 'BT mặt đ�
 const ROLE_LABEL = { admin: 'Quản trị', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
 let CLOUD = null, ME = null, ONLINE = false, READY = false, BASE = null, BOOTED = false;
 let INVITES = [], USERS = [], LOGS = [], logFilter = '', unsubs = [], deferRender = false, logSub = null;
+// 6.1 – chỉ nghe users / invites khi cần, hủy khi rời trang (giảm ~18+ lượt đọc mỗi phiên của Quản trị)
+let userSub = null;
+function watchUsers(on) {
+  if (!on) { if (userSub) { userSub.forEach(f => f()); userSub = null; } return; }
+  if (userSub || !ONLINE || ME?.role !== 'admin') return;
+  const re = () => { if (!BOOTED) return; if (tab === 'settings') renderSettings(); if (tab === 'users') renderUsers(); };
+  userSub = [CLOUD.watchCol('invites', l => { INVITES = l; re(); }, () => { }), CLOUD.watchCol('users', l => { USERS = l; re(); }, () => { })];
+}
 function watchLogs() { if (logSub || !ONLINE) return; logSub = CLOUD.watchCol(P.logs(), l => { LOGS = l; if (tab === 'logs') renderLogs(); }, e => toast('Không đọc được nhật ký: ' + (AUTH_ERR[e.code] || e.message)), { orderBy: 't', limit: 200 }); }
 const netState = { pending: new Set(), cache: true };
 
@@ -3163,6 +3173,7 @@ function startData() {
   // quy tắc cũ chưa có meta/registry → coi như chỉ có 1 dự án
   unsubs.push(CLOUD.watch('meta/registry', d => onReg(d), () => onReg(null)));
 }
+const syncLast = {};   // 6.2: bản tài liệu mới nhất theo tập (để áp dụng đúng tài liệu vừa đổi)
 function startProject() {
   S = { project: defaultProject(), bridges: {}, active: localStorage.getItem('cau-active') || 'GR1', tests: [], weights: { ...DEFAULT_WEIGHTS }, version: APP_VERSION };
   const got = new Set(); let need = 1e9, subscribed = false;
@@ -3185,15 +3196,26 @@ function startProject() {
       for (const id of BRIDGE_IDS) S.bridges[id] = def[id] || { config: blankBridge(id), prog: {}, cast: {}, sa: {}, pda: {}, km: {} };
       for (const id of XIDS) S.bridges[id] = xdef[id] || { config: { ...blankBridge(id), type: 'road', ch0: 0, ch1: 1000, excl: [] }, prog: {}, cast: {}, sa: {}, pda: {}, km: {} };
       need = 1 + ALLIDS().length * 2;
-      for (const id of ALLIDS()) {
+      if (CLOUD.kind === 'firebase' && CLOUD.watchSince) {
+        // 6.2: cấu hình + tiến độ công trình đồng bộ theo phần thay đổi (bộ đệm trên máy, tải đủ mỗi 12 giờ)
+        const col = path => path.split('/').slice(0, -1).join('/');
+        const ok = { fromCache: false, pending: false };
+        for (const [kind, pre, path] of [['bridge', 'b', col(P.br('x'))], ['progress', 'p', col(P.pg('x'))]]) {
+          unsubs.push(syncCol(CLOUD, path, () => { }, err, {
+            field: 'updatedAt', fullHours: 12,
+            onFirst: L => { const by = Object.fromEntries(L.map(d => [d.id, d])); for (const id of ALLIDS()) { applyRemote(kind, id, by[id] || null, ok); mark(pre + id); } },
+            onChange: ids => { for (const id of ids) if (ALLIDS().includes(id)) { const d = syncLast[path]?.[id]; if (d) applyRemote(kind, id, d, ok); } },
+            onDocs: docs => { syncLast[path] = docs; },
+          }));
+        }
+      } else for (const id of ALLIDS()) {
         unsubs.push(CLOUD.watch(P.br(id), (d2, m2) => { applyRemote('bridge', id, d2, m2); mark('b' + id); }, err));
         unsubs.push(CLOUD.watch(P.pg(id), (d2, m2) => { applyRemote('progress', id, d2, m2); mark('p' + id); }, err));
       }
     }
     applyRemote('project', null, d, m); mark('project');
   }, err));
-  if (ME.role === 'admin') unsubs.push(CLOUD.watchCol('invites', l => { INVITES = l; if (BOOTED && tab === 'settings') renderSettings(); if (BOOTED && tab === 'users') renderUsers(); }, () => {}));
-  if (ME.role === 'admin') unsubs.push(CLOUD.watchCol('users', l => { USERS = l; if (BOOTED && tab === 'settings') renderSettings(); if (BOOTED && tab === 'users') renderUsers(); }, () => {}));
+  // 6.1: danh sách người dùng / lời mời chỉ tải khi Quản trị mở trang Người dùng hoặc Cài đặt (watchUsers trong setTab)
 }
 // quản trị khởi tạo dữ liệu lần đầu
 async function askInit() {

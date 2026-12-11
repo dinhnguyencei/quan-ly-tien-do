@@ -50,3 +50,19 @@ describe('Đồng bộ theo phần thay đổi trên Emulator', () => {
     await assertSucceeds(setDoc(doc(db, 'assignments', 'a1'), stamp('assignments/a1', { staffId: 's1', duAn: 'main', deleted: true, updatedAt: '2026-12-11' })));
   });
 });
+
+describe('6.2 – tiến độ công trình đồng bộ theo updatedAt giờ máy chủ', () => {
+  it('stamp() gắn updatedAt cho progress / bridges, luật chấp nhận; truy vấn theo updatedAt trả đúng', async () => {
+    await env.withSecurityRulesDisabled(async c => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'users', 'ed9'), { email: 'ed9@x.vn', role: 'editor', bridges: ['P1', 'qn:K1'] });
+      await setDoc(doc(db, 'progress', 'P1'), { prog: {} });
+    });
+    const db = env.authenticatedContext('ed9', tok('ed9@x.vn')).firestore();
+    const t0 = Date.now() - 1000;
+    await assertSucceeds(setDoc(doc(db, 'progress', 'P1'), stamp('progress/P1', { prog: { 'P1-C1': { done: true, date: '2026-12-11' } } }), { merge: true }));
+    await assertSucceeds(setDoc(doc(db, 'projects', 'qn', 'progress', 'K1'), stamp('projects/qn/progress/K1', { prog: { a: { done: true } } }), { merge: true }));
+    const got = await new Promise((res, rej) => { const u = watchSinceDb(db, 'progress', t0, ch => { u(); res(ch); }, rej, 'updatedAt'); });
+    expect(got.map(c => c.id)).toContain('P1');
+  });
+});

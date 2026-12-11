@@ -38,9 +38,9 @@ export const syncStats: Record<string, { full: number; delta: number; cached: nu
 const stat = (n: string) => (syncStats[n] ||= { full: 0, delta: 0, cached: 0, lastFull: 0 });
 
 const tsMs = (v: any): number => v == null ? 0 : typeof v === 'number' ? v : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? v.seconds * 1000 : Date.parse(v) || 0;
-function clean(id: string, d: Record<string, any>): Doc { const o: Doc = { id, ...d }; if (o._ts != null) o._ts = tsMs(o._ts); return o; }
+function clean(id: string, d: Record<string, any>, f = '_ts'): Doc { const o: Doc = { id, ...d }; if (o[f] != null) o[f] = tsMs(o[f]); if (f !== '_ts' && o._ts != null) o._ts = tsMs(o._ts); return o; }
 
-export type SyncOpts = { dropDeleted?: boolean; onChange?: (ids: string[]) => void };
+export type SyncOpts = { dropDeleted?: boolean; onChange?: (ids: string[]) => void; field?: string; fullHours?: number; onFirst?: (list: Doc[]) => void; onDocs?: (docs: Record<string, Doc>) => void };
 /**
  * Lắng nghe một tập theo phần thay đổi. Trả về hàm hủy.
  * cloud.kind !== 'firebase' (máy chủ giả, chế độ máy đơn) → dùng watchCol như cũ.
@@ -48,20 +48,21 @@ export type SyncOpts = { dropDeleted?: boolean; onChange?: (ids: string[]) => vo
 export function syncCol(cloud: any, name: string, cb: (list: Doc[]) => void, err?: (e: any) => void, opt: SyncOpts = {}): () => void {
   if (!cloud || cloud.kind !== 'firebase' || typeof cloud.watchSince !== 'function')
     return cloud.watchCol(name, opt.dropDeleted ? (L: Doc[]) => cb(L.filter(d => d.deleted !== true)) : cb, err);
-  let stop = false, unsub: (() => void) | null = null, saveT: any = 0;
+  let stop = false, unsub: (() => void) | null = null, saveT: any = 0, firstDone = false;
+  const F = opt.field || '_ts', fullMs = (opt.fullHours ?? FULL_DAYS * 24) * 3600e3;
   const uid = cloud.auth?.currentUser?.uid || 'anon', key = `${cloud.projectId}|${uid}|${name}`;
   let E: Entry = { v: VER, docs: {}, last: 0, full: 0 };
-  const emit = () => { const L = Object.values(E.docs); cb(opt.dropDeleted ? L.filter(d => d.deleted !== true) : L); };
+  const emit = () => { const L0 = Object.values(E.docs), L = opt.dropDeleted ? L0.filter(d => d.deleted !== true) : L0; if (!firstDone) { firstDone = true; opt.onFirst?.(L); } cb(L); };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => idbSet(key, E), 800); };
   (async () => {
     const c = await idbGet<Entry>(key);
     if (stop) return;
-    if (c && c.v === VER && Date.now() - c.full < FULL_DAYS * 864e5) { E = c; stat(name).cached = Object.keys(c.docs).length; emit(); }
+    if (c && c.v === VER && Date.now() - c.full < fullMs) { E = c; stat(name).cached = Object.keys(c.docs).length; emit(); }
     else {
       const L: Doc[] = await cloud.getCol(name);
       if (stop) return;
       E = { v: VER, docs: {}, last: 0, full: Date.now() };
-      for (const d of L) { const o = clean(d.id, d); E.docs[o.id] = o; E.last = Math.max(E.last, o._ts || 0); }
+      for (const d of L) { const o = clean(d.id, d, F); E.docs[o.id] = o; E.last = Math.max(E.last, typeof o[F] === 'number' ? o[F] : 0); }
       if (!E.last) E.last = Date.now() - MARGIN_MS;       // tập cũ chưa có _ts → bắt đầu tính từ bây giờ
       const s = stat(name); s.full += L.length; s.lastFull = E.full;
       idbSet(key, E); emit();
@@ -71,11 +72,11 @@ export function syncCol(cloud: any, name: string, cb: (list: Doc[]) => void, err
       const ids: string[] = [];
       for (const ch of changes) {
         if (ch.type === 'removed') continue;               // ra khỏi khoảng thời gian truy vấn, không phải bị xóa
-        const o = clean(ch.id, ch.data); E.docs[o.id] = o; ids.push(o.id);
-        if (o._ts) E.last = Math.max(E.last, o._ts);
+        const o = clean(ch.id, ch.data, F); E.docs[o.id] = o; ids.push(o.id);
+        if (typeof o[F] === 'number') E.last = Math.max(E.last, o[F]);
       }
-      stat(name).delta += ids.length; save(); emit(); opt.onChange?.(ids);
-    }, (e: any) => err?.(e));
+      stat(name).delta += ids.length; save(); opt.onDocs?.(E.docs); emit(); opt.onChange?.(ids);
+    }, (e: any) => err?.(e), F);
   })().catch(e => err?.(e));
   return () => { stop = true; clearTimeout(saveT); if (unsub) unsub(); };
 }

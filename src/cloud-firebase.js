@@ -68,7 +68,7 @@ export class FirebaseBackend {
   async setMany(list) { W(list[0]?.[0] || '', list.length); for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), stamp(path, conv(data))); await trackW(b.commit()); } }
   merge(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { merge: true })); }
   // 6.1 – nghe các tài liệu có _ts (giờ máy chủ) ≥ mốc; dùng cho đồng bộ theo phần thay đổi (src/data/sync.ts)
-  watchSince(name, sinceMs, cb, err) { let first = true; return watchSinceDb(this.db, name, sinceMs, ch => { R(name, first ? Math.max(1, ch.length) : ch.length); first = false; cb(ch); }, err); }
+  watchSince(name, sinceMs, cb, err, field = '_ts') { let first = true; return watchSinceDb(this.db, name, sinceMs, ch => { R(name, first ? Math.max(1, ch.length) : ch.length); first = false; cb(ch); }, err, field); }
   del(path) { W(path, 1); return trackW(deleteDoc(this.ref(path))); }
   async addLogs(list, col = 'logs') {
     W(col + '/x', list.length);
