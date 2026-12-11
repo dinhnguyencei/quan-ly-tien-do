@@ -34,6 +34,7 @@ export async function syncClear(): Promise<void> { await idbOp('readwrite', s =>
 
 // ---- thống kê để trang Hạn mức hiển thị
 export const syncStats: Record<string, { full: number; delta: number; cached: number; lastFull: number }> = {};
+(globalThis as any).__syncStats = syncStats;   // trang Hạn mức đọc mà không cần nạp mô-đun
 const stat = (n: string) => (syncStats[n] ||= { full: 0, delta: 0, cached: 0, lastFull: 0 });
 
 const tsMs = (v: any): number => v == null ? 0 : typeof v === 'number' ? v : typeof v.toMillis === 'function' ? v.toMillis() : typeof v.seconds === 'number' ? v.seconds * 1000 : Date.parse(v) || 0;
@@ -45,7 +46,8 @@ export type SyncOpts = { dropDeleted?: boolean; onChange?: (ids: string[]) => vo
  * cloud.kind !== 'firebase' (máy chủ giả, chế độ máy đơn) → dùng watchCol như cũ.
  */
 export function syncCol(cloud: any, name: string, cb: (list: Doc[]) => void, err?: (e: any) => void, opt: SyncOpts = {}): () => void {
-  if (!cloud || cloud.kind !== 'firebase' || typeof cloud.watchSince !== 'function') return cloud.watchCol(name, cb, err);
+  if (!cloud || cloud.kind !== 'firebase' || typeof cloud.watchSince !== 'function')
+    return cloud.watchCol(name, opt.dropDeleted ? (L: Doc[]) => cb(L.filter(d => d.deleted !== true)) : cb, err);
   let stop = false, unsub: (() => void) | null = null, saveT: any = 0;
   const uid = cloud.auth?.currentUser?.uid || 'anon', key = `${cloud.projectId}|${uid}|${name}`;
   let E: Entry = { v: VER, docs: {}, last: 0, full: 0 };

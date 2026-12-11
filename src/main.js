@@ -1823,7 +1823,7 @@ function sgOf(card) {
   if (/Kết nối|Người dùng/.test(h)) return 'users';
   if (/Cảnh báo/.test(h)) return 'warn';
   if (/3D/.test(h)) return 'v3d';
-  if (/Dữ liệu|file mẫu|Sao lưu/.test(h)) return 'data';
+  if (/Dữ liệu|file mẫu|Sao lưu|Hạn mức/.test(h)) return 'data';
   if (/^Dự án$|Trọng số|Màu|Nhà thầu|kế hoạch/i.test(h)) return 'proj';
   return 'struct';
 }
@@ -2610,6 +2610,8 @@ function bind() {
       case 'cpCfg': if (ONLINE && !isAdmin()) break; copyConfig(); break;
       case 'backupAll': if (ONLINE && !isAdmin()) break; backupAll(); break;
       case 'restoreServer': if (ONLINE && isAdmin()) restoreServer(); break;
+      case 'quotaRefresh': renderSettings(); break;
+      case 'syncReset': if (confirm('Xóa bộ đệm dữ liệu PTN trên máy này và tải lại toàn bộ? (tốn khoảng 1.500 lượt đọc)')) import('./data/sync').then(m => m.syncClear()).then(() => location.reload()); break;
       case 'resetColors': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } S.project.colors = defaultProject().colors; viewer.setColors(S.project.colors); changed(); break;
       case 'loadSample': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm('Thay dữ liệu tiến độ của Cầu Gròi 1, Sông Ba, Cửa Tây 1 bằng dữ liệu mẫu?')) { const smp = sampleData(defaultBridges()); for (const id of ['GR1', 'SB', 'CT1']) for (const kd of ['prog', 'cast', 'sa', 'pda', 'km']) S.bridges[id][kd] = smp[id][kd]; useBridge(S.active); persist(); } break;
       case 'clearProg': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm(`Xóa TOÀN BỘ dữ liệu thi công của ${CF.name}? Nên sao lưu JSON trước.`)) { for (const kd of ['prog', 'cast', 'sa', 'pda', 'km']) S.bridges[S.active][kd] = {}; useBridge(S.active); persist(); } break;

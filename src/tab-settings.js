@@ -229,7 +229,7 @@ function settingsExtras() {
   if (!grid) return;
   if (!E.ONLINE || E.isAdmin()) {
     const extra = document.createElement('div');
-    setHTML(extra, uiCardHTML() + E.menuFlagsCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
+    setHTML(extra, quotaCardHTML() + uiCardHTML() + E.menuFlagsCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
     if (dataCard) {
@@ -265,6 +265,22 @@ function settingsExtras() {
 // ---- Excel báo cáo (nhiều sheet)
 
 // ---- BÁO CÁO NHIỀU DỰ ÁN (chỉ quản trị): đọc dữ liệu từng dự án, tính % bằng cùng công thức
+// ================================================================ 6.1 – HẠN MỨC SỬ DỤNG FIRESTORE (chỉ Quản trị)
+// Gói Spark: 50.000 lượt đọc, 20.000 lượt ghi mỗi ngày cho cả dự án Firebase. Số liệu ở đây là ƯỚC TÍNH của phiên trên máy này.
+function quotaCardHTML() {
+  if (!E.ONLINE || !E.isAdmin() || !E.CLOUD?.usage) return '';
+  const U = E.CLOUD.usage, mins = Math.max(1, (Date.now() - U.since) / 60000);
+  const rows = Object.entries(U.byCol).sort((a, b) => b[1].r - a[1].r).slice(0, 12);
+  const st = (window).__syncStats || {};
+  const n = v => Math.round(v).toLocaleString('vi-VN');
+  return `<div class="card"><h3>Hạn mức sử dụng Firestore</h3>
+    <p class="small">Phiên này (${n(mins)} phút): <b>${n(U.reads)}</b> lượt đọc · <b>${n(U.writes)}</b> lượt ghi. Hạn mức gói miễn phí cho <b>cả hệ thống</b>: 50.000 đọc / 20.000 ghi mỗi ngày.
+    Mục tiêu 6.1: ≤ 160 lượt đọc / người / ngày.</p>
+    ${rows.length ? `<table class="grid compact"><thead><tr><th>Tập dữ liệu</th><th class="num">Đọc</th><th class="num">Ghi</th><th class="num">Bộ đệm trên máy</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td>${E.esc(k)}</td><td class="num">${n(v.r)}</td><td class="num">${n(v.w)}</td><td class="num">${st[k] ? n(st[k].cached || 0) + (st[k].full ? ' · tải đủ ' + n(st[k].full) : '') : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    <p class="tiny muted">Số thật của cả hệ thống: Firebase Console → Firestore → tab <b>Sử dụng (Usage)</b>. Bộ đệm PTN tự tải lại đầy đủ mỗi 7 ngày; đăng xuất sẽ xóa bộ đệm.</p>
+    <div class="btns"><button class="btn ghost sm" data-act="quotaRefresh">Cập nhật số liệu</button><button class="btn ghost sm" data-act="syncReset">Tải lại toàn bộ dữ liệu PTN trên máy này</button></div></div>`;
+}
+
 // ================================================================ 6.0 – KHÔI PHỤC TỪ BẢN SAO LƯU TỰ ĐỘNG (Google Drive)
 // Tệp do scripts/backup.mjs tạo: { kind: 'firestore-full', docs: { 'đường/dẫn': dữ liệu } } – mã hóa AES-GCM.
 // Chỉ Quản trị; chọn tập cần khôi phục; gõ KHÔI PHỤC để xác nhận. Nhật ký (logs, auditLogs) không ghi đè.

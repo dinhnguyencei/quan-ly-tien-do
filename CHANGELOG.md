@@ -1,5 +1,29 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.1.0 – Hạng mục B (phần 1): giảm lượt đọc trang Phòng thí nghiệm (beta 11/12/2026)
+
+### Đã làm
+- **Đồng bộ theo phần thay đổi** (`src/data/sync.ts`, `src/data/fsync.js`) cho 10 tập PTN: thiết bị, hiệu chuẩn, điều chuyển, danh mục phép thử, nhân sự, phân công, công việc, mẫu, thanh toán, đơn giá.
+  - Bộ đệm IndexedDB theo (dự án Firebase, người dùng, tập); tải đầy đủ khi chưa có hoặc quá 7 ngày; sau đó chỉ nghe tài liệu có `_ts` mới hơn.
+  - Mọi lần ghi PTN tự gắn `_ts` = **giờ máy chủ** (không phụ thuộc giờ điện thoại); lùi 5 phút an toàn.
+  - Thông tin riêng nhân sự lưu bộ đệm, chỉ đọc lại người vừa được sửa.
+  - Đăng xuất xóa bộ đệm (máy dùng chung ở trạm).
+- **Xóa phân công nhân sự = xóa mềm** (máy khác đồng bộ được).
+- **Cài đặt → Hạn mức sử dụng Firestore** (Quản trị): lượt đọc / ghi của phiên theo từng tập, số tài liệu trong bộ đệm, nút "Tải lại toàn bộ dữ liệu PTN trên máy này".
+- Sửa: ghi dữ liệu có kiểu ngày (Date / Timestamp) qua hàm `conv` không còn bị biến thành đối tượng rỗng.
+
+### Đo trên dữ liệu thật (bản beta, tài khoản quản trị, mở 7 trang PTN)
+| Lần mở | Lượt đọc |
+| --- | --- |
+| Lần đầu (tải đầy đủ) | 697 |
+| Các lần sau | 61 (giảm 91%; PTN ≈ 1 lượt / tập; còn lại là cấu hình + tiến độ dự án) |
+
+### Kiểm thử
+- Vitest 6/6 (logic đồng bộ, máy chủ giả trong bộ nhớ); Emulator 94/94 (90 luật + 4 đồng bộ: `_ts` giờ máy chủ, truy vấn `_ts ≥ mốc`, nghe thời gian thực, quyền giữ nguyên); Playwright mọi tab không lỗi.
+
+### Lưu ý triển khai
+- Bản 6.0 không gắn `_ts`: thay đổi do máy còn chạy 6.0 chỉ được máy 6.1 thấy sau lần tải đầy đủ (≤ 7 ngày). Khi lên bản chính, nhắc mọi người tải lại trang.
+
 ## 6.0.0 – Hạng mục A: Bảo mật và nền tảng (bản chính + luật Firestore 11/12/2026)
 
 ### Đã làm

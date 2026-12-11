@@ -45,27 +45,33 @@ export class FirebaseBackend {
   signOut() { return signOut(this.auth); }
   resetPassword() { return this.signIn(); }
   ref(path) { return doc(this.db, ...path.split('/')); }
-  async get(path) { const s = await getDoc(this.ref(path)); return s.exists() ? s.data() : null; }
+  async get(path) { const s = await getDoc(this.ref(path)); if (!s.metadata.fromCache) R(path, 1); return s.exists() ? s.data() : null; }
   watch(path, cb, err) {
-    return onSnapshot(this.ref(path), { includeMetadataChanges: true }, s => cb(s.exists() ? s.data() : null, { fromCache: s.metadata.fromCache, pending: s.metadata.hasPendingWrites }), err);
+    let last = null;
+    return onSnapshot(this.ref(path), { includeMetadataChanges: true }, s => {
+      if (!s.metadata.fromCache && !s.metadata.hasPendingWrites && s.metadata !== last) { last = s.metadata; R(path, 1); }
+      cb(s.exists() ? s.data() : null, { fromCache: s.metadata.fromCache, pending: s.metadata.hasPendingWrites });
+    }, err);
   }
   watchCol(name, cb, err, opts = {}) {
     let q = collection(this.db, ...name.split('/'));
     if (opts.orderBy) q = query(q, orderBy(opts.orderBy, 'desc'), limit(opts.limit || 300));
-    return onSnapshot(q, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), err);
+    return onSnapshot(q, s => { if (!s.metadata.fromCache) R(name, Math.max(1, s.docChanges().length)); cb(s.docs.map(d => ({ id: d.id, ...d.data() }))); }, err);
   }
   // đọc 1 lần cả collection (sao lưu, module PTN)
-  async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  get usage() { return USAGE; }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
-  async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
-  set(path, data) { return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }
+  async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
+  set(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }
   // ghi nhiều tài liệu một lần (≤ 400 / lô) – nhanh hơn nhiều so với ghi từng tài liệu
-  async setMany(list) { for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), stamp(path, conv(data))); await trackW(b.commit()); } }
-  merge(path, data) { return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { merge: true })); }
+  async setMany(list) { W(list[0]?.[0] || '', list.length); for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), stamp(path, conv(data))); await trackW(b.commit()); } }
+  merge(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { merge: true })); }
   // 6.1 – nghe các tài liệu có _ts (giờ máy chủ) ≥ mốc; dùng cho đồng bộ theo phần thay đổi (src/data/sync.ts)
-  watchSince(name, sinceMs, cb, err) { return watchSinceDb(this.db, name, sinceMs, cb, err); }
-  del(path) { return trackW(deleteDoc(this.ref(path))); }
+  watchSince(name, sinceMs, cb, err) { let first = true; return watchSinceDb(this.db, name, sinceMs, ch => { R(name, first ? Math.max(1, ch.length) : ch.length); first = false; cb(ch); }, err); }
+  del(path) { W(path, 1); return trackW(deleteDoc(this.ref(path))); }
   async addLogs(list, col = 'logs') {
+    W(col + '/x', list.length);
     for (let i = 0; i < list.length; i += 400) {
       const b = writeBatch(this.db);
       for (const l of list.slice(i, i + 400)) b.set(doc(collection(this.db, ...col.split('/'))), { ...l, t: serverTimestamp() });
@@ -74,6 +80,11 @@ export class FirebaseBackend {
   }
 }
 
+// 6.1 – bộ đếm lượt đọc / ghi Firestore phía trình duyệt (ước tính, phiên hiện tại) – xem Cài đặt → Hạn mức sử dụng
+const USAGE = { since: Date.now(), reads: 0, writes: 0, byCol: {} };
+const top = p => p.split('/').filter((_, i) => i % 2 === 0).slice(0, 2).join('/') || p;
+function R(path, n) { if (!n) return; USAGE.reads += n; const k = top(path); (USAGE.byCol[k] ||= { r: 0, w: 0 }).r += n; }
+function W(path, n) { if (!n) return; USAGE.writes += n; const k = top(path); (USAGE.byCol[k] ||= { r: 0, w: 0 }).w += n; }
 // chuyển DELETE → deleteField()
 function conv(o) {
   if (o === DELETE || (o && o.__delete === true)) return deleteField();
