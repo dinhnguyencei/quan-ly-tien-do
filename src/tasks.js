@@ -9,6 +9,7 @@ import { sampleWarnings, samplesEnsure } from './samples.js';
 import { paymentWarnings, paymentsEnsure } from './payments.js';
 import { ptnInfoWarnings, ptnInfoEnsure } from './ptnhome.js';
 import { setHTML, insertHTML } from './ui/html';
+import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
 const TK = { rec: {}, loaded: false, loading: false, src: '', lv: '', who: '', st: 'open', q: '', unsub: null };
 const LS = 'ptn-db';
@@ -26,7 +27,7 @@ function load() {
   if (TK.loaded || TK.loading) return;
   if (!C.ONLINE()) { try { TK.rec = (JSON.parse(localStorage.getItem(LS) || '{}').tasks) || {}; } catch (e) { TK.rec = {}; } TK.loaded = true; return; }
   TK.loading = true;
-  TK.unsub = C.CLOUD().watchCol('tasks', L => { TK.rec = Object.fromEntries(L.map(x => [x.id, x])); TK.loaded = true; TK.loading = false; C.rerender('tasks'); C.badge(); }, () => { TK.loaded = true; TK.loading = false; C.rerender('tasks'); });
+  TK.unsub = syncCol(C.CLOUD(), 'tasks', L => { TK.rec = Object.fromEntries(L.map(x => [x.id, x])); TK.loaded = true; TK.loading = false; C.rerender('tasks'); C.badge(); }, () => { TK.loaded = true; TK.loading = false; C.rerender('tasks'); });
 }
 async function save(key, patch) {
   const me = C.ME() || {}, r = { ...(TK.rec[key] || {}), ...patch, updatedAt: new Date().toISOString(), updatedBy: me.email || 'local' };

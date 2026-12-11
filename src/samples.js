@@ -9,6 +9,7 @@ import qrcode from 'qrcode-generator';
 import { staffData, certStatus, staffEnsure } from './staff.js';
 import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
 import { setHTML, insertHTML } from './ui/html';
+import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
 const SM = { list: [], loaded: false, loading: false, q: '', proj: null, grp: '', st: '', unsub: null };
 const LS = 'ptn-db';
@@ -25,7 +26,7 @@ function load() {
   if (SM.loaded || SM.loading) return;
   if (!C.ONLINE()) { try { SM.list = Object.values(JSON.parse(localStorage.getItem(LS) || '{}').samples || {}); } catch (e) { SM.list = []; } SM.loaded = true; return; }
   SM.loading = true;
-  SM.unsub = C.CLOUD().watchCol('samples', L => { SM.list = L; SM.loaded = true; SM.loading = false; C.rerender('samples'); C.badge(); }, e => { SM.loading = false; SM.err = e.message; C.rerender('samples'); });
+  SM.unsub = syncCol(C.CLOUD(), 'samples', L => { SM.list = L; SM.loaded = true; SM.loading = false; C.rerender('samples'); C.badge(); }, e => { SM.loading = false; SM.err = e.message; C.rerender('samples'); });
 }
 export const samplesEnsure = () => { if (C && can('smp.r')) load(); };
 async function put(o) {

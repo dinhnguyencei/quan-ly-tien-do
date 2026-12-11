@@ -6,10 +6,11 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, deleteField, serverTimestamp, writeBatch, query, orderBy, limit, getDocs, where,
+  doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, deleteField, serverTimestamp, writeBatch, query, orderBy, limit, getDocs, where, Timestamp,
 } from 'firebase/firestore';
 import { DELETE, trackW } from './cloud.js';
 import { APP_CHECK_SITE_KEY } from './config';
+import { stamp, watchSinceDb } from './data/fsync.js';
 
 // --------------------------------------------------------------- Firebase thật
 export class FirebaseBackend {
@@ -57,10 +58,12 @@ export class FirebaseBackend {
   async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
-  set(path, data) { return trackW(setDoc(this.ref(path), conv(data))); }
+  set(path, data) { return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }
   // ghi nhiều tài liệu một lần (≤ 400 / lô) – nhanh hơn nhiều so với ghi từng tài liệu
-  async setMany(list) { for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), conv(data)); await trackW(b.commit()); } }
-  merge(path, data) { return trackW(setDoc(this.ref(path), conv(data), { merge: true })); }
+  async setMany(list) { for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), stamp(path, conv(data))); await trackW(b.commit()); } }
+  merge(path, data) { return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { merge: true })); }
+  // 6.1 – nghe các tài liệu có _ts (giờ máy chủ) ≥ mốc; dùng cho đồng bộ theo phần thay đổi (src/data/sync.ts)
+  watchSince(name, sinceMs, cb, err) { return watchSinceDb(this.db, name, sinceMs, cb, err); }
   del(path) { return trackW(deleteDoc(this.ref(path))); }
   async addLogs(list, col = 'logs') {
     for (let i = 0; i < list.length; i += 400) {
@@ -74,6 +77,7 @@ export class FirebaseBackend {
 // chuyển DELETE → deleteField()
 function conv(o) {
   if (o === DELETE || (o && o.__delete === true)) return deleteField();
-  if (Array.isArray(o) || o === null || typeof o !== 'object') return o;
+  if (Array.isArray(o) || o === null || typeof o !== 'object' || o instanceof Date || o instanceof Timestamp) return o;
   const r = {}; for (const [k, v] of Object.entries(o)) r[k] = conv(v); return r;
 }
+

@@ -15,6 +15,7 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run lint
       - run: npx tsc --noEmit -p .
+      - run: npm test
       - run: npm run test:rules
       - run: npm run build
       - run: npm run build:beta

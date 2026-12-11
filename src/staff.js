@@ -1,5 +1,6 @@
 import { can } from './perms.ts';
 import { setHTML, insertHTML } from './ui/html';
+import { syncCol, idbGet, idbSet } from './data/sync';
 // ================================================================ QUẢN LÝ NHÂN SỰ (v5.25) – module PTN LAS-XD 58.042
 // Dữ liệu (collection mới, không đụng dữ liệu tiến độ cũ):
 //   staff/{maNV}               – hồ sơ: họ tên, chức vụ, trình độ, ngày vào, dự án hiện tại, trạng thái, bằng cấp – chứng chỉ (không kèm số hiệu)
@@ -26,15 +27,19 @@ function load() {
   if (!C.ONLINE()) { const db = lsGet(); ST.list = Object.values(db.staff || {}); ST.priv = db.private || {}; ST.asg = Object.values(db.assignments || {}); ST.loaded = true; return; }
   ST.loading = true;
   const cl = C.CLOUD();
-  ST.unsub.push(cl.watchCol('staff', L => { ST.list = L; ST.loaded = true; ST.loading = false; C.rerender('staff'); loadPriv(); }, e => { ST.loading = false; ST.err = e.message; C.rerender('staff'); }));
-  ST.unsub.push(cl.watchCol('assignments', L => { ST.asg = L; C.rerender('staff'); }, () => { }));
+  ST.unsub.push(syncCol(cl, 'staff', L => { ST.list = L; ST.loaded = true; ST.loading = false; C.rerender('staff'); loadPriv(); }, e => { ST.loading = false; ST.err = e.message; C.rerender('staff'); }, { onChange: ids => { ids.forEach(id => delete ST.priv[id]); loadPriv(); } }));
+  ST.unsub.push(syncCol(cl, 'assignments', L => { ST.asg = L; C.rerender('staff'); }, () => { }, { dropDeleted: true }));
 }
+// 6.1: thông tin riêng lưu bộ đệm trên máy (IndexedDB); chỉ đọc lại người vừa được sửa hoặc chưa có trong bộ đệm
+let privLoaded = false;
 async function loadPriv() {
   const cl = C.CLOUD(); if (!cl || !can('staff.priv')) return;
+  const pk = `${cl.projectId}|${cl.auth?.currentUser?.uid || 'anon'}|staff-private`;
+  if (!privLoaded && cl.kind === 'firebase') { privLoaded = true; const c = await idbGet(pk); if (c && Date.now() - (c.at || 0) < 7 * 864e5) for (const [k, v] of Object.entries(c.d || {})) if (!(k in ST.priv)) ST.priv[k] = v; }
   const miss = ST.list.filter(s => !ST.priv[s.id]);
   const got = await Promise.all(miss.map(s => cl.get(`staff/${s.id}/private/info`).catch(() => null)));
   miss.forEach((s, i) => { ST.priv[s.id] = got[i] || {}; });
-  if (miss.length) C.rerender('staff');
+  if (miss.length) { C.rerender('staff'); if (cl.kind === 'firebase') { const c = (await idbGet(pk)) || {}; idbSet(pk, { at: c.at && Date.now() - c.at < 7 * 864e5 ? c.at : Date.now(), d: { ...(c.d || {}), ...Object.fromEntries(miss.map(s => [s.id, ST.priv[s.id]])) } }); } }
 }
 async function audit(col, id, before, after) {
   if (!C.ONLINE()) return;
@@ -59,7 +64,9 @@ async function saveAsg(a) {
 }
 async function delAsg(id) {
   if (!C.ONLINE()) { const db = lsGet(); delete (db.assignments || {})[id]; lsSet(db); ST.asg = Object.values(db.assignments || {}); return; }
-  await C.CLOUD().del('assignments/' + id); audit('assignments', id, ST.asg.find(a => a.id === id), null);
+  const a0 = ST.asg.find(a => a.id === id); if (!a0) return;
+  const d = { ...a0, deleted: true, updatedAt: new Date().toISOString(), updatedBy: (C.ME() || {}).email || 'local' }; delete d.id; delete d._ts;
+  await C.CLOUD().set('assignments/' + id, d); audit('assignments', id, a0, null);   // 6.1: xóa mềm để máy khác đồng bộ được
 }
 
 // ---------------------------------------------------------------- trạng thái chứng chỉ

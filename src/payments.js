@@ -7,6 +7,7 @@ import { can } from './perms.ts';
 import { samplesData, samplesEnsure } from './samples.js';
 import { catCurrent, equipData, equipEnsure } from './equipment.js';
 import { setHTML, insertHTML } from './ui/html';
+import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
 const PM = { pays: [], prices: {}, loaded: false, loading: false, view: 'dots', proj: null, gq: '', err: '' };
 const LS = 'ptn-db';
@@ -20,8 +21,8 @@ function load() {
   if (PM.loaded || PM.loading) return;
   if (!C.ONLINE()) { try { const db = JSON.parse(localStorage.getItem(LS) || '{}'); PM.pays = Object.values(db.payments || {}); PM.prices = db.prices || {}; } catch (e) { } PM.loaded = true; return; }
   PM.loading = true; let a = 0; const done = () => { if (++a >= 2) { PM.loaded = true; PM.loading = false; } C.rerender('pay'); C.badge(); };
-  C.CLOUD().watchCol('payments', L => { PM.pays = L; if (!PM.loaded) done(); else { C.rerender('pay'); C.badge(); } }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
-  C.CLOUD().watchCol('prices', L => { PM.prices = Object.fromEntries(L.map(x => [x.id, x])); if (!PM.loaded) done(); else C.rerender('pay'); }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
+  syncCol(C.CLOUD(), 'payments', L => { PM.pays = L; if (!PM.loaded) done(); else { C.rerender('pay'); C.badge(); } }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
+  syncCol(C.CLOUD(), 'prices', L => { PM.prices = Object.fromEntries(L.map(x => [x.id, x])); if (!PM.loaded) done(); else C.rerender('pay'); }, e => { PM.err = e.message; PM.loading = false; C.rerender('pay'); });
 }
 export const paymentsEnsure = () => { if (C && can('pay.r')) load(); };
 async function put(col, id, o, audit = true) {

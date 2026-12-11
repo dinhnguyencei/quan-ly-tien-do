@@ -8,6 +8,7 @@ import { can } from './perms.ts';
 import qrcode from 'qrcode-generator';
 import { staffData } from './staff.js';
 import { setHTML, insertHTML } from './ui/html';
+import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
 const EQ = { list: [], cal: [], tr: [], cat: [], loaded: false, loading: false, view: 'table', q: '', loc: '', st: '', cs: '', sel: new Set(), unsub: [] };
 const LS = 'ptn-db';
@@ -48,10 +49,10 @@ function load() {
   if (EQ.catOnly) { EQ.unsub.forEach(f => { try { f(); } catch (e) { } }); EQ.unsub = []; EQ.catOnly = false; }
   if (!C.ONLINE()) { const db = lsGet(); EQ.list = Object.values(db.equipment || {}); EQ.cal = Object.values(db.calibrations || {}); EQ.tr = Object.values(db.equipmentTransfers || {}); setCat(Object.values(db.testCatalog || {})); EQ.loaded = true; return; }
   EQ.loading = true; const cl = C.CLOUD();
-  EQ.unsub.push(cl.watchCol('equipment', L => { EQ.list = L; EQ.loaded = true; EQ.loading = false; C.rerender('equip'); }, e => { EQ.loading = false; EQ.err = e.message; C.rerender('equip'); }));
-  EQ.unsub.push(cl.watchCol('calibrations', L => { EQ.cal = L; C.rerender('equip'); }, () => { }));
-  EQ.unsub.push(cl.watchCol('equipmentTransfers', L => { EQ.tr = L; C.rerender('equip'); }, () => { }));
-  EQ.unsub.push(cl.watchCol('testCatalog', L => { setCat(L); clearTimeout(EQ.catT); EQ.catT = setTimeout(() => C.rerender('equip'), 400); }, () => { }));
+  EQ.unsub.push(syncCol(cl, 'equipment', L => { EQ.list = L; EQ.loaded = true; EQ.loading = false; C.rerender('equip'); }, e => { EQ.loading = false; EQ.err = e.message; C.rerender('equip'); }));
+  EQ.unsub.push(syncCol(cl, 'calibrations', L => { EQ.cal = L; C.rerender('equip'); }, () => { }));
+  EQ.unsub.push(syncCol(cl, 'equipmentTransfers', L => { EQ.tr = L; C.rerender('equip'); }, () => { }));
+  EQ.unsub.push(syncCol(cl, 'testCatalog', L => { setCat(L); clearTimeout(EQ.catT); EQ.catT = setTimeout(() => C.rerender('equip'), 400); }, () => { }));
 }
 async function audit(col, id, before, after) {
   if (!C.ONLINE()) return; const me = C.ME() || {};
@@ -413,7 +414,7 @@ function setCat(L) { EQ.catMeta = L.find(x => x.id === '__congbo') || null; EQ.c
 export const catMeta = () => EQ.catMeta || null;
 /** phép thử của đợt công bố đang hiệu lực (chưa có đợt nào → toàn bộ danh mục cũ) */
 export const catCurrent = () => { const m = EQ.catMeta, cur = m?.current; return EQ.cat.filter(c => !c.deleted && (cur ? c.dot === cur : true)); };
-export const equipEnsure = () => { if (!C) return; if (can('equip.r')) load(); else if (C.ONLINE() && !EQ.catOnly && !EQ.loaded) { EQ.catOnly = true; EQ.unsub.push(C.CLOUD().watchCol('testCatalog', L => { setCat(L); C.rerender('pay'); C.rerender('samples'); C.rerender('catalog'); }, () => { })); } };
+export const equipEnsure = () => { if (!C) return; if (can('equip.r')) load(); else if (C.ONLINE() && !EQ.catOnly && !EQ.loaded) { EQ.catOnly = true; EQ.unsub.push(syncCol(C.CLOUD(), 'testCatalog', L => { setCat(L); C.rerender('pay'); C.rerender('samples'); C.rerender('catalog'); }, () => { })); } };
 export const equipShowTransfers = () => { EQ.view = 'transfers'; };
 export { locName };
 export { openEquip };

@@ -3096,7 +3096,7 @@ async function startOnline(cfg) {
   window.addEventListener('online', setNet); window.addEventListener('offline', setNet);
   let started = false;
   CLOUD.onAuth(async u => {
-    if (!u) { if (BOOTED) location.reload(); else showAuth('login'); return; }
+    if (!u) { import('./data/sync').then(m => m.syncClear()).catch(() => { }); if (BOOTED) location.reload(); else showAuth('login'); return; }   // 6.1: đăng xuất → xóa bộ đệm PTN trên máy
     // 6.0: chỉ tài khoản Google; phiên quá SESSION_DAYS ngày phải đăng nhập lại (luật Firestore cũng chặn cùng mốc)
     if (CLOUD.kind !== 'mock') {
       if (u.provider && u.provider !== 'google.com') { await CLOUD.signOut().catch(() => {}); showAuth('login', 'Ứng dụng chỉ còn đăng nhập bằng Google. Hãy bấm "Đăng nhập bằng Google" với email đã được mời.'); return; }

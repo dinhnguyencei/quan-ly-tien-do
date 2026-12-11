@@ -1,6 +1,6 @@
 {
   "name": "cau-tien-do",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Ứng dụng web theo dõi tiến độ thi công cầu – mô hình sơ đồ 3D",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "build:beta": "vite build --mode staging",
     "build:test": "vite build --mode test",
     "test": "vitest run --root . tests/unit --passWithNoTests",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-tien-do-rules \"vitest run --root . tests/rules\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-tien-do-rules \"vitest run --root . --no-file-parallelism tests/rules\"",
     "lint": "eslint src"
   },
   "dependencies": {
@@ -27,6 +27,7 @@
     "@firebase/rules-unit-testing": "^5.0.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
+    "fake-indexeddb": "^6.2.9",
     "firebase-tools": "^15.39.0",
     "globals": "^17.15.0",
     "typescript": "^5.9.3",
