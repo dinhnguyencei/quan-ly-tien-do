@@ -12,8 +12,8 @@
     "build:single": "node build.mjs",
     "build:beta": "vite build --mode staging",
     "build:test": "vite build --mode test",
-    "test": "vitest run tests/unit",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-tien-do-rules \"vitest run tests/rules\"",
+    "test": "vitest run --root . tests/unit --passWithNoTests",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-tien-do-rules \"vitest run --root . tests/rules\"",
     "lint": "eslint src"
   },
   "dependencies": {

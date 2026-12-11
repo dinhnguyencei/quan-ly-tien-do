@@ -9,11 +9,14 @@ on:
     inputs:
       target: { description: 'beta hoặc main', required: true, default: 'beta' }
 permissions: { contents: read }
-concurrency: { group: deploy-${{ github.ref }}, cancel-in-progress: false }
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ (github.event.inputs.target == 'main') && 'production' || 'beta' }}
+    environment:
+      name: ${{ github.event.inputs.target == 'main' && 'production' || 'beta' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
