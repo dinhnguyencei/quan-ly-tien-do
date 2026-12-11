@@ -214,6 +214,24 @@ service cloud.firestore {
       allow read: if approved() || (doc == 'registry' && session());
       allow write: if isAdmin();
     }
+    // 6.11 – tệp đính kèm: tệp nằm trên Google Drive công ty, Firestore chỉ giữ liên kết. Chỉ thêm mới; gỡ = xóa mềm.
+    function attachNew(kinds, p) {
+      return only(['key', 'pid', 'kind', 'ref', 'item', 'name', 'fileId', 'url', 'thumb', 'mime', 'size', 'takenAt', 'by', 'note', 'at'])
+        && D().by == myEmail() && D().at == request.time && D().kind in kinds && D().pid == p
+        && D().key == p + '|' + D().kind + '|' + D().ref
+        && str(D().ref, 120) && str(D().get('item', ''), 120) && str(D().name, 200) && str(D().fileId, 120)
+        && D().fileId.matches('[A-Za-z0-9_-]+') && D().url == 'https://drive.google.com/file/d/' + D().fileId + '/view'
+        && (D().get('thumb', '') == '' || D().thumb == 'https://drive.google.com/thumbnail?id=' + D().fileId + '&sz=w400')
+        && D().mime in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] && D().size is int && D().size <= 8388608
+        && str(D().takenAt, 40) && str(D().get('note', ''), 300);
+    }
+    // người được đính kèm cho dự án p: quản trị, kỹ sư nhập liệu xem được dự án, phụ trách / nhập liệu của dự án
+    function attachWriter(p) { let c = me(); return c.adm || (c.ok && c.role == 'editor' && seeC(c, p)) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap']); }
+    // gỡ tệp: người tải lên hoặc người quản lý; chỉ đặt cờ deleted, người gỡ, giờ máy chủ
+    function attachDel(mgr) {
+      return (resource.data.by == myEmail() || mgr) && changed().hasOnly(['deleted', 'delBy', 'delAt'])
+        && D().deleted == true && D().delBy == myEmail() && D().delAt == request.time;
+    }
     match /projects/{p} {
       allow read: if seeP(p);
       allow write: if projWrite(p);
@@ -231,6 +249,12 @@ service cloud.firestore {
         allow read: if seeP(p);
         allow create: if logWrite(p);
         allow update, delete: if false;
+      }
+      match /attachments/{id} {
+        allow read: if seeP(p);
+        allow create: if attachNew(['comp', 'bbnt'], p) && attachWriter(p) && !archived(p);
+        allow update: if attachDel(pmC(me(), p)) && !archived(p);
+        allow delete: if false;
       }
       match /members/{m} {
         allow read: if session() && (m == myEmail() || seeP(p));
@@ -297,6 +321,12 @@ service cloud.firestore {
     match /testCatalog/{id}        { allow read: if approved(); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
     match /tasks/{id}              { allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']); allow create, update: if ptnIn(['truong', 'tnv']) && sane(30); allow delete: if false; }
     // Sổ nhận mẫu: TNV không phát hành, không sửa phiếu đã phát hành; kỳ đã khóa chỉ Quản trị sửa
+    match /ptnAttachments/{id} {
+      allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']);
+      allow create: if ptnIn(['truong', 'tnv']) && attachNew(['sample', 'equip', 'staff'], D().pid) && str(D().pid, 80);
+      allow update: if ptnIn(['truong', 'tnv']) && attachDel(ptnIn(['truong']));
+      allow delete: if false;
+    }
     match /samples/{id} {
       allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']);
       allow create: if sampleCreate();

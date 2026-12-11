@@ -43,6 +43,8 @@ export class FirebaseBackend {
   signIn() { return Promise.reject(Object.assign(new Error('Chỉ đăng nhập bằng Google.'), { code: 'auth/operation-not-allowed' })); }
   signUp() { return this.signIn(); }
   signOut() { return signOut(this.auth); }
+  // 6.11 – mã xác thực ngắn hạn của chính người đang đăng nhập, gửi cho Apps Script tải ảnh lên Drive
+  idToken() { return this.auth.currentUser ? this.auth.currentUser.getIdToken() : Promise.reject(new Error('Chưa đăng nhập')); }
   resetPassword() { return this.signIn(); }
   ref(path) { return doc(this.db, ...path.split('/')); }
   async get(path) { const s = await getDoc(this.ref(path)); if (!s.metadata.fromCache) R(path, 1); return s.exists() ? s.data() : null; }

@@ -51,6 +51,8 @@ class MockBackend {
     const em = (u?.email || '').toLowerCase(), pidOf = () => pp[0] === 'projects' ? pp[1] : 'main';
     const mm = pid => (role !== 'bgd' && ['editor', 'viewer'].includes(role) && this._db().docs[`projects/${pid}/members/${em}`]) || {};
     const deny0 = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
+    // 6.11 – tệp đính kèm (giản lược: người đã duyệt đọc; trừ BGĐ / chỉ xem không ghi)
+    if (col === 'attachments' || col === 'ptnAttachments') { if (!['admin', 'editor', 'viewer', 'bgd'].includes(role)) deny0(); if (write && (role === 'bgd' || (role === 'viewer' && col === 'attachments' && !mm(pidOf()).role))) deny0(); return; }
     if (col === 'dashboards') {
       if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }
       const lp = write?.last; if (id === 'company' && lp && (role === 'admin' || role === 'editor' || ['pda', 'nhap'].includes(mm(lp).role))) return;
@@ -122,7 +124,8 @@ class MockBackend {
     this._sub(path, f); setTimeout(f, 0); return () => this._unsub(path, f);
   }
   async getCol(name) { this._check(name + '/x'); const n = name.split('/').length + 1; if (name === 'logs' || name.endsWith('Logs')) return structuredClone(name === 'logs' ? this._db().logs : (this._db().logsBy?.[name] || [])); return Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })); }
-  async queryCol(name, field, val) { this._check(name + '/x'); const db = this._db(), L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); return structuredClone(L.filter(l => l[field] === val)); }
+  async queryCol(name, field, val) { this._check(name + '/x'); const db = this._db(); if (/(^|\/)(ptnA|a)ttachments$/.test(name)) return (await this.getCol(name)).filter(l => l[field] === val); const L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); return structuredClone(L.filter(l => l[field] === val)); }
+  async idToken() { return 'mock-token'; }
   watchCol(name, cb, err) {
     const f = () => {
       try {

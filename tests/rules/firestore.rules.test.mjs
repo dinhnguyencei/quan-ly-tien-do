@@ -272,3 +272,36 @@ describe('6.5 – tóm tắt công ty', () => {
   it('Tấn công: ghi tóm tắt dự án lưu trữ', () => assertFails(W(U('admin1'), 'qnhn', entry(USERS.admin1.email))));
   it('Tấn công: tài liệu dashboards khác', () => assertFails(setDoc(doc(U('admin1'), 'dashboards', 'khac'), { x: 1 })));
 });
+
+// ---------------------------------------------------------------- 6.11 tệp đính kèm (liên kết Google Drive)
+describe('6.11 Tệp đính kèm', () => {
+  const A = (o = {}) => ({ key: 'qnhn|comp|K57-T1', pid: 'qnhn', kind: 'comp', ref: 'K57-T1', item: 'K57', name: 'K57-T1_20261211.jpg', fileId: 'abcDEF_123-x',
+    url: 'https://drive.google.com/file/d/abcDEF_123-x/view', thumb: 'https://drive.google.com/thumbnail?id=abcDEF_123-x&sz=w400', mime: 'image/jpeg', size: 250000,
+    takenAt: '2026-12-11T08:00:00.000Z', by: 'ed1@x.vn', note: '', at: serverTimestamp(), ...o });
+  const P = { ...{}, key: 'ptn|equip|TB01', pid: 'ptn', kind: 'equip', ref: 'TB01', item: '' };
+  const seed = (path, d) => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), ...path), d));
+  it('kỹ sư nhập liệu thêm ảnh cấu kiện', () => assertSucceeds(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A())));
+  it('ghi tên người khác bị chặn', () => assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A({ by: 'admin1@x.vn' }))));
+  it('liên kết ngoài Google Drive bị chặn', () => assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A({ url: 'https://evil.example/x' }))));
+  it('khóa không khớp dự án bị chặn', () => assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A({ key: 'khac|comp|K57-T1' }))));
+  it('loại tệp lạ bị chặn', () => assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A({ mime: 'text/html' }))));
+  it('người chỉ xem không thêm được', () => assertFails(setDoc(doc(U('view1'), 'projects', 'qnhn', 'attachments', 'a1'), A({ by: 'view1@x.vn' }))));
+  it('Ban giám đốc không thêm được', async () => { await seed(['users', 'bgd1'], { email: 'bgd1@x.vn', role: 'bgd', bridges: [] }); await assertFails(setDoc(doc(as('bgd1', 'bgd1@x.vn'), 'projects', 'qnhn', 'attachments', 'a1'), A({ by: 'bgd1@x.vn' }))); });
+  it('nhập liệu theo dự án (thành viên) thêm được', async () => {
+    await seed(['users', 'm1'], { email: 'm1@x.vn', role: 'viewer', bridges: [], projects: [] });
+    await seed(['projects', 'qnhn', 'members', 'm1@x.vn'], { role: 'nhap', sc: ['K57'] });
+    await assertSucceeds(setDoc(doc(as('m1', 'm1@x.vn'), 'projects', 'qnhn', 'attachments', 'a1'), A({ by: 'm1@x.vn' })));
+  });
+  it('dự án lưu trữ không thêm được', async () => { await seed(['meta', 'registry'], { projects: { qnhn: { status: 'archived' } } }); await assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), A())); });
+  it('người xem được dự án đọc danh sách', async () => { await seed(['projects', 'main', 'attachments', 'a1'], A({ pid: 'main', key: 'main|comp|K57-T1' })); await assertSucceeds(getDoc(doc(U('view1'), 'projects', 'main', 'attachments', 'a1'))); });
+  it('người không thuộc dự án không đọc được', async () => { await seed(['projects', 'qnhn', 'attachments', 'a1'], A()); await assertFails(getDoc(doc(U('view1'), 'projects', 'qnhn', 'attachments', 'a1'))); });
+  it('người tải lên gỡ (xóa mềm) được', async () => { await seed(['projects', 'qnhn', 'attachments', 'a1'], A({ at: new Date() })); await assertSucceeds(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), { deleted: true, delBy: 'ed1@x.vn', delAt: serverTimestamp() })); });
+  it('sửa liên kết sau khi tạo bị chặn', async () => { await seed(['projects', 'qnhn', 'attachments', 'a1'], A({ at: new Date() })); await assertFails(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), { url: 'https://drive.google.com/file/d/zzz/view' })); });
+  it('người khác không gỡ được', async () => { await seed(['projects', 'qnhn', 'attachments', 'a1'], A({ at: new Date(), by: 'admin1@x.vn' })); await assertFails(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'attachments', 'a1'), { deleted: true, delBy: 'ed1@x.vn', delAt: serverTimestamp() })); });
+  it('xóa hẳn bị chặn kể cả quản trị', async () => { await seed(['projects', 'qnhn', 'attachments', 'a1'], A({ at: new Date() })); await assertFails(deleteDoc(doc(U('admin1'), 'projects', 'qnhn', 'attachments', 'a1'))); });
+  it('thí nghiệm viên thêm giấy hiệu chuẩn thiết bị', () => assertSucceeds(setDoc(doc(U('tnv1'), 'ptnAttachments', 'b1'), A({ ...P, by: 'tnv1@x.vn' }))));
+  it('kế toán không thêm tệp PTN', () => assertFails(setDoc(doc(U('kt1'), 'ptnAttachments', 'b1'), A({ ...P, by: 'kt1@x.vn' }))));
+  it('kế toán đọc tệp PTN', async () => { await seed(['ptnAttachments', 'b1'], A({ ...P })); await assertSucceeds(getDoc(doc(U('kt1'), 'ptnAttachments', 'b1'))); });
+  it('kỹ sư ngoài PTN không đọc tệp PTN', async () => { await seed(['ptnAttachments', 'b1'], A({ ...P })); await assertFails(getDoc(doc(U('ed1'), 'ptnAttachments', 'b1'))); });
+  it('trưởng PTN gỡ tệp của người khác', async () => { await seed(['ptnAttachments', 'b1'], A({ ...P, by: 'tnv1@x.vn', at: new Date() })); await assertSucceeds(updateDoc(doc(U('tr1'), 'ptnAttachments', 'b1'), { deleted: true, delBy: 'tr1@x.vn', delAt: serverTimestamp() })); });
+});
