@@ -226,7 +226,7 @@ function applyMenuFlags() {
   $$('#tabs button[data-tab]').forEach(b => { if (!userTabOK(b.dataset.tab)) b.hidden = true; });
   const shell = document.body.classList.contains('shell');
   const u = $('#tabUsers'); if (u) u.hidden = !(shell && ONLINE && isAdmin());
-  const st = $('#tabSettings'); if (st) st.hidden = !!ONLINE && !isPM();
+  const st = $('#tabSettings'); if (st) st.hidden = !!ONLINE && !isPM() && !isAdmin();
 }
 function menuFlagsCardHTML() {
   return `<div class="card"><h3>Mục ẩn / hiện trên menu</h3><p class="small muted">Mục bị ẩn chỉ gỡ khỏi menu và giao diện; dữ liệu cũ trên máy chủ vẫn giữ nguyên.</p>
@@ -246,7 +246,7 @@ function setTab(t) {
   if (PTN_TABS[t] && !canTab(PTN_TABS[t])) t = 'summary';
   if (t === 'ctpay' && !ctpOK()) t = 'summary';
   if (menuHidden(t)) t = t === 'yard' ? 'overview' : 'summary';
-  if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isPM())) t = 'summary';
+  if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isPM() && !isAdmin())) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   if (!userTabOK(t)) t = firstTab();
@@ -1610,7 +1610,7 @@ function tunnelBuild() {
   for (const v of [TVt, TVr]) if (v && v !== TV) v.dom.remove();
   TV.build(CF, ROADK() ? [] : layoutBlocks(CF));
   if (TW.len) TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2);
-  if (tab === 't3d') TV.attach($('#host-t3d'));
+  if (tab === 't3d' && roadGeoOK()) TV.attach($('#host-t3d'));
 }
 const tBlocks = () => TST?.blocks || layoutBlocks(CF);
 const preLen = c => c.pres?.length ? c.pres.reduce((a, p) => a + p.to - p.from, 0) : (c.pre?.len || 0);
@@ -1622,8 +1622,17 @@ const fmtM = (v, d = 1) => (+v || 0).toLocaleString('vi-VN', { minimumFractionDi
 
 
 // ---- 3D
+// 6.4: mô hình 3D tuyến đường dựng theo bình đồ cao tốc QN–PLK (route.js) – đoạn đường của dự án khác chưa có bình đồ
+const roadGeoOK = (c = CF) => c?.type !== 'road' || (c.geo !== 'none' && c.ch0 >= ROUTE_CH0 - 1 && c.ch1 <= ROUTE_CH1 + 1);
 function renderT3D() {
   const host = $('#host-t3d'); if (!host) return;
+  if (!roadGeoOK()) {
+    if (TV) TV.dom?.remove?.();
+    setHTML($('#t3dBar'), '');
+    setHTML(host, `<div class="card" style="margin:12px"><h3>Mô hình 3D tuyến chưa có cho đoạn này</h3><p class="small muted">Mô hình 3D tuyến đường hiện dựng theo bình đồ cao tốc Quy Nhơn – Pleiku. ${esc(CF.name)} (${esc(CF.km || '')}) chưa có bình đồ, nên xem tiến độ ở <b>Tổng quan đường</b> và <b>Nhập tiến độ đường</b>.</p></div>`);
+    return;
+  }
+  if (host.querySelector(':scope > .card')) setHTML(host, '');
   if (TV) TV.attach(host);
   const bar = $('#t3dBar');
   const road = ROADK();
@@ -1800,7 +1809,7 @@ const PTX = () => ({ day: ' NGÀY', week: ' TUẦN', month: ' THÁNG' })[RP.peri
 function importCardHTML() { if (ONLINE && !isAdmin()) return ''; return `  <div class="card wide imp"><h3>📥 Dự án – tạo mới / cập nhật từ file mẫu Excel</h3>
     <p class="small">Dùng ứng dụng cho <b>dự án khác</b> – dự án <b>cầu</b> (file mẫu cầu: các cầu, mố/trụ, cọc, PDA, khoan mùn) hoặc dự án <b>hầm</b> (file mẫu hầm, hoặc chọn thẳng bảng "KL bê tông vỏ hầm" có cột Mã hiệu Block) → chọn file để nhập. Ứng dụng tự tạo lại danh sách cầu, mô hình 3D, bảng nhập liệu, báo cáo.${ONLINE ? ' Mọi người dùng sẽ tự tải lại theo dự án mới.' : ''}</p>
     <div class="btns"><button class="btn ghost" data-act="tplBlank">⬇ File mẫu CẦU trống</button><button class="btn ghost" data-act="tplBlankT">⬇ File mẫu HẦM trống</button><button class="btn ghost" data-act="tplCur">⬇ File mẫu của dự án đang mở</button></div>
-    <div class="btns"><button class="btn" data-act="tplNew">＋ Tạo DỰ ÁN MỚI từ file mẫu</button><button class="btn ghost" data-act="tplImport">🔄 Cập nhật dự án đang mở từ file mẫu</button></div>
+    <div class="btns"><button class="btn" data-act="tplNew">＋ Tạo DỰ ÁN MỚI (từ mẫu, nhân bản hoặc file Excel)</button><button class="btn ghost" data-act="tplImport">🔄 Cập nhật dự án đang mở từ file mẫu</button></div>
     <p class="small muted"><b>Tạo dự án mới</b>: các dự án khác giữ nguyên, chuyển qua lại bằng ô <b>Dự án</b> ở đầu trang. <b>Cập nhật</b>: cầu trùng mã giữ số liệu tiến độ, cầu không còn trong file bị xóa – nên Sao lưu JSON trước.</p>
     ${projListHTML()}</div>
 `; }
@@ -2008,23 +2017,71 @@ function restore(file) {
 
 // ================================================================ NHIỀU DỰ ÁN + NHẬP TỪ FILE MẪU
 let IMPORT_MODE = 'update';
+const PSTATUS = { active: 'Đang thi công', paused: 'Tạm dừng', done: 'Hoàn thành', archived: 'Lưu trữ (chỉ đọc)' };
+// 6.4: dự án lưu trữ – ẩn khỏi ô chọn dự án (trừ quản trị), không ai ghi được (luật Firestore chặn)
+const isArchived = (pid = PID) => REG?.[pid]?.status === 'archived';
 function projListHTML() {
   const L = regList(); if (!L.length) return '';
-  return `<h4>Các dự án (${L.length})</h4><div class="tbl-wrap"><table class="grid compact"><thead><tr><th>#</th><th>Tên dự án</th><th>Ngày tạo</th><th></th></tr></thead><tbody>
-   ${L.map((p, k) => `<tr class="${p.id === PID ? 'hl' : ''}"><td>${k + 1}</td><td><b>${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</b>${p.id === PID ? ' <span class="stag ok">đang mở</span>' : ''}</td><td>${p.createdAt ? fmtDate(p.createdAt.slice(0, 10)) : '–'}</td>
-   <td class="nowrap">${p.id !== PID ? `<button class="btn xs" data-act="projOpen" data-id="${esc(p.id)}">Mở</button> ` : ''}<button class="btn xs ghost" data-act="projUp" data-id="${esc(p.id)}" title="Lên">▲</button><button class="btn xs ghost" data-act="projDown" data-id="${esc(p.id)}" title="Xuống">▼</button>
-   ${p.id !== PID ? ` <button class="btn xs ghost danger" data-act="projDel" data-id="${esc(p.id)}">Xóa</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  const adm = isAdmin();
+  return `<h4>Các dự án (${L.length})</h4><div class="tbl-wrap"><table class="grid compact"><thead><tr><th>#</th><th>Tên dự án</th><th>Mã</th><th>Trạm</th><th>Trạng thái</th><th>Ngày tạo</th><th></th></tr></thead><tbody>
+   ${L.map((p, k) => `<tr class="${p.id === PID ? 'hl' : ''}"><td>${k + 1}</td><td><b>${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</b>${p.id === PID ? ' <span class="stag ok">đang mở</span>' : ''}${p.pkg ? `<br><span class="small muted">Gói ${esc(p.pkg)}${p.owner ? ' · CĐT ' + esc(p.owner) : ''}</span>` : ''}</td>
+   <td>${esc(p.code || '')}</td><td>${esc(p.station || '')}</td>
+   <td>${adm ? `<select data-pstat="${esc(p.id)}">${Object.entries(PSTATUS).map(([v, n]) => `<option value="${v}" ${(p.status || 'active') === v ? 'selected' : ''}>${n}</option>`).join('')}</select>` : esc(PSTATUS[p.status || 'active'])}</td>
+   <td>${p.createdAt ? fmtDate(p.createdAt.slice(0, 10)) : ''}</td>
+   <td class="nowrap">${p.id !== PID ? `<button class="btn xs" data-act="projOpen" data-id="${esc(p.id)}">Mở</button> ` : ''}${adm ? `<button class="btn xs ghost" data-act="projUp" data-id="${esc(p.id)}" title="Lên">▲</button><button class="btn xs ghost" data-act="projDown" data-id="${esc(p.id)}" title="Xuống">▼</button>` : ''}
+   ${adm && p.id !== PID ? ` <button class="btn xs ghost danger" data-act="projDel" data-id="${esc(p.id)}">Xóa</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+   <p class="tiny muted">Lưu trữ: dự án ẩn khỏi ô chọn dự án (quản trị vẫn thấy), mọi người chỉ xem, không ai nhập được – kể cả quản trị, muốn sửa thì đổi lại trạng thái.</p>`;
 }
-function newProjectDialog() {
-  const dlg = $('#dlgHelp');
-  setHTML(dlg, `<div class="dlg-h"><h3>＋ Tạo dự án mới</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
-    <p>Dự án mới được tạo từ <b>file mẫu Excel</b> (thông tin dự án, các cầu, mố/trụ, cọc, PDA, khoan mùn). Các dự án đang có <b>giữ nguyên</b>.</p>
-    <ol><li>Tải file mẫu trống → điền theo sheet HUONG_DAN.</li><li>Chọn file đã điền → xem trước → <b>Tạo dự án</b>.</li></ol>
-    <div class="btns"><button class="btn ghost" id="npBlank">⬇ Tải file mẫu trống</button><button class="btn" id="npPick">📂 Chọn file đã điền…</button></div></div>`);
-  dlg.querySelector('[data-close]').onclick = () => dlg.close();
-  $('#npBlank').onclick = () => download('mau-du-an-trong.xlsx', templateXLSX(S, [], true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  $('#npPick').onclick = () => { IMPORT_MODE = 'new'; dlg.close(); $('#fileTpl').click(); };
-  dlg.showModal();
+// 6.4: trình tạo dự án (src/wizard.js, tải khi cần). Đường nhập file Excel cũ vẫn giữ (bước 1 → "Từ file Excel").
+let wizard_M = null;
+async function newProjectDialog() {
+  if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được tạo dự án.'); return; }
+  try {
+    if (!wizard_M) { wizard_M = await import('./wizard.js'); wizard_M.initWizard(wizard_ENV); }
+    wizard_M.openWizard();
+  } catch (e) { toast('Không mở được trình tạo dự án: ' + e.message); }
+}
+const wizard_ENV = {
+  esc, toast, fmtDate, regList: () => regList(), REG: () => REG || {}, canSeeProj: pid => canSeeProj(pid),
+  dlBlank: () => download('mau-du-an-trong.xlsx', templateXLSX(S, [], true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+  dlTunnel: () => download('mau-du-an-ham-trong.xlsx', tunnelTemplateXLSX(S, [], PROJ_FIELDS, true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+  pickExcel: () => { IMPORT_MODE = 'new'; $('#fileTpl').click(); },
+  readProjectConfigs: pid => readProjectConfigs(pid),
+  createProject: (project, cfgs, extras, meta, pm) => createProject(project, cfgs, extras, meta, pm),
+};
+// cấu hình hạng mục của một dự án (để nhân bản) – dự án đang mở lấy ngay trong máy, dự án khác đọc máy chủ (1 + số hạng mục lượt đọc)
+async function readProjectConfigs(pid) {
+  if (pid === PID) return { project: clone(S.project), bridgeIds: [...BRIDGE_IDS], extraIds: [...XIDS], cfg: Object.fromEntries(ALLIDS().map(id => [id, clone(S.bridges[id].config)])) };
+  if (!ONLINE) { const st = await loadState(LKEY(pid)); if (!st) throw new Error('không có dữ liệu'); const b = st.project.bridgeIds || Object.keys(st.bridges), x = (st.project.extraIds || []).filter(i => st.bridges[i]); return { project: st.project, bridgeIds: b, extraIds: x, cfg: Object.fromEntries([...b, ...x].map(id => [id, st.bridges[id].config])) }; }
+  const d = await CLOUD.get(P.proj(pid)); if (!d) throw new Error('dự án chưa có dữ liệu');
+  const b = d.bridgeIds || [], x = d.extraIds || [], cfg = {};
+  for (const id of [...b, ...x]) { const r = await CLOUD.get(P.br(id, pid)); if (r?.config) cfg[id] = decCfg(r.config); }
+  const project = {}; for (const k of PKEYS) if (d[k] !== undefined) project[k] = d[k];
+  return { project, bridgeIds: b.filter(i => cfg[i]), extraIds: x.filter(i => cfg[i]), cfg };
+}
+// tạo dự án mới từ cấu hình hạng mục (trình tạo dự án). meta → danh sách dự án (meta/registry); pm → thẻ Phụ trách dự án
+async function createProject(project, cfgs, extras, meta, pm) {
+  const ids = cfgs.map(c => c.id), xids = extras.map(c => c.id), tun = project.type === 'tunnel';
+  const blank = () => ({ prog: {}, cast: {}, sa: {}, pda: {}, km: {}, wp: {}, ctb: {}, btmd: {} });
+  const bridges = {}; for (const c of [...cfgs, ...extras]) bridges[c.id] = { config: c, ...blank() };
+  if (tun) for (const c of cfgs) for (const code of preCodes(c)) for (const k of ['prog', 'wp']) bridges[c.id][k][code] = { done: true, date: '', note: 'Đã thi công trước' };
+  const base = { ...defaultProject(), orgHeader: S.project.orgHeader, orgReport: S.project.orgReport, signers: S.project.signers, logo: S.project.logo, colors: S.project.colors };
+  const PJ = { ...base, ...project, rules: { ...base.rules, ...(project.rules || {}) }, custom: true, bridgeIds: ids, extraIds: xids };
+  if (!tun) delete PJ.type;
+  const NS = { project: PJ, bridges, tests: tun ? [] : pileTestsFor(cfgs), weights: { ...DEFAULT_WEIGHTS }, active: ids[0] || xids[0], version: APP_VERSION };
+  const base0 = slug(meta.code || PJ.shortName || PJ.projectName);
+  let pid = base0; while (REG?.[pid] || pid === 'main') pid = base0.slice(0, 18) + '-' + Math.random().toString(36).slice(2, 6);
+  if (ONLINE) await writeProjectCloud(pid, NS); else await saveState(NS, LKEY(pid));
+  if (REG[PID] && !REG[PID].name) REG[PID].name = S.project.projectName;
+  const clean = Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== '' && v != null));
+  REG[pid] = { name: PJ.projectName, order: Math.max(0, ...regList().map(x => x.order ?? 0)) + 1, createdAt: new Date().toISOString(), ...clean };
+  await saveRegistry();
+  if (ONLINE) {
+    await CLOUD.addLogs([{ bridge: '', kind: 'project', code: 'create', before: '', after: [...ids, ...xids].join(','), uid: ME.uid, email: ME.email, name: ME.name || ME.email }], P.logs(pid)).catch(() => {});
+    if (pm?.email) await CLOUD.set(`projects/${pid}/members/${pm.email}`, { email: pm.email, name: pm.name || '', role: 'pda', sc: [], by: (ME.email || '').toLowerCase(), at: todayISO() }).catch(e => toast('Đã tạo dự án nhưng chưa mời được phụ trách: ' + (AUTH_ERR[e.code] || e.message), 6000));
+  }
+  toast('Đã tạo dự án mới – đang chuyển sang…'); setTimeout(() => switchProject(pid), 900);
+  return pid;
 }
 async function deleteProject(pid) {
   if (!isAdmin() || pid === PID || !REG?.[pid]) return;
@@ -2536,7 +2593,7 @@ function bind() {
       case 'tplCur': if (TUNP()) { download(`mau-du-an-ham-${new Date().toISOString().slice(0, 10)}.xlsx`, tunnelTemplateXLSX(S, BRIDGE_IDS, PROJ_FIELDS), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); break; } download(`mau-du-an-${new Date().toISOString().slice(0, 10)}.xlsx`, templateXLSX(S, BRIDGE_IDS), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); break;
       case 'tplBlank': download('mau-du-an-trong.xlsx', templateXLSX(S, [], true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); break;
       case 'tplImport': if (!isAdmin()) { toast('Chỉ quản trị được nhập dự án.'); break; } IMPORT_MODE = 'update'; $('#fileTpl').click(); break;
-      case 'tplNew': if (!isAdmin()) { toast('Chỉ quản trị được tạo dự án.'); break; } IMPORT_MODE = 'new'; $('#fileTpl').click(); break;
+      case 'tplNew': if (!isAdmin()) { toast('Chỉ quản trị được tạo dự án.'); break; } newProjectDialog(); break;
       case 'projOpen': switchProject(a.dataset.id); break;
       case 'projUp': case 'projDown': { const L = regList(), i = L.findIndex(x => x.id === a.dataset.id), j = i + (act === 'projUp' ? -1 : 1); if (j < 0 || j >= L.length) break; [L[i], L[j]] = [L[j], L[i]]; L.forEach((x, k) => REG[x.id].order = k); saveRegistry().then(() => { fillProjSel(); renderSettings(); }); break; }
       case 'projDel': deleteProject(a.dataset.id); break;
@@ -2713,6 +2770,15 @@ function bind() {
     if (t.id === 'rpBridge') { useBridge(t.value); return; }
     if (t.dataset.t && t.tagName === 'SELECT') { const x = S.tests.find(z => z.id === t.dataset.t); if (x && guard(x.bridge)) { x[t.dataset.k] = t.value; persist(); } return; }
     if (t.dataset.mflag) { (S.project.menuShow ||= {})[t.dataset.mflag] = t.checked; changed(); applyMenuFlags(); shellSync(tab); return; }
+    if (t.dataset.pstat) {
+      const pid = t.dataset.pstat, v = t.value, old = REG[pid]?.status || 'active';
+      if (!isAdmin() || !REG[pid]) return;
+      if (v === 'archived' && !confirm(`Lưu trữ dự án "${REG[pid].name || pid}"?\nDự án sẽ ẩn khỏi ô chọn dự án, không ai nhập được số liệu (kể cả quản trị) cho tới khi đổi lại trạng thái.`)) { t.value = old; return; }
+      REG[pid].status = v;
+      saveRegistry().then(() => { toast(`Đã chuyển "${REG[pid].name || pid}" sang: ${PSTATUS[v]}`); if (pid === PID) location.reload(); else { fillProjSel(); renderSettings(); } })
+        .catch(e => { REG[pid].status = old; toast('Không lưu được: ' + (AUTH_ERR[e.code] || e.message)); renderSettings(); });
+      return;
+    }
     if (t.dataset.mrole) { const em = t.dataset.mrole; memberSave(em, { role: t.value }).then(() => renderSettings()); return; }
     if (t.dataset.msc) { const em = t.dataset.msc, sc = [...document.querySelectorAll(`[data-msc="${CSS.escape(em)}"]:checked`)].map(x => x.value); memberSave(em, { sc }); return; }
     if (t.dataset.uptn) { userUpdate(t.dataset.uptn, { ptn: t.value || null }); return; }
@@ -2919,6 +2985,7 @@ const stableJ = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && 
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const memRole = (pid = PID) => (ME?.role && ME.role !== 'bgd' && MEM[pid]?.role) || '';
 function canEdit(id) {
+  if (isArchived()) return false;
   if (!ONLINE || ME?.role === 'admin') return true;
   if (ME?.role === 'editor' && (ME.bridges || []).includes(BKEY(id))) return true;
   const r = memRole(); return r === 'pda' || (r === 'nhap' && (MEM[PID].sc || []).includes(id));
@@ -2928,7 +2995,7 @@ function canSeeProj(pid) { return !ONLINE || ME?.role === 'admin' || ME?.role ==
 // Quản trị hệ thống
 function isAdmin() { return !ONLINE || ME?.role === 'admin'; }
 // Quản trị hoặc Phụ trách dự án đang mở: sửa thông tin dự án, cấu hình công trình, mời thành viên
-function isPM(pid = PID) { return isAdmin() || memRole(pid) === 'pda'; }
+function isPM(pid = PID) { return !isArchived(pid) && (isAdmin() || memRole(pid) === 'pda'); }
 // ---- 6.3: thẻ "Thành viên dự án" (Quản trị + Phụ trách dự án) – đọc khi mở thẻ, 1 lượt / thành viên
 const MB = { pid: null, list: [], busy: false, err: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -2993,6 +3060,7 @@ async function loadMembers(ids) {
 }
 function guard(id = S.active) {
   if (canEdit(id)) return true;
+  if (isArchived()) { toast('Dự án đã lưu trữ – chỉ xem. Quản trị đổi trạng thái ở Cài đặt → Dự án nếu cần nhập tiếp.', 4000); return false; }
   toast(ME?.role === 'bgd' ? 'Ban giám đốc chỉ xem – không nhập số liệu.' : ME?.role === 'viewer' && !memRole() ? 'Tài khoản chỉ xem – không được nhập số liệu.' : `Bạn chưa được giao nhập số liệu cho ${S.bridges[id]?.config.name || 'cầu này'}.`, 3500);
   return false;
 }
@@ -3556,8 +3624,8 @@ function applyBranding() {
 }
 function fillProjSel() {
   const sel = $('#projSel'); if (!sel || !REG) return;
-  const L = regList().filter(p => canSeeProj(p.id));
-  setHTML(sel, L.map(p => `<option value="${esc(p.id)}" ${p.id === PID ? 'selected' : ''}>${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</option>`).join('')
+  const L = regList().filter(p => canSeeProj(p.id) && (!isArchived(p.id) || isAdmin() || p.id === PID));
+  setHTML(sel, L.map(p => `<option value="${esc(p.id)}" ${p.id === PID ? 'selected' : ''}>${isArchived(p.id) ? '🗄 ' : ''}${esc(p.name || (p.id === PID ? S.project.projectName : p.id))}</option>`).join('')
     + (isAdmin() ? '<option value="__new">＋ Tạo dự án mới…</option>' : ''));
   $('#projSelWrap').hidden = L.length < 2 && !isAdmin();
 }

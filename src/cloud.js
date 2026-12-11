@@ -92,6 +92,7 @@ class MockBackend {
       err();
     }
     if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; err(); }
+    if (['project', 'bridges', 'progress'].includes(col) && pp[0] !== 'meta' && db.docs['meta/registry']?.projects?.[pidOf()]?.status === 'archived') err();
     if (col === 'project' || col === 'bridges') { if (role === 'admin' || (!write?.__del && mm(pidOf()).role === 'pda')) return; err(); }
     if (col === 'progress') { const m = mm(pidOf()), bid = pp[0] === 'projects' ? pp[3] : id; if (role === 'admin' || (role === 'editor' && (db.docs['users/' + u.uid]?.bridges || []).includes(id)) || (!write?.__del && (m.role === 'pda' || (m.role === 'nhap' && (m.sc || []).includes(bid))))) return; err(); }
     err();

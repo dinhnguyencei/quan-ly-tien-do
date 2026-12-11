@@ -224,3 +224,22 @@ describe('6.3 – thành viên dự án, Ban giám đốc', () => {
   it('quản trị cấp role bgd', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'view1'), { role: 'bgd' })));
   it('người dùng cũ (projects null) vẫn nhập như trước', () => assertSucceeds(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
 });
+
+// ===================== 6.4 – dự án lưu trữ =====================
+describe('6.4 – dự án lưu trữ chỉ đọc', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'meta', 'registry'), { projects: { main: { name: 'QN–PLK' }, qnhn: { name: 'QN–HN', status: 'archived' }, khac: { status: 'done' } } });
+    await setDoc(doc(db, 'projects', 'qnhn', 'bridges', 'K57'), { config: {} });
+  }));
+  const pg = { prog: { a: 1 }, updatedAt: serverTimestamp() };
+  it('Tấn công: nhập tiến độ dự án lưu trữ', () => assertFails(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
+  it('Tấn công: quản trị nhập tiến độ dự án lưu trữ', () => assertFails(setDoc(doc(U('admin1'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
+  it('Tấn công: sửa cấu hình công trình dự án lưu trữ', () => assertFails(setDoc(doc(U('admin1'), 'projects', 'qnhn', 'bridges', 'K57'), { config: {}, updatedAt: serverTimestamp() })));
+  it('Tấn công: sửa thông tin dự án lưu trữ', () => assertFails(updateDoc(doc(U('admin1'), 'projects', 'qnhn'), { name: 'x' })));
+  it('dự án lưu trữ vẫn đọc được', () => assertSucceeds(getDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'))));
+  it('quản trị bỏ lưu trữ (sửa registry)', () => assertSucceeds(setDoc(doc(U('admin1'), 'meta', 'registry'), { projects: { main: {}, qnhn: { status: 'done' } } })));
+  it('Tấn công: người nhập liệu sửa registry để bỏ lưu trữ', () => assertFails(setDoc(doc(U('ed1'), 'meta', 'registry'), { projects: { qnhn: {} } })));
+  it('dự án hoàn thành (chưa lưu trữ) vẫn nhập được', () => assertSucceeds(setDoc(doc(U('admin1'), 'projects', 'khac', 'progress', 'X1'), pg)));
+  it('dự án gốc nhập bình thường khi có registry', () => assertSucceeds(setDoc(doc(U('ed1'), 'progress', 'C1'), pg)));
+});

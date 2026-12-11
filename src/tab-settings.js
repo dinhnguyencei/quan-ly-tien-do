@@ -34,7 +34,7 @@ function renderSettings0() {
     topLevel: 'Cao độ đỉnh xà mũ trong mô hình (m)'
   };
   if (E.ONLINE && !E.isAdmin()) {
-    setHTML(E.$('#tab-settings'), `<div class="set-grid">${E.onlineSettingsHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
+    setHTML(E.$('#tab-settings'), `<div class="set-grid">${E.onlineSettingsHTML()}${E.isSys() ? E.importCardHTML() : ''}${E.membersCardHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
       <div class="btns"><button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="backup">💾 Tải bản sao JSON</button></div></div></div>`);
     return;
   }

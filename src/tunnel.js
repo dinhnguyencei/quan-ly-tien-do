@@ -155,7 +155,8 @@ export function stripSVG(cfg, st, colors, { w = 1000, rowH = 20, labelW = 150, o
   if (cfg.type === 'road' && !only) keys = keys.slice().reverse();        // lớp trên cùng vẽ ở hàng trên
   const rows = keys.map(k => [k, isBlockItem(k) ? st.blocks.filter(b => st[k].get(b.code)).map(b => [b.s, b.e]) : st[k] || []]);
   const H = rows.length * (rowH + 8) + 26;
-  const step = L > 8000 ? 1000 : L > 1500 ? 200 : 100;
+  // 6.4: bước vạch theo khoảng trống thực tế (nhãn "Km10+200" cần ~95 đơn vị, "Km40" ~55) – tuyến ngắn không chồng nhãn
+  const pxPer = (w - labelW - 10) / L, step = [50, 100, 200, 500, 1000, 2000, 5000].find(s => s * pxPer >= (s >= 1000 ? 55 : 95)) || 10000;
   const tot = st.len || L;
   let svg = `<svg viewBox="0 0 ${w} ${H}" class="tstrip">`;
   for (let k = Math.ceil(cfg.ch0 / step) * step; k <= cfg.ch1; k += step) svg += `<line x1="${X(k)}" x2="${X(k)}" y1="4" y2="${H - 18}" class="tk"/><text x="${X(k)}" y="${H - 5}" text-anchor="middle" class="ax">${step >= 1000 ? 'Km' + k / 1000 : fmtKm(k, 0)}</text>`;

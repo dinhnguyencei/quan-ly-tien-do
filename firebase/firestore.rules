@@ -153,10 +153,15 @@ service cloud.firestore {
         && tsOK();
     }
     function validBridge()    { return writing().hasOnly(['config', 'updatedAt']) && D().config is map && tsOK(); }
-    function progWrite(p, b)  { let c = me(); return editPB(c, p, b, b) && seeC(c, p) && validProgress(); }
-    function progWriteP(p, b) { let c = me(); return editPB(c, p, p + ':' + b, b) && seeC(c, p) && validProgress(); }
+    // 6.4: dự án lưu trữ (meta/registry.projects[p].status = 'archived') → chỉ đọc với mọi người, kể cả quản trị
+    //       (đọc registry chỉ khi ghi – lượt ghi ít, không ảnh hưởng hạn mức đọc)
+    function regP()           { return /databases/$(database)/documents/meta/registry; }
+    function archived(p)      { return exists(regP()) && get(regP()).data.get('projects', {}).get(p, {}).get('status', '') == 'archived'; }
+    function progWrite(p, b)  { let c = me(); return editPB(c, p, b, b) && seeC(c, p) && validProgress() && !archived(p); }
+    function progWriteP(p, b) { let c = me(); return editPB(c, p, p + ':' + b, b) && seeC(c, p) && validProgress() && !archived(p); }
+    function bridgeWrite(p)   { return pmC(me(), p) && validBridge() && !archived(p); }
     // thông tin dự án: phụ trách dự án sửa được, không xóa
-    function projWrite(p)     { return request.method == 'delete' ? isAdmin() : (pmC(me(), p) && D().size() <= 200); }
+    function projWrite(p)     { return request.method == 'delete' ? isAdmin() : (pmC(me(), p) && D().size() <= 200 && !archived(p)); }
     function logWrite(p)      { let c = me(); return validLog() && (editorC(c) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap'])); }
     // thành viên dự án: quản trị gán mọi vai trò; phụ trách dự án chỉ gán Nhập liệu / Chỉ xem, không sửa phụ trách khác, không tự sửa mình
     function validMember(m) {
@@ -176,7 +181,7 @@ service cloud.firestore {
     }
     match /bridges/{bridgeId} {
       allow read: if seeP('main');
-      allow create, update: if pmC(me(), 'main') && validBridge();
+      allow create, update: if bridgeWrite('main');
       allow delete: if isAdmin();
     }
     match /progress/{bridgeId} {
@@ -194,7 +199,7 @@ service cloud.firestore {
       allow write: if projWrite(p);
       match /bridges/{b} {
         allow read: if seeP(p);
-        allow create, update: if pmC(me(), p) && validBridge();
+        allow create, update: if bridgeWrite(p);
         allow delete: if isAdmin();
       }
       match /progress/{b} {
