@@ -1,5 +1,15 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.11.0 – Hạng mục D (đợt 2): ảnh / tệp đính kèm lưu Google Drive công ty (beta 11/12/2026)
+
+- **📎 Ảnh / tệp đính kèm** ở: Nhập nhanh (cấu kiện), lý lịch thiết bị (giấy hiệu chuẩn), hồ sơ mẫu (ảnh mẫu, biên bản lấy mẫu), hồ sơ nhân sự (bằng cấp, chứng chỉ – chỉ Trưởng PTN).
+  - Nén trên máy: cạnh dài ≤ 1600 px, ≤ 300 KB (ảnh 12 MP 9 MB → 258 KB); giữ ngày giờ chụp (EXIF). Nhận ảnh JPEG/PNG/WebP và PDF ≤ 8 MB.
+  - **Mất sóng vẫn chụp được**: tệp chờ trong IndexedDB (hiện ⏳), tự tải lên khi có mạng / lần mở ứng dụng sau.
+  - Lưu bằng **Apps Script của công ty** (miễn phí) vào Drive: `Dự án / Loại / Công trình / Mã`. Apps Script kiểm mã xác thực Firebase của người tải (không có mật khẩu / khóa bí mật trong mã).
+  - Firestore chỉ lưu liên kết (1 lượt ghi / tệp). Luật mới `projects/{p}/attachments`, `ptnAttachments`, `staffAttachments`: chỉ thêm mới, đúng người, liên kết bắt buộc là Google Drive, gỡ = xóa mềm (tệp vẫn còn trên Drive), không ai xóa hẳn.
+  - Quản trị bật ở **Cài đặt → 📎 Ảnh / tệp đính kèm** (dán địa chỉ Web App, nút Kiểm tra kết nối). Hướng dẫn: `docs/anh-dinh-kem.md`, mã: `apps-script/attach-drive.gs`.
+- CSP (`_headers`) thêm `script.google.com`, `script.googleusercontent.com` (kết nối) và `drive.google.com` (ảnh) – **chưa áp dụng trên trang chính** (cần duyệt).
+
 ## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12/2026)
 
 - **Hiệu năng**

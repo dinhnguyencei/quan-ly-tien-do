@@ -1,4 +1,5 @@
 import { can } from './perms.ts';
+import { attPanel } from './ui/attach-panel.js';
 import { setHTML, insertHTML } from './ui/html';
 import { dataTable } from './ui/table.js';
 import { syncCol, idbGet, idbSet } from './data/sync';
@@ -226,6 +227,7 @@ function openProfile(id, isNew = false) {
       <label style="grid-column:1/-1">Hạng mục phụ trách<input id="pfHm" value="${esc(curAsg(s.id)?.hangMuc || '')}" placeholder="Ví dụ: Cầu Sông Ba, Hầm An Khê, đường Km48–Km52"></label></div>
       ${isNew ? '<p class="small muted">Điều động được ghi cùng lúc khi bấm Lưu.</p>' : `<div class="btns"><button class="btn sm" id="pfMove">Ghi điều động / cập nhật phân công</button></div>`}
       <table class="grid compact"><thead><tr><th>Dự án</th><th>Vai trò</th><th>Hạng mục</th><th>Từ ngày</th><th>Đến ngày dự kiến</th><th>Kết thúc thực tế</th></tr></thead><tbody>${hist.map(a => `<tr><td>${esc(projShort(a.projectId))}</td><td>${esc(a.vaiTro)}</td><td>${esc(a.hangMuc || '')}</td><td>${C.fmtDate(a.tuNgay) || '–'}</td><td>${a.denNgayDuKien ? C.fmtDate(a.denNgayDuKien) : '–'}</td><td>${a.denNgay ? C.fmtDate(a.denNgay) : '<b>đang làm</b>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có lịch sử phân công.</td></tr>'}</tbody></table>
+      ${isNew || !can('staff.priv') ? '' : attPanel({ pid: 'ptn', projectName: 'Phòng thí nghiệm', kind: 'staff', ref: s.id, itemName: s.hoTen }, can('staff.priv'), 'Bằng cấp, chứng chỉ (bản chụp)')}
       <div class="btns">${ed ? `<button class="btn ok" id="pfSave">💾 Lưu</button>${isNew ? '' : `<button class="btn ghost" id="pfLeft">${s.trangThai === 'left' ? '↺ Làm việc trở lại' : 'Đánh dấu đã nghỉ việc'}</button>`}` : ''}</div>
     </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();

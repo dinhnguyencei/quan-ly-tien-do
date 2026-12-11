@@ -8,6 +8,7 @@ import { can } from './perms.ts';
 import { qrSvgAsync } from './ui/qr.js';
 import { staffData, certStatus, staffEnsure } from './staff.js';
 import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
+import { attPanel } from './ui/attach-panel.js';
 import { setHTML, insertHTML } from './ui/html';
 import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
@@ -133,6 +134,7 @@ function openSample(id, preset = null) {
       <table class="grid compact"><thead><tr><th>Lần thử</th><th>Ngày dự kiến</th><th>Kết quả (giá trị, đơn vị)</th><th>Đạt?</th></tr></thead><tbody>${planOf(s).map(([a, d]) => `<tr><td>${a === '_' ? 'Thí nghiệm' : 'Tuổi ' + a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td><input data-kq="${a}" value="${esc(s.kq[a]?.giaTri ?? '')}" placeholder="VD 32,5 MPa"></td><td><select data-kqd="${a}"><option value="">–</option><option value="1" ${s.kq[a]?.dat === true ? 'selected' : ''}>Đạt</option><option value="0" ${s.kq[a]?.dat === false ? 'selected' : ''}>Không đạt</option></select></td></tr>`).join('')}</tbody></table>
       <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${k === 'issued' && !can('smp.issue') && s.status !== 'issued' ? 'disabled' : ''}>${v[1]}${k === 'issued' && !can('smp.issue') ? ' (Trưởng PTN)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
       <label class="full">Biện pháp xử lý (khi không đạt)<input id="smX" value="${esc(s.xuLy || '')}" placeholder="VD: khoan lõi kiểm tra, siêu âm bổ sung…"></label>`}
+      ${isNew ? '' : attPanel({ pid: 'ptn', projectName: 'Phòng thí nghiệm', kind: 'sample', ref: s.id, itemName: C.projShort(s.projectId) }, can('smp.w'), 'Ảnh mẫu, biên bản lấy mẫu')}
       <div class="btns">${ed ? `<button class="btn ok" id="smSave">💾 ${isNew ? 'Lưu – cấp mã mẫu' : 'Lưu'}</button>` : ''}${isNew ? '' : `<button class="btn ghost" data-act="smPrint" data-id="${esc(s.id)}">🖨 Phiếu kết quả</button>${ed && can('smp.issue') ? `<button class="btn ghost danger" id="smDel">🗑 Xóa (vào thùng rác)</button>` : ''}`}</div>
     </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();

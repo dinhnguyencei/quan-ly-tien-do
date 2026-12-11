@@ -3,6 +3,7 @@
 // Tem QR chứa đường dẫn #/du-an/{dự án}/nhap-nhanh/{cầu}?ma={mã} – camera điện thoại (iPhone / Android) quét là mở đúng cấu kiện.
 // Trong ứng dụng: nút "Quét QR" dùng BarcodeDetector (Chrome Android); máy không hỗ trợ → dùng camera điện thoại.
 // Ghi bằng đúng hàm của bảng nhập tiến độ (setEntry) → có Hoàn tác, Nhật ký, đồng bộ / hàng đợi khi mất mạng như cũ.
+import { attPanel } from './ui/attach-panel.js';
 import { setHTML } from './ui/html';
 import { qrSvgAsync, loadQR } from './ui/qr.js';
 
@@ -57,6 +58,7 @@ export function renderQuick() {
         <button class="btn qk-big" data-act="qkSave" data-k="done">✔ ${c.type === 'girder' ? 'Đã lắp dầm' : 'Đã thi công'}</button>
         ${st.done || st.cast ? '<button class="btn ghost qk-big" data-act="qkSave" data-k="undo">Chưa thi công</button>' : ''}</div>`
       : `<p class="muted">Bạn chỉ xem được cấu kiện này${E.isArchived() ? ' (dự án đã lưu trữ)' : ''}.</p>`}
+      ${attPanel({ pid: E.PID(), projectName: E.projShort(), kind: 'comp', ref: P.code, item: P.id, itemName: E.bname(P.id) }, ed)}
     </div>` : ''}
     ${R.length ? `<div class="card"><h4>Vừa nhập trên máy này</h4>${R.map(r => `<button class="qk-item" data-act="qkPick" data-id="${esc(r.id)}" data-code="${esc(r.code)}"><b>${esc(r.code)}</b><span>${esc(r.what)}</span><em>${esc(r.at)}</em></button>`).join('')}</div>` : ''}
     <div class="card"><h4>Tem QR cấu kiện</h4><p class="small muted">In tem khổ A4 (3 × 8 tem / trang) cho một cầu, cắt và dán tại cấu kiện. Quét tem là mở thẳng cấu kiện ở trang này.</p>

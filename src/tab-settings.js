@@ -229,9 +229,10 @@ function settingsExtras() {
   if (!grid) return;
   if (!E.ONLINE || E.isAdmin()) {
     const extra = document.createElement('div');
-    setHTML(extra, E.membersCardHTML() + quotaCardHTML() + uiCardHTML() + (E.isSys() ? E.menuFlagsCardHTML() : '') + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
+    setHTML(extra, E.membersCardHTML() + quotaCardHTML() + uiCardHTML() + (E.isSys() ? E.menuFlagsCardHTML() : '') + attachCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
+    bindAttachCard();
     if (dataCard) {
       let lb = null;
       try {
@@ -267,6 +268,31 @@ function settingsExtras() {
 // ---- BÁO CÁO NHIỀU DỰ ÁN (chỉ quản trị): đọc dữ liệu từng dự án, tính % bằng cùng công thức
 // ================================================================ 6.1 – HẠN MỨC SỬ DỤNG FIRESTORE (chỉ Quản trị)
 // Gói Spark: 50.000 lượt đọc, 20.000 lượt ghi mỗi ngày cho cả dự án Firebase. Số liệu ở đây là ƯỚC TÍNH của phiên trên máy này.
+// 6.11 – ảnh / tệp đính kèm: địa chỉ Apps Script Web App lưu ở meta/attach (mọi người đã duyệt đọc được, chỉ quản trị sửa)
+function attachCardHTML() {
+  if (!E.ONLINE || !E.isSys()) return '';
+  return `<div class="card" id="attCard"><h3>📎 Ảnh / tệp đính kèm</h3>
+    <p class="small muted">Ảnh hiện trường, giấy hiệu chuẩn, chứng chỉ… lưu vào <b>Google Drive công ty</b> qua Apps Script (miễn phí); Firestore chỉ giữ liên kết. Cách triển khai: <b>docs/anh-dinh-kem.md</b> (mã: apps-script/attach-drive.gs).</p>
+    <label class="full">Địa chỉ Web App (https://script.google.com/macros/s/…/exec)<input id="attUrl" placeholder="để trống = tắt chức năng đính kèm" autocomplete="off"></label>
+    <div class="btns"><button class="btn sm" id="attSave">💾 Lưu</button><button class="btn sm ghost" id="attTest">Kiểm tra kết nối</button><span class="small" id="attMsg"></span></div></div>`;
+}
+function bindAttachCard() {
+  const card = E.$('#attCard'); if (!card) return;
+  const inp = E.$('#attUrl'), msg = E.$('#attMsg'), say = (t, ok) => { msg.textContent = t; msg.className = 'small ' + (ok ? 'ok-t' : 'bad-t'); };
+  E.CLOUD.get('meta/attach').then(d => { if (d?.url && !inp.value) inp.value = d.url; }).catch(() => { });
+  const okUrl = u => !u || /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
+  E.$('#attSave').onclick = async () => {
+    const url = inp.value.trim(); if (!okUrl(url)) { say('Địa chỉ phải có dạng https://script.google.com/macros/s/…/exec', false); return; }
+    try { await E.CLOUD.set('meta/attach', { url, by: E.ME?.email || '', at: new Date().toISOString() }); window.dispatchEvent(new Event('att-cfg')); say(url ? '✔ Đã lưu – mọi người dùng được ngay.' : 'Đã tắt chức năng đính kèm.', true); }
+    catch (e) { say('Không lưu được: ' + e.message, false); }
+  };
+  E.$('#attTest').onclick = async () => {
+    const url = inp.value.trim(); if (!url || !okUrl(url)) { say('Nhập đúng địa chỉ trước.', false); return; }
+    say('Đang kiểm tra…', true);
+    try { const r = await fetch(url, { redirect: 'follow' }); const x = await r.json(); say(x.service === 'qltd-attach' ? `✔ Kết nối được (phiên bản ${x.v}).` : 'Có phản hồi nhưng không phải script đính kèm.', x.service === 'qltd-attach'); }
+    catch (e) { say('Không kết nối được: ' + e.message + ' (kiểm tra Deploy → Who has access: Anyone, và chính sách bảo mật trang).', false); }
+  };
+}
 function quotaCardHTML() {
   if (!E.ONLINE || !E.isSys() || !E.CLOUD?.usage) return '';
   const U = E.CLOUD.usage, mins = Math.max(1, (Date.now() - U.since) / 60000);

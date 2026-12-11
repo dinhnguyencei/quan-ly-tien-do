@@ -9,10 +9,11 @@ let E = null, CFG = null, BUSY = false;
 const DBN = 'qltd-attach', ST = 'q', MAXE = 1600, MAXB = 300 * 1024;
 export function initAttach(env) { E = env; addEventListener('online', () => flush()); setTimeout(() => flush(), 8000); }
 const esc = s => E.esc(s);
-export const keyOf = (pid, kind, ref) => `${pid}|${kind}|${ref}`;
+import { attKey as keyOf } from './ui/attach-panel.js';
+export { keyOf };
 // cấu kiện, biên bản nghiệm thu: thuộc dự án (quyền xem dự án) · thiết bị, nhân sự, phép thử: thuộc PTN
 export const PROJ_KINDS = ['comp', 'bbnt'];
-export const colOf = (kind, pid) => PROJ_KINDS.includes(kind) ? `projects/${pid}/attachments` : 'ptnAttachments';
+export const colOf = (kind, pid) => PROJ_KINDS.includes(kind) ? `projects/${pid}/attachments` : kind === 'staff' ? 'staffAttachments' : 'ptnAttachments';
 
 // ---------------------------------------------------------------- IndexedDB hàng đợi
 function db() { return new Promise((ok, no) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST, { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
@@ -20,6 +21,8 @@ async function tx(mode, fn) { const d = await db(); return new Promise((ok, no) 
 const qAll = () => tx('readonly', s => s.getAll());
 const qPut = job => tx('readwrite', s => s.put(job));
 const qDel = id => tx('readwrite', s => s.delete(id));
+// cờ "còn tệp chờ" trên máy → lần mở ứng dụng sau tự nạp mô-đun và tải lên tiếp
+async function markPend() { try { const n = (await qAll()).length; if (n) localStorage.setItem('att-pend', String(n)); else localStorage.removeItem('att-pend'); } catch (e) { } }
 export async function pendingCount() { try { return (await qAll()).length; } catch (e) { return 0; } }
 
 // ---------------------------------------------------------------- nén ảnh, ngày chụp
@@ -74,7 +77,7 @@ export async function addFiles(files, ctx) {
       n++;
     } catch (e) { E.toast(`${f.name}: ${e.message}`, 5000); }
   }
-  if (n) { E.toast(`Đã nhận ${n} tệp – đang tải lên${navigator.onLine ? '' : ' khi có mạng'}…`, 3000); refreshPanels(); flush(); }
+  if (n) { markPend(); E.toast(`Đã nhận ${n} tệp – đang tải lên${navigator.onLine ? '' : ' khi có mạng'}…`, 3000); refreshPanels(); flush(); }
   return n;
 }
 export async function flush() {
@@ -100,17 +103,11 @@ export async function flush() {
         if (/hợp lệ|hết hạn|phép/.test(j.err)) break;
       }
     }
-  } finally { BUSY = false; refreshPanels(); }
+  } finally { BUSY = false; markPend(); refreshPanels(); }
 }
 
 // ---------------------------------------------------------------- khung hiển thị (gắn vào hồ sơ cấu kiện, thiết bị, mẫu…)
 const LIST = new Map();   // key → { list, at }
-export function panelHTML(ctx, title = 'Ảnh / tệp đính kèm', canAdd = true) {
-  const k = keyOf(ctx.pid, ctx.kind, ctx.ref);
-  return `<div class="att" data-att="${esc(k)}" data-ctx="${esc(JSON.stringify(ctx))}"><div class="att-h"><b>${esc(title)}</b>
-    ${canAdd ? `<label class="btn sm att-add">📷 Chụp / chọn ảnh<input type="file" accept="image/*,application/pdf" capture="environment" multiple hidden data-att-in></label>` : ''}</div>
-    <div class="att-l"><span class="small muted">Đang tải…</span></div></div>`;
-}
 export async function refreshPanels() {
   for (const el of document.querySelectorAll('.att[data-att]')) {
     const k = el.dataset.att, ctx = JSON.parse(el.dataset.ctx);
@@ -120,9 +117,9 @@ export async function refreshPanels() {
       LIST.set(k, L);
     }
     const Q = (await qAll().catch(() => [])).filter(j => keyOf(j.pid, j.kind, j.ref) === k);
-    const box = el.querySelector('.att-l'); if (!box) continue;
+    const box = el.querySelector('.att-l'), me = (E.ME()?.email || '').toLowerCase(); if (!box) continue;
     setHTML(box, `${L.list.sort((a, b) => (b.takenAt || '').localeCompare(a.takenAt || '')).map(a => `<a class="att-i" href="${esc(a.url)}" target="_blank" rel="noopener" title="${esc(a.name)} · ${esc(a.by)} · ${esc(E.fmtDate((a.takenAt || '').slice(0, 10)))}">
-        ${a.thumb ? `<img src="${esc(a.thumb)}" alt="${esc(a.name)}" loading="lazy" referrerpolicy="no-referrer" width="96" height="72">` : '<span class="att-pdf">PDF</span>'}<small>${esc(E.fmtDate((a.takenAt || '').slice(0, 10)))}</small></a>`).join('')}
+        ${a.thumb ? `<img src="${esc(a.thumb)}" alt="${esc(a.name)}" loading="lazy" referrerpolicy="no-referrer" width="96" height="72">` : '<span class="att-pdf">PDF</span>'}<small>${esc(E.fmtDate((a.takenAt || '').slice(0, 10)))}${a.by === me ? ` <button class="att-x" data-act="attDel" data-col="${esc(colOf(ctx.kind, ctx.pid))}" data-id="${esc(a.id)}" title="Gỡ tệp này (tệp vẫn còn trên Drive)" aria-label="Gỡ tệp">✕</button>` : ''}</small></a>`).join('')}
       ${Q.map(j => `<span class="att-i att-q" title="${esc(j.err || 'Chờ tải lên')}"><span class="att-pdf">${j.err ? '⚠' : '⏳'}</span><small>${j.err ? 'lỗi – thử lại' : 'chờ tải lên'}</small></span>`).join('')}
       ${!L.list.length && !Q.length ? `<span class="small muted">${L.err ? 'Không đọc được danh sách: ' + esc(L.err) : 'Chưa có tệp.'}</span>` : ''}`);
   }
@@ -133,4 +130,11 @@ export function attachChange(t) {
   const files = [...t.files]; t.value = '';
   if (files.length) addFiles(files, ctx).then(() => LIST.delete(el.dataset.att));
   return true;
+}
+
+// gỡ tệp (xóa mềm): ẩn khỏi ứng dụng, tệp vẫn ở Drive; luật chỉ cho người tải lên / người quản lý
+export async function attDel(a) {
+  if (!confirm('Gỡ tệp này khỏi hồ sơ? (Tệp vẫn còn trong Google Drive công ty.)')) return;
+  try { await E.CLOUD().merge(`${a.dataset.col}/${a.dataset.id}`, { deleted: true, delBy: (E.ME()?.email || '').toLowerCase() }); LIST.clear(); refreshPanels(); E.toast('Đã gỡ tệp.'); }
+  catch (e) { E.toast('Không gỡ được: ' + e.message, 5000); }
 }

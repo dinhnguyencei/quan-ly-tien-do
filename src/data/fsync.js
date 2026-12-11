@@ -10,7 +10,7 @@ export function stamp(path, data) {
   const seg = path.split('/');
   if (seg.length === 2 && SYNC_COLS.has(seg[0])) return { ...data, _ts: serverTimestamp() };
   // 6.11 – bản ghi tệp đính kèm: thời điểm ghi = giờ máy chủ (luật kiểm at == request.time)
-  if (/^(ptnAttachments\/[^/]+|projects\/[^/]+\/attachments\/[^/]+)$/.test(path) && true) return data.deleted ? { ...data, delAt: serverTimestamp() } : { ...data, at: serverTimestamp() };
+  if (/^((ptn|staff)Attachments\/[^/]+|projects\/[^/]+\/attachments\/[^/]+)$/.test(path) && true) return data.deleted ? { ...data, delAt: serverTimestamp() } : { ...data, at: serverTimestamp() };
   if (path === 'dashboards/company') {   // 6.5: tóm tắt công ty – thời điểm cập nhật của dự án vừa ghi = giờ máy chủ
     const p = data.last, pr = data.projects || {};
     return { ...data, at: serverTimestamp(), projects: p && pr[p] ? { ...pr, [p]: { ...pr[p], at: serverTimestamp() } } : pr };

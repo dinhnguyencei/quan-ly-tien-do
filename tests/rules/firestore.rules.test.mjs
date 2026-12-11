@@ -305,3 +305,11 @@ describe('6.11 Tệp đính kèm', () => {
   it('kỹ sư ngoài PTN không đọc tệp PTN', async () => { await seed(['ptnAttachments', 'b1'], A({ ...P })); await assertFails(getDoc(doc(U('ed1'), 'ptnAttachments', 'b1'))); });
   it('trưởng PTN gỡ tệp của người khác', async () => { await seed(['ptnAttachments', 'b1'], A({ ...P, by: 'tnv1@x.vn', at: new Date() })); await assertSucceeds(updateDoc(doc(U('tr1'), 'ptnAttachments', 'b1'), { deleted: true, delBy: 'tr1@x.vn', delAt: serverTimestamp() })); });
 });
+describe('6.11 Tệp đính kèm nhân sự (thông tin cá nhân)', () => {
+  const S = (o = {}) => ({ key: 'ptn|staff|HL-001', pid: 'ptn', kind: 'staff', ref: 'HL-001', item: '', name: 'HL-001.pdf', fileId: 'f1', url: 'https://drive.google.com/file/d/f1/view', thumb: '',
+    mime: 'application/pdf', size: 100000, takenAt: '2026-12-11T08:00:00.000Z', by: 'tr1@x.vn', note: '', at: serverTimestamp(), ...o });
+  it('trưởng PTN thêm bản chụp chứng chỉ', () => assertSucceeds(setDoc(doc(U('tr1'), 'staffAttachments', 'c1'), S())));
+  it('thí nghiệm viên không thêm được', () => assertFails(setDoc(doc(U('tnv1'), 'staffAttachments', 'c1'), S({ by: 'tnv1@x.vn' }))));
+  it('thí nghiệm viên không đọc được', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'staffAttachments', 'c1'), S({ at: new Date() }))); await assertFails(getDoc(doc(U('tnv1'), 'staffAttachments', 'c1'))); });
+  it('thiết bị không ghi vào ptnAttachments với kind staff', () => assertFails(setDoc(doc(U('tr1'), 'ptnAttachments', 'c1'), S())));
+});

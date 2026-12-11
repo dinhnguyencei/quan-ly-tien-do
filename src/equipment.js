@@ -8,6 +8,7 @@ import { can } from './perms.ts';
 import { qrSvg, loadQR } from './ui/qr.js';
 import { staffData } from './staff.js';
 import { setHTML, insertHTML } from './ui/html';
+import { attPanel } from './ui/attach-panel.js';
 import { dataTable } from './ui/table.js';
 import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
@@ -239,6 +240,7 @@ function openEquip(id, isNew = false) {
     <p class="small muted" id="eqToolNote" ${isTool(e) ? '' : 'hidden'}>Công cụ không hiệu chuẩn – không theo dõi ngày hiệu chuẩn, không cảnh báo.</p>
     ${isNew ? '' : `    <table class="grid compact"><thead><tr><th>Ngày</th><th>Loại</th><th>Đơn vị</th><th>Số GCN</th><th>Hết hạn</th><th>Kết quả</th></tr></thead><tbody>${cals.map(c => `<tr><td>${C.fmtDate(c.ngay)}</td><td>${esc(c.loai)}</td><td>${esc(c.donVi)}</td><td>${esc(c.soGCN)}</td><td>${C.fmtDate(c.ngayHetHan) || '–'}</td><td>${esc(c.ketQua)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có.</td></tr>'}</tbody></table>
     <h4>Lịch sử điều chuyển</h4><ul class="eq-tl">${trs.map(t => `<li><b>${C.fmtDate(t.ngay)}</b> · ${esc(t.soPhieu)}: ${esc(locName(t.items.find(i => i.maTB === e.id)?.from))} → <b>${esc(locName(t.to))}</b> ${t.status === 'received' ? `(nhận ${C.fmtDate(t.ngayNhan)})` : '<span class="ps-b ps-soon">đang vận chuyển</span>'}</li>`).join('') || '<li class="muted">Chưa điều chuyển.</li>'}</ul>`}
+    ${isNew ? '' : attPanel({ pid: 'ptn', projectName: 'Phòng thí nghiệm', kind: 'equip', ref: e.id, itemName: e.ten }, can('smp.w'), 'Giấy chứng nhận hiệu chuẩn, ảnh thiết bị')}
     <div class="btns">${ed ? '<button class="btn ok" id="eqSave">💾 Lưu</button>' : ''}${isNew ? '' : `<button class="btn ghost" data-act="eqQROne" data-id="${esc(e.id)}">▦ In tem QR</button>`}</div>
   </div>`);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();

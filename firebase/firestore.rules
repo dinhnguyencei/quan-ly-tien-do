@@ -323,8 +323,15 @@ service cloud.firestore {
     // Sổ nhận mẫu: TNV không phát hành, không sửa phiếu đã phát hành; kỳ đã khóa chỉ Quản trị sửa
     match /ptnAttachments/{id} {
       allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']);
-      allow create: if ptnIn(['truong', 'tnv']) && attachNew(['sample', 'equip', 'staff'], D().pid) && str(D().pid, 80);
+      allow create: if ptnIn(['truong', 'tnv']) && attachNew(['sample', 'equip'], D().pid) && D().pid == 'ptn';
       allow update: if ptnIn(['truong', 'tnv']) && attachDel(ptnIn(['truong']));
+      allow delete: if false;
+    }
+    // bản chụp bằng cấp / chứng chỉ nhân sự là thông tin cá nhân: chỉ Trưởng PTN (giống staff/private)
+    match /staffAttachments/{id} {
+      allow read: if ptnIn(['truong']);
+      allow create: if ptnIn(['truong']) && attachNew(['staff'], D().pid) && D().pid == 'ptn';
+      allow update: if ptnIn(['truong']) && attachDel(true);
       allow delete: if false;
     }
     match /samples/{id} {

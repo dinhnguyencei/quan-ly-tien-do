@@ -2395,6 +2395,12 @@ const home_ENV = {
     if (k === 'sample') { setTab('samples'); openSample(id); } else if (k === 'equip') { setTab('equip'); openEquip(id); } else if (k === 'staff') { setTab('staff'); openStaff(id); }
   },
 };
+// 6.11 – ảnh / tệp đính kèm (nạp khi có khung đính kèm trên màn hình hoặc còn tệp chờ tải lên)
+let attach_P = null, attach_M = null;
+const attach_ENV = { $, esc, toast, fmtDate, ME: () => ME, ONLINE: () => !!ONLINE, CLOUD: () => CLOUD };
+function attach_load() { return attach_P ||= import('./attach.js').then(m => { m.initAttach(attach_ENV); attach_M = m; return m; }).catch(e => { attach_P = null; throw e; }); }
+addEventListener('att-refresh', () => { if (ONLINE) attach_load().then(m => m.refreshPanels()).catch(() => { }); });
+addEventListener('att-cfg', () => { attach_M?.resetCfg(); });
 function home_load() { return home_P ||= import('./home.js').then(m => { m.initHome(home_ENV); home_M = m; if (tab === 'home') render(); return m; }).catch(e => { home_P = null; throw e; }); }
 function renderHome() { if (home_M) return home_M.renderHome(); setHTML($('#tab-home'), '<div class="card"><p class="muted">Đang tải…</p></div>'); home_load().catch(() => toast('Không tải được trang – kiểm tra mạng rồi thử lại.')); }
 function renderReport(...a) { if (report_M) return report_M.renderReport(...a); report_load().then(m => m.renderReport(...a)).catch(() => { }); }
@@ -2408,6 +2414,7 @@ function snap3D(...a) { if (report_M) return report_M.snap3D(...a); report_load(
 // ================================================================ v5.38 – phần "settings" tách sang src/tab-settings.js (tải khi cần)
 let settings_M = null, settings_P = null;
 const settings_ENV = {
+  get ME() { return ME; },
   get menuFlagsCardHTML() { return menuFlagsCardHTML; },
   get TUNP() { return TUNP; },
   get LIN() { return LIN; },
@@ -2644,6 +2651,7 @@ function bind() {
     if (a.tagName === 'A') e.preventDefault();
     if (home_M && home_M.homeClick(a)) return;
     if (quick_M && quick_M.quickClick(a)) return;
+    if (act === 'attDel') { e.preventDefault(); e.stopPropagation(); attach_load().then(m => m.attDel(a)); return; }
     if (PT && staffClick(a, e) || PT && equipClick(a) || PT && (tasksClick(a) || samplesClick(a) || paymentsClick(a) || ptnHomeClick(a) || PT.catalogClick(a))) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
@@ -2838,6 +2846,7 @@ function bind() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
+    if (t.matches('[data-att-in]')) { if (!ONLINE) { toast('Đính kèm cần chế độ trực tuyến.'); t.value = ''; return; } attach_load().then(m => m.attachChange(t)); return; }
     if (home_M && home_M.homeChange(t)) return;
     if (PT && (staffChange(t) || equipChange(t) || tasksChange(t) || samplesChange(t) || paymentsChange(t) || PT.catalogChange(t))) return;
     if (t.classList.contains('cat3d')) { const v = t.value; if (v === 'route') setTab('route'); else { useBridge(v); setTab(KIND() === 'bridge' ? 'model' : 't3d'); } return; }
@@ -3949,6 +3958,7 @@ function bootUI() {
   }
   BOOTED = true; coverHide();
   initHelp(help_ENV); if (document.body.classList.contains('shell')) maybeTour();
+  try { if (ONLINE && localStorage.getItem('att-pend')) attach_load().catch(() => { }); } catch (e) { }
   userChip();
   setTimeout(autoSetup, 1500);
   let t0 = 'home'; try { t0 = localStorage.getItem('cau-tab') || 'home'; } catch (e) { }
