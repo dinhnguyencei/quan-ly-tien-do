@@ -212,12 +212,12 @@ describe('6.3 – thành viên dự án, Ban giám đốc', () => {
   it('Tấn công: thẻ thành viên đã thu hồi', () => assertFails(setDoc(doc(as('n7', 'cu@x.vn'), 'users', 'n7'), { email: 'cu@x.vn', role: 'viewer', bridges: [], projects: [], via: 'qnhn' })));
   it('người chờ duyệt có thẻ thành viên → Chỉ xem', () => assertSucceeds(updateDoc(doc(as('pend2', 'moi2@x.vn'), 'users', 'pend2'), { role: 'viewer', projects: [], via: 'qnhn' })));
   it('Tấn công: tự đặt role bgd', () => assertFails(setDoc(doc(as('n9', 'moi@x.vn'), 'users', 'n9'), { email: 'moi@x.vn', role: 'bgd', bridges: [] })));
-  it('Ban giám đốc xem mọi dự án', () => Promise.all([assertSucceeds(getDoc(doc(U('bgd1'), 'progress', 'C1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'projects', 'khac', 'progress', 'X1')))]));
-  it('Ban giám đốc xem thanh toán, mẫu, thiết bị', () => Promise.all([assertSucceeds(getDoc(doc(U('bgd1'), 'payments', 'p1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'samples', 's1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'equipment', 'e1')))]));
-  it('Ban giám đốc không xem thông tin cá nhân nhân sự', () => assertFails(getDoc(doc(U('bgd1'), 'staff', 'NV1', 'private', 'p'))));
-  it('Tấn công: Ban giám đốc ghi tiến độ', () => assertFails(setDoc(doc(U('bgd1'), 'progress', 'C1'), pg)));
-  it('Tấn công: Ban giám đốc ghi thanh toán', () => assertFails(setDoc(doc(U('bgd1'), 'payments', 'p9'), { id: 'p9', projectId: 'main', ngayDeNghi: '2026-12-01' })));
-  it('Tấn công: Ban giám đốc có thẻ phụ trách vẫn không ghi', () => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'projects', 'qnhn', 'members', 'bgd1@x.vn'), { email: 'bgd1@x.vn', role: 'pda' })).then(() => assertFails(setDoc(doc(U('bgd1'), 'projects', 'qnhn', 'progress', 'K57'), pg))));
+  it('Ban giám đốc xem mọi dự án', () => Promise.all([assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'progress', 'C1'))), assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'projects', 'khac', 'progress', 'X1')))]));
+  it('Ban giám đốc xem thanh toán, mẫu, thiết bị', () => Promise.all([assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'payments', 'p1'))), assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'samples', 's1'))), assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'equipment', 'e1')))]));
+  it('Ban giám đốc không xem thông tin cá nhân nhân sự', () => assertFails(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'staff', 'NV1', 'private', 'p'))));
+  it('Tấn công: Ban giám đốc ghi tiến độ', () => assertFails(setDoc(doc(as('bgd1', 'bgd1@x.vn'), 'progress', 'C1'), pg)));
+  it('Tấn công: Ban giám đốc ghi thanh toán', () => assertFails(setDoc(doc(as('bgd1', 'bgd1@x.vn'), 'payments', 'p9'), { id: 'p9', projectId: 'main', ngayDeNghi: '2026-12-01' })));
+  it('Tấn công: Ban giám đốc có thẻ phụ trách vẫn không ghi', () => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'projects', 'qnhn', 'members', 'bgd1@x.vn'), { email: 'bgd1@x.vn', role: 'pda' })).then(() => assertFails(setDoc(doc(as('bgd1', 'bgd1@x.vn'), 'projects', 'qnhn', 'progress', 'K57'), pg))));
   it('quản trị cấp role bgd', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'view1'), { role: 'bgd' })));
   it('người dùng cũ (projects null) vẫn nhập như trước', () => assertSucceeds(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
 });
