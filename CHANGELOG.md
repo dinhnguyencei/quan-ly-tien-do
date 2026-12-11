@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.0.0 – Hạng mục A: Bảo mật và nền tảng (beta 11/12/2026)
+## 6.0.0 – Hạng mục A: Bảo mật và nền tảng (bản chính + luật Firestore 11/12/2026)
 
 ### Đã làm
 - **Luật Firestore viết lại theo nguyên tắc từ chối mặc định** (`firebase/firestore.rules`):
@@ -36,6 +36,12 @@
 - Playwright: mọi tab ở 1440×900 và 390×844 không lỗi JS; số phần tử bằng hoặc nhiều hơn bản 5.45; mời hàng loạt, vô hiệu hóa, khôi phục bản sao lưu mã hóa, hộp mật khẩu.
 - Bộ lọc HTML xóa mất `formnovalidate` (nút Hủy hộp mật khẩu) → đã thêm vào danh sách cho phép; rà toàn bộ thuộc tính dùng trong mã.
 
+### Triển khai 11/12/2026 (Quản trị đồng ý "thực hiện luôn")
+- Kiểm tra trước: 8 tài khoản Firebase đều đăng nhập Google, không ai dùng email/mật khẩu.
+- Quản trị gốc theo UID `RbdysFeLNvYegr9ofR9XHCnkbD63` (lasxd1229xl3qnhn@gmail.com); bỏ email dự phòng.
+- Luật kiểm tra trường lạ chỉ trên các trường đang ghi → dữ liệu cũ có trường lạ vẫn sửa được (thêm 4 ca test, tổng 90/90 đạt).
+- Bản chính 6.0.0 (nhánh dự phòng `backup-5.45`), luật xuất bản qua Firebase Console (lịch sử luật giữ bản 5.45 để quay lại).
+- Kiểm tra sau triển khai: quản trị mở 9 trang, đọc dữ liệu bình thường, không lỗi quyền.
+
 ### Chưa làm được trong 6.0 (cần bạn thao tác)
 - Firebase staging, App Check, giới hạn khóa API, service account, Apps Script Drive, Cloudflare token – xem `docs/quan-tri-6.0.md`.
-- Luật mới CHƯA triển khai lên máy chủ thật (Điểm dừng 4).
