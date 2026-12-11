@@ -1,5 +1,6 @@
 import { can } from './perms.ts';
 import { setHTML, insertHTML } from './ui/html';
+import { dataTable } from './ui/table.js';
 import { syncCol, idbGet, idbSet } from './data/sync';
 // ================================================================ QUẢN LÝ NHÂN SỰ (v5.25) – module PTN LAS-XD 58.042
 // Dữ liệu (collection mới, không đụng dữ liệu tiến độ cũ):
@@ -135,8 +136,9 @@ export function renderStaff() {
     <button class="btn sm ghost" data-act="psImport" title="Nhập từ file seed_nhan_su.json – chạy lại nhiều lần không bị trùng (theo mã NV)">Nhập JSON</button>
     <button class="btn sm ghost" data-act="psXlsx">Xuất Excel</button>
   </div>
-  ${ST.view === 'board' ? boardHTML(L, projs) : ST.view === 'cards' ? cardsHTML(L) : tableHTML(L)}
+  ${ST.view === 'board' ? boardHTML(L, projs) : ST.view === 'cards' ? cardsHTML(L) : tableHTML()}
   <p class="tiny muted">Trạng thái chứng chỉ: xanh còn hạn hoặc không thời hạn · cam còn dưới ${CERT_T()} ngày · đỏ quá hạn. Để trống ngày hết hạn nghĩa là không thời hạn. Năm sinh, mã hệ thống và số hiệu chứng chỉ chỉ Quản trị xem được.</p>`);
+  if (ST.view !== 'board' && ST.view !== 'cards') staffTable().render(C.$('#psTbl'), L);
 }
 const certItem = c => { const st = certStatus(c); return `<div class="ps-c"><span class="ps-dot ps-${ST_LB[st][0]}"></span>${esc(c.ten)} · ${c.ngayHetHan ? `<span class="ps-due ps-t-${ST_LB[st][0]}">hết hạn ${C.fmtDate(c.ngayHetHan)}</span>` : '<span class="muted">không thời hạn</span>'}</div>`; };
 const shortName = t => { t = (t || '').replace(/^(chứng chỉ|chứng nhận)\s*/i, ''); return t.length > 26 ? t.slice(0, 25) + '…' : t; };
@@ -155,10 +157,27 @@ function moveCell(s) {
   const info = a ? `<b>${esc(projShort(a.projectId || s.duAn))}</b><div class="ps-dd">từ ${C.fmtDate(a.tuNgay) || '…'}${dk ? ` đến ${C.fmtDate(dk)}` : ''}${n != null && n < 0 ? ` <b class="tk-late">(quá ${-n} ngày)</b>` : n != null && n <= 15 ? ` <b class="ps-t-soon">(còn ${n} ngày)</b>` : ''}</div>` : '';
   return ed ? `<button type="button" class="ps-mv ${a ? '' : 'empty'}" data-act="psMove" data-id="${esc(s.id)}" title="Bấm để điều động ${esc(s.hoTen)}">${info}</button>` : info;
 }
-function tableHTML(L) {
-  return `<div class="tbl-wrap"><table class="grid compact ps-tbl"><thead><tr><th>#</th><th>Mã nhân viên</th><th>Họ và tên</th><th>Chức vụ</th><th>Nơi làm việc</th><th>Điều động</th><th>Ngày vào</th><th>Chứng chỉ</th><th>Trạng thái</th></tr></thead><tbody>
-  ${L.map((s, i) => `<tr class="${s.trangThai === 'left' ? 'ps-left' : ''}"><td>${s.stt || i + 1}</td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a></td><td><a href="#" data-act="psOpen" data-id="${esc(s.id)}">${esc(s.hoTen)}</a>${(s.canCheck || []).length ? ' <span title="' + esc(s.canCheck.join('\n')) + '">⚑</span>' : ''}</td>
-    <td>${esc(s.chucVu)}</td><td>${asgCell(s)}</td><td>${moveCell(s)}</td><td class="nowrap">${C.fmtDate(s.ngayVao)}</td><td>${certLine(s)}</td><td>${s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s))}</td></tr>`).join('') || '<tr><td colspan="9" class="muted center">Chưa có nhân sự – bấm "📥 Nhập JSON" hoặc "＋ Thêm nhân sự".</td></tr>'}</tbody></table></div>`;
+// 6.8: bảng nhân sự dùng bảng chung (sắp xếp, chọn cột, phân trang, Excel phần đang lọc); bộ lọc / tìm ở trên giữ nguyên
+let ST_TBL = null;
+function tableHTML() { return '<div id="psTbl"></div>'; }
+function staffTable() {
+  return ST_TBL ||= dataTable({
+    id: 'staff', exportName: 'nhan-su-dang-loc', sheet: 'Nhan su', toXLSX: C.toXLSX, download: C.download, pageSize: 100,
+    empty: 'Không có nhân sự phù hợp.', rowAttr: s => s.trangThai === 'left' ? 'class="ps-left"' : '',
+    columns: [
+      { key: 'stt', label: '#', get: s => +s.stt || '', filter: false, num: true, xw: 6 },
+      { key: 'id', label: 'Mã nhân viên', get: s => s.id, filter: false, html: s => `<a href="#" data-act="psOpen" data-id="${esc(s.id)}"><b>${esc(s.id)}</b></a>`, xw: 12 },
+      { key: 'ten', label: 'Họ và tên', get: s => s.hoTen, filter: false, xw: 28,
+        html: s => `<a href="#" data-act="psOpen" data-id="${esc(s.id)}">${esc(s.hoTen)}</a>${(s.canCheck || []).length ? ' <span title="' + esc(s.canCheck.join('\n')) + '">⚑</span>' : ''}` },
+      { key: 'cv', label: 'Chức vụ', get: s => s.chucVu || '', filter: false, xw: 20 },
+      { key: 'noi', label: 'Nơi làm việc', get: s => projShort(s.duAn) || 'Chưa phân công', filter: false, html: s => asgCell(s), xw: 20 },
+      { key: 'dd', label: 'Điều động', get: () => '', filter: false, sort: false, export: false, html: s => moveCell(s) },
+      { key: 'vao', label: 'Ngày vào', get: s => C.fmtDate(s.ngayVao) || '', sortVal: s => s.ngayVao || '', filter: false, nowrap: true, xw: 12 },
+      { key: 'cc', label: 'Chứng chỉ', get: s => (s.certs || []).length, filter: false, html: s => certLine(s), xw: 10 },
+      { key: 'tt', label: 'Trạng thái', get: s => s.trangThai === 'left' ? 'Đã nghỉ' : ST_LB[personStatus(s)]?.[1] || '', filter: false,
+        html: s => s.trangThai === 'left' ? '<span class="ps-b ps-unk">Đã nghỉ</span>' : badge(personStatus(s)), xw: 14 },
+    ],
+  });
 }
 const initials = n => (n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
 const card = (s, drag) => { const st = personStatus(s), n = (s.certs || []).filter(isCC).length; return `<div class="ps-card ${s.trangThai === 'left' ? 'ps-left' : ''} ps-st-${ST_LB[st][0]}" ${drag ? `draggable="true" data-drag="${esc(s.id)}"` : ''} data-act="psOpen" data-id="${esc(s.id)}">

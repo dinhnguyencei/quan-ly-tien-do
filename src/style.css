@@ -936,3 +936,20 @@ kbd { font: 11px/1 ui-monospace, monospace; padding: 2px 5px; border: 1px solid 
 .dt-t td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .dt-pad td, tr.dt-pad { padding: 0 !important; border: 0 !important; }
 .dt-bar label { display: inline-flex; align-items: center; gap: 6px; margin: 0; } .dt-bar label select { width: auto; }
+
+/* 6.8 – trợ giúp, tour, thuật ngữ */
+.hp-sec { margin: 10px 0 14px; } .hp-sec h4 { margin: 0 0 6px; color: var(--c-brand); }
+.hp-sec ol, .hp-sec ul { margin: 0; padding-left: 20px; } .hp-sec li { margin: 3px 0; }
+.hp-terms { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font-size: var(--fs-sm); }
+.hp-terms dt { font-weight: 700; } .hp-terms dd { margin: 0; color: var(--muted, #66788a); }
+@media (max-width:600px) { .hp-terms { grid-template-columns: 1fr; } .hp-terms dd { margin-bottom: 6px; } }
+th.has-term, .kpi span.has-term { text-decoration: underline dotted rgba(100, 116, 139, .6); text-underline-offset: 3px; cursor: help; }
+#tourOv { position: fixed; inset: 0; z-index: 100001; }
+.tour-hole { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(10, 25, 45, .55); outline: 2px solid #fff; transition: all .2s; pointer-events: none; }
+.tour-pop { position: fixed; width: 320px; max-width: calc(100vw - 24px); background: var(--card, #fff); color: var(--text, #1c2733); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 14px 16px; }
+.tour-pop h4 { margin: 4px 0 6px; color: var(--c-brand); } .tour-pop p { margin: 0 0 10px; font-size: var(--fs-md); }
+.tour-pop .btns { display: flex; gap: 6px; align-items: center; } .tour-pop .grow { flex: 1; }
+:root[data-theme=dark] .tour-pop h4, :root[data-theme=dark] .hp-sec h4 { color: #a5b4fc; }
+.dt .dt-bar label { display: inline-flex !important; flex-direction: row; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.dt .dt-bar label select { width: auto !important; min-width: 0; }
+.dt-sort { white-space: normal; line-height: 1.25; }

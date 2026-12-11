@@ -1,5 +1,14 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.9.0 – Hạng mục C (hoàn tất): bảng chung cho Thiết bị, Nhân sự; trợ giúp theo vai trò; tour lần đầu; thuật ngữ (beta 11/12/2026)
+
+- **Thiết bị**, **Nhân sự** dùng bảng chung: giữ nguyên bộ lọc, ô tìm, chế độ Thẻ / Bảng phân công, ô tích chọn – thêm sắp xếp theo cột, chọn cột (Model, Số serial, Hãng ẩn mặc định), phân trang 100 dòng, xuất Excel phần đang lọc. Thiết bị: ô "chọn tất cả" chọn **mọi dòng đang lọc** (mọi trang) để điều chuyển / in QR hàng loạt.
+- Bảng chung thêm: tiêu đề cột tùy biến, cột không sắp xếp / không xuất Excel, ẩn dòng lọc khi trang đã có bộ lọc riêng.
+- **Trợ giúp** (menu tài khoản → Trợ giúp) viết lại theo vai trò người dùng: Nhập tiến độ · Phụ trách dự án · Phòng thí nghiệm · Ban giám đốc · Quản trị (chỉ hiện phần của mình), phần dùng chung (Việc của tôi, Ctrl+K, gửi link, xem ngày cũ, bảng dữ liệu) và **21 thuật ngữ** (siêu âm, mặt cắt, PDA, khoan mùn, xà mũ, block, K95/K98, CPĐD, hiệu chuẩn / kiểm định…). Bỏ nội dung cũ đã sai ("dữ liệu chỉ lưu trên trình duyệt").
+- **Tour lần đầu** (7 bước, khoét sáng đúng vị trí: Việc của tôi → menu nhóm → chọn dự án → Nhập tiến độ → Tìm nhanh → Cảnh báo → Tài khoản); ← → Enter Esc; tự bỏ bước không có trên màn hình (điện thoại, không có quyền); chỉ hiện 1 lần trên mỗi máy, xem lại ở Trợ giúp.
+- **Chú thích thuật ngữ**: tiêu đề cột / ô số trùng thuật ngữ có gạch chấm, rê chuột hiện giải thích.
+- Kiểm thử: 20/20 unit; kịch bản 350 thiết bị (trang, sắp xếp hạn hiệu chuẩn, tìm, chọn tất cả 88 đang lọc, mở hồ sơ), 25 nhân sự; tour 7 bước, Esc, không hiện lại sau khi xong; trợ giúp theo vai trò; hồi quy mọi tab và các kịch bản trước.
+
 ## 6.8.0 – Hạng mục C (đợt 2b): hệ thống thiết kế, biểu tượng SVG, bảng dữ liệu dùng chung (beta 11/12/2026)
 
 - **Biến thiết kế** `src/tokens.css`: màu theo logo (#2E3192, #ED1C24, #0b3b66), màu trạng thái (`--c-done` đỏ = đã thi công; `--c-late` tím = quá hạn; `--c-soon` cam = sắp đến hạn; `--c-ok`, `--c-info`), cỡ chữ, khoảng cách, bo góc, bóng; bản tối riêng.

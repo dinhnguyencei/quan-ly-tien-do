@@ -4,7 +4,8 @@
 //
 //   const t = dataTable({ id: 'logs', columns, exportName: 'nhat-ky', toXLSX, download });
 //   t.render(hostEl, rows)      – gọi lại mỗi lần dữ liệu đổi (giữ trạng thái sắp xếp / lọc / trang)
-// cột: { key, label, get: row => giá trị (sắp xếp, lọc, Excel), html?: row => SafeHTML (hiện trong ô),
+// cột: { key, label, get: row => giá trị (sắp xếp, lọc, Excel), html?: row => SafeHTML (hiện trong ô), head?: () => HTML tiêu đề riêng,
+//        sort?: false, export?: false,
 //        filter: 'text' | 'select' | false, w?: '120px', nowrap?: bool, hide?: true (ẩn mặc định), num?: bool }
 // Không dùng innerHTML ngoài html.ts – dựng chuỗi bằng html`` / esc rồi setHTML.
 import { setHTML, escapeHTML as esc } from './html';
@@ -45,7 +46,8 @@ export function dataTable(opt) {
     const virt = !size && n > VMIN;
     const slice = size ? view.slice(ST.page * size, ST.page * size + size) : virt ? view.slice(0, 60) : view;
     const opts = c => [...new Set(rows.map(r => String(c.get(r) ?? '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 300);
-    const head = cols.map((c, i) => `<th class="${i === 0 ? 'dt-first' : ''}" style="${c.w ? 'min-width:' + c.w : ''}"><button class="dt-sort" data-dt="sort" data-k="${esc(c.key)}" title="Sắp xếp">${esc(c.label)}<span class="dt-ar">${ST.sort === c.key ? (ST.dir > 0 ? '▲' : '▼') : '↕'}</span></button></th>`).join('');
+    const head = cols.map((c, i) => `<th class="${i === 0 ? 'dt-first' : ''}" style="${c.w ? 'min-width:' + c.w : ''}">${c.head ? c.head() : c.sort === false ? esc(c.label) : `<button class="dt-sort" data-dt="sort" data-k="${esc(c.key)}" title="Sắp xếp">${esc(c.label)}<span class="dt-ar">${ST.sort === c.key ? (ST.dir > 0 ? '▲' : '▼') : '↕'}</span></button>`}</th>`).join('');
+    const hasF = cols.some(c => c.filter !== false);
     const filt = cols.map((c, i) => `<th class="${i === 0 ? 'dt-first' : ''}">${c.filter === false ? '' : c.filter === 'select'
       ? `<select data-dt="f" data-k="${esc(c.key)}"><option value="">Tất cả</option>${opts(c).map(o => `<option ${ST.f[c.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
       : `<input data-dt="f" data-k="${esc(c.key)}" value="${esc(ST.f[c.key] || '')}" placeholder="Lọc…" aria-label="Lọc ${esc(c.label)}">`}</th>`).join('');
@@ -57,7 +59,7 @@ export function dataTable(opt) {
         <label class="small">Mỗi trang <select data-dt="size">${PAGES.map(p => `<option value="${p}" ${size === p ? 'selected' : ''}>${p || 'Tất cả'}</option>`).join('')}</select></label>
         <span class="dt-colw"><button class="btn xs ghost" data-dt="cols" aria-expanded="${ST.menu}">Cột ▾</button>${ST.menu ? `<div class="dt-menu">${opt.columns.map(c => `<label class="chk sm"><input type="checkbox" data-dt="col" value="${esc(c.key)}" ${cols.includes(c) ? 'checked' : ''}> ${esc(c.label)}</label>`).join('')}<button class="btn xs ghost" data-dt="colreset">Mặc định</button></div>` : ''}</span>
         ${opt.toXLSX ? `<button class="btn xs" data-dt="xlsx" title="Xuất các dòng đang lọc ra Excel">⬇ Excel</button>` : ''}</div>
-      <div class="tbl-wrap dt-wrap${virt ? ' dt-virt' : ''}"><table class="grid compact dt-t"><thead><tr>${head}</tr><tr class="dt-f">${filt}</tr></thead>
+      <div class="tbl-wrap dt-wrap${virt ? ' dt-virt' : ''}"><table class="grid compact dt-t"><thead><tr>${head}</tr>${hasF ? `<tr class="dt-f">${filt}</tr>` : ''}</thead>
         <tbody>${slice.length ? (virt ? `<tr class="dt-pad" style="height:0"></tr>` : '') + slice.map(r => rowHTML(r, cols)).join('') + (virt ? `<tr class="dt-pad" style="height:${(n - slice.length) * VROW}px"></tr>` : '') : `<tr><td colspan="${cols.length}" class="dt-empty">${rows.length ? 'Không có dòng nào khớp bộ lọc.' : esc(opt.empty || 'Chưa có dữ liệu.')}</td></tr>`}</tbody></table></div>
       ${size && pages > 1 ? `<div class="dt-pg"><button class="btn xs ghost" data-dt="pg" data-v="0" ${ST.page ? '' : 'disabled'}>«</button><button class="btn xs ghost" data-dt="pg" data-v="${ST.page - 1}" ${ST.page ? '' : 'disabled'}>‹</button>
         <span class="small">Trang ${ST.page + 1} / ${pages}</span><button class="btn xs ghost" data-dt="pg" data-v="${ST.page + 1}" ${ST.page < pages - 1 ? '' : 'disabled'}>›</button><button class="btn xs ghost" data-dt="pg" data-v="${pages - 1}" ${ST.page < pages - 1 ? '' : 'disabled'}>»</button></div>` : ''}
@@ -81,7 +83,7 @@ export function dataTable(opt) {
     upd();
   }
   function exportXLSX() {
-    const cols = visible();
+    const cols = visible().filter(c => c.export !== false);
     const data = [cols.map(c => c.label), ...view.map(r => cols.map(c => { const v = c.get(r); return v == null ? '' : v; }))];
     opt.download(`${opt.exportName || opt.id}.xlsx`, opt.toXLSX([{ name: (opt.sheet || 'Du lieu').slice(0, 31), rows: data, widths: cols.map(c => c.xw || 18) }]));
   }

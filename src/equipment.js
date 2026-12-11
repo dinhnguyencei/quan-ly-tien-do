@@ -8,6 +8,7 @@ import { can } from './perms.ts';
 import qrcode from 'qrcode-generator';
 import { staffData } from './staff.js';
 import { setHTML, insertHTML } from './ui/html';
+import { dataTable } from './ui/table.js';
 import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
 const EQ = { list: [], cal: [], tr: [], cat: [], loaded: false, loading: false, view: 'table', q: '', loc: '', st: '', cs: '', sel: new Set(), unsub: [] };
@@ -132,6 +133,36 @@ export function renderEquip() {
     ${canEd() ? `<button class="btn sm" data-act="eqNew">Thêm thiết bị</button><button class="btn sm ghost" data-act="eqImport">Nhập Excel</button>` : ''}<button class="btn sm ghost" data-act="eqTpl">File mẫu</button><button class="btn sm ghost" data-act="eqXlsx">Xuất Excel</button>
   </div>
   ${EQ.view === 'transfers' ? transfersHTML() : EQ.view === 'calendar' ? calendarHTML() : EQ.view === 'catalog' ? catalogHTML() : listHTML(L)}`);
+  if (!EQ.view || EQ.view === 'table') eqTable().render(C.$('#eqTbl'), L);
+}
+// 6.8: danh sách thiết bị dùng bảng chung – giữ bộ lọc / tìm / chọn ở trên, thêm sắp xếp cột, chọn cột, phân trang, Excel phần đang lọc
+let EQ_TBL = null;
+function eqTable() {
+  return EQ_TBL ||= dataTable({
+    id: 'equip', exportName: 'thiet-bi-dang-loc', sheet: 'Thiet bi', toXLSX: C.toXLSX, download: C.download, sort: 'id', pageSize: 100,
+    empty: 'Chưa có thiết bị – bấm "File mẫu" để điền danh sách rồi "Nhập Excel", hoặc "Thêm thiết bị".',
+    rowAttr: e => e.tinhTrang === 'Thanh lý' ? 'class="ps-left"' : '',
+    columns: [
+      { key: 'sel', label: 'Chọn', get: () => '', sort: false, filter: false, export: false,
+        head: () => { const V = EQ_TBL?.view || []; return `<input type="checkbox" data-act="eqSelAll" aria-label="Chọn tất cả" ${V.length && V.every(e => EQ.sel.has(e.id)) ? 'checked' : ''}>`; },
+        html: e => `<input type="checkbox" data-eqsel="${esc(e.id)}" aria-label="Chọn ${esc(e.id)}" ${EQ.sel.has(e.id) ? 'checked' : ''}>` },
+      { key: 'id', label: 'Mã', get: e => e.id, filter: false, html: e => `<a href="#" data-act="eqOpen" data-id="${esc(e.id)}"><b>${esc(e.id)}</b></a>`, xw: 10 },
+      { key: 'ten', label: 'Tên thiết bị', get: e => e.ten, filter: false, xw: 40,
+        html: e => `<a href="#" data-act="eqOpen" data-id="${esc(e.id)}">${esc(e.ten)}</a>${e.model || e.serial ? `<div class="ps-dd">${esc([e.model, e.serial].filter(Boolean).join(' · '))}</div>` : ''}` },
+      { key: 'model', label: 'Model', get: e => e.model || '', filter: false, hide: true },
+      { key: 'serial', label: 'Số serial', get: e => e.serial || '', filter: false, hide: true },
+      { key: 'hang', label: 'Hãng / nước', get: e => e.hang || '', filter: false, hide: true },
+      { key: 'loai', label: 'Loại', get: e => loaiTB(e), filter: false, html: e => `<span class="small">${esc(loaiTB(e))}</span>` },
+      { key: 'vt', label: 'Vị trí', get: e => locName(e.viTri), filter: false, html: e => `<span class="small">${esc(locName(e.viTri))}</span>`, xw: 24 },
+      { key: 'tr', label: 'Điều chuyển', get: e => { const t = lastTr(e); return t ? `${locName(t.to)} ${C.fmtDate(t.ngay)}`.trim() : ''; }, filter: false, sort: false, html: e => trCell(e) },
+      { key: 'hc', label: 'Ngày hiệu chuẩn', get: e => isTool(e) ? '' : C.fmtDate(e.ngayHC) || '', sortVal: e => e.ngayHC || '', filter: false,
+        html: e => `${isTool(e) ? '<span class="muted">–</span>' : C.fmtDate(e.ngayHC) || '<span class="muted">chưa nhập</span>'}${!isTool(e) && e.ngayHC ? `<div class="ps-dd">chu kỳ ${ckOf(e)} tháng</div>` : ''}`, nowrap: true },
+      { key: 'nx', label: 'Hiệu chuẩn tiếp theo', get: e => C.fmtDate(nextCal(e)) || '', sortVal: e => nextCal(e) || '9999', filter: false, nowrap: true,
+        html: e => { const st = calStatus(e), nx = nextCal(e), d = nx ? daysTo(nx) : null; return nx ? `<b class="${st === 'expired' ? 'tk-late' : st === 'soon' ? 'ps-t-soon' : ''}">${C.fmtDate(nx)}</b><div class="ps-dd">${d < 0 ? 'quá ' + -d + ' ngày' : 'còn ' + d + ' ngày'}</div>` : '<span class="muted">–</span>'; } },
+      { key: 'cs', label: 'Trạng thái', get: e => CS[calStatus(e)]?.[1] || '', filter: false, html: e => badge(calStatus(e), e) },
+      { key: 'tt', label: 'Tình trạng', get: e => ttName(e.tinhTrang), filter: false, html: e => ttBadge(e.tinhTrang) },
+    ],
+  });
 }
 function listHTML(L) {
   return `<div class="filters">
@@ -142,14 +173,7 @@ function listHTML(L) {
     <select id="eqLoai"><option value="">Mọi loại thiết bị</option>${LOAI_TB.map(t => `<option ${EQ.loai === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
     ${EQ.sel.size ? `<b>${EQ.sel.size} đã chọn</b><button class="btn sm" data-act="eqTransfer">Điều chuyển các thiết bị đã chọn</button>${canEd() ? `<select id="eqSetLoai" title="Đặt loại cho các thiết bị đã chọn"><option value="">Đặt loại…</option>${[['Kiểm định', 'Kiểm định'], ['Hiệu chuẩn', 'Hiệu chuẩn'], ['Công cụ', 'Công cụ (không hiệu chuẩn)']].map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>` : ''}<button class="btn sm ghost" data-act="eqQR">▦ In tem QR</button><button class="btn sm ghost" data-act="eqSelNone">Bỏ chọn</button>` : '<span class="muted small">Tích ô để chọn nhiều thiết bị → điều chuyển, đặt loại, in tem QR.</span>'}
   </div>
-  <div class="tbl-wrap eq-tbl"><table class="grid compact"><thead><tr><th><input type="checkbox" data-act="eqSelAll" ${L.length && L.every(e => EQ.sel.has(e.id)) ? 'checked' : ''}></th><th>Mã</th><th>Tên thiết bị</th><th>Loại</th><th>Vị trí</th><th>Điều chuyển</th><th>Ngày hiệu chuẩn</th><th>Hiệu chuẩn tiếp theo</th><th>Trạng thái</th><th>Tình trạng</th></tr></thead><tbody>
-  ${L.map(e => { const st = calStatus(e), nx = nextCal(e), d = nx ? daysTo(nx) : null; return `<tr class="${e.tinhTrang === 'Thanh lý' ? 'ps-left' : ''}"><td><input type="checkbox" data-eqsel="${esc(e.id)}" ${EQ.sel.has(e.id) ? 'checked' : ''}></td><td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}"><b>${esc(e.id)}</b></a></td>
-    <td><a href="#" data-act="eqOpen" data-id="${esc(e.id)}">${esc(e.ten)}</a>${e.model || e.serial ? `<div class="ps-dd">${esc([e.model, e.serial].filter(Boolean).join(' · '))}</div>` : ''}</td>
-    <td class="small">${esc(loaiTB(e))}</td><td class="small">${esc(locName(e.viTri))}</td><td>${trCell(e)}</td>
-    <td class="nowrap">${isTool(e) ? '<span class="muted">–</span>' : C.fmtDate(e.ngayHC) || '<span class="muted">chưa nhập</span>'}${!isTool(e) && e.ngayHC ? `<div class="ps-dd">chu kỳ ${ckOf(e)} tháng</div>` : ''}</td>
-    <td class="nowrap">${nx ? `<b class="${st === 'expired' ? 'tk-late' : st === 'soon' ? 'ps-t-soon' : ''}">${C.fmtDate(nx)}</b><div class="ps-dd">${d < 0 ? 'quá ' + -d + ' ngày' : 'còn ' + d + ' ngày'}</div>` : '<span class="muted">–</span>'}</td>
-    <td>${badge(st, e)}</td><td>${ttBadge(e.tinhTrang)}</td></tr>`; }).join('') || `<tr><td colspan="10" class="muted center">Chưa có thiết bị – bấm "Tải file mẫu" để điền danh sách rồi "Nhập Excel", hoặc "Thêm thiết bị".</td></tr>`}
-  </tbody></table></div>
+  <div id="eqTbl" class="eq-tbl"></div>
   <p class="tiny muted">Hiệu chuẩn tiếp theo = ngày hiệu chuẩn (kiểm định) gần nhất + chu kỳ; chưa nhập chu kỳ thì tính 12 tháng. Công cụ không cần hiệu chuẩn thì không cảnh báo. Cảnh báo trước ${CAL_T()} ngày (Cài đặt → Cảnh báo).</p>`;
 }
 // cột "Điều chuyển": thiết bị đã điều chuyển → nơi đến và ngày; chưa điều chuyển → trống (bấm vào ô để điều chuyển)
@@ -377,7 +401,7 @@ export function equipClick(a) {
     case 'catImport': if (canEd()) importCatalog(); return true;
     case 'eqTpl': C.downloadUrl('mau-nhap-thiet-bi.xlsx'); return true;
     case 'eqXlsx': exportXlsx(); return true;
-    case 'eqSelAll': { const on = a.checked, ids = [...C.$$('[data-eqsel]')].map(x => x.dataset.eqsel); ids.forEach(i => on ? EQ.sel.add(i) : EQ.sel.delete(i)); break; }
+    case 'eqSelAll': { const on = a.checked, ids = EQ_TBL ? EQ_TBL.view.map(e => e.id) : [...C.$$('[data-eqsel]')].map(x => x.dataset.eqsel); ids.forEach(i => on ? EQ.sel.add(i) : EQ.sel.delete(i)); break; }
     case 'eqSelNone': EQ.sel.clear(); break;
     case 'eqTransfer': if (canEd()) transferDialog([...EQ.sel]); return true;
     case 'eqF': { const k = a.dataset.k; EQ[k] = EQ[k] === a.dataset.v ? '' : a.dataset.v; EQ.view = 'table'; C.rerender('equip'); return true; }

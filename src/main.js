@@ -30,6 +30,7 @@ import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts'
 import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
 import { dataTable } from './ui/table.js';
+import { initHelp, openHelp as helpOpen, startTour, maybeTour, termTips } from './help.js';
 import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDING } from './cloud.js';
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
@@ -321,6 +322,7 @@ function render() {
   ({ home: renderHome, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
   if (tab === 'report') { const h = $('#ptnRepHost'); if (h && PT?.ptnRepCardHTML && !h.firstChild) setHTML(h, PT.ptnRepCardHTML()); }
   if (BOOTED) taskBadge();
+  termTips($('#tab-' + tab));
 }
 
 // ================================================================ THỐNG KÊ
@@ -2239,26 +2241,17 @@ async function importTemplate(file) {
 }
 
 // ================================================================ HƯỚNG DẪN
-function openHelp() {
-  const dlg = $('#dlgHelp');
-  setHTML(dlg, `<div class="dlg-h"><h3>Hướng dẫn nhanh</h3><button class="btn ghost sm" data-close>✕</button></div>
-  <div class="help">
-   <h4>1. Chọn cầu</h4><p>Ô <b>Chọn cầu</b> ở đầu trang: chọn 1 trong ${NB()} cầu; mô hình 3D, bảng nhập, bãi đúc, báo cáo đổi theo cầu đó. Tab <b>Tổng hợp 9 cầu</b> xem toàn dự án.</p>
-   <h4>2. Nhập tiến độ</h4>
-   <ol><li>Tab <b>Nhập tiến độ</b> → chọn hạng mục: <b>Cọc · Bệ · Thân trụ (đốt) · Xà mũ · Dầm · Bản mặt cầu</b>.</li>
-   <li>Mỗi dòng chọn <b>Đã thi công / Chưa thi công</b> và <b>ngày thi công</b>. Mô hình đổi màu đỏ ngay.</li>
-   <li>Nhiều dòng cùng ngày: tích ô ☐ → chọn ngày → <b>✔ Đã thi công</b>.</li>
-   <li>Hoặc trên <b>Mô hình 3D</b>: chạm cấu kiện → <b>✔ Đã thi công ngày …</b>.</li></ol>
-   <p>Mỗi mố/trụ: 1 bệ, thân 3 đốt (mặc định, sửa ở Cài đặt → "Số đốt thân"; đốt 1 ở dưới), xà mũ 2 phần. Tên cọc theo bảng tổng hợp (C1…, CM1-1…) hoặc đặt lại ở Cài đặt.</p>
-   <h4>3. Dầm</h4>
-   <p>2 bước: <b>Đúc tại bãi</b> và <b>Lắp dầm</b>. Dầm đúc chưa lắp: nằm ở bãi đúc (màu cam), chưa hiện trên cầu. Dầm đã lắp: hiện trên nhịp; ở bãi đúc chỉ còn <b>bóng mờ</b> đánh dấu "đã lắp". Bãi đúc chia ô theo từng nhịp, đặt đối diện nhịp đó.</p>
-   <h4>4. Thao tác mô hình 3D</h4><p>Kéo để xoay · nút <b>✋ Di chuyển</b> rồi kéo để rê (hoặc chuột phải, kéo 2 ngón, phím mũi tên, nút ◀▲▼▶) · cuộn chuột / chụm 2 ngón hoặc ＋ － để phóng to · nhấp đúp để đưa điểm vào giữa · ⌂ về toàn cảnh.</p>
-   <h4>5. Xem tại một ngày</h4><p>Ô <b>Xem đến ngày</b>: cấu kiện có ngày thi công ≤ ngày đó mới tính "Đã thi công".</p>
-   <h4>6. Sao lưu</h4><p>Dữ liệu chỉ lưu trên trình duyệt của <b>thiết bị này</b>. Bấm <b>Sao lưu JSON</b> định kỳ; <b>Cài đặt → Khôi phục từ JSON</b> để nạp lại hoặc chuyển máy.</p>
-  </div>`);
-  dlg.querySelector('[data-close]').onclick = () => dlg.close();
-  dlg.showModal();
-}
+// 6.8: trợ giúp theo vai trò, tour lần đầu, thuật ngữ – src/help.js
+function openHelp() { helpOpen(); }
+const help_ENV = {
+  $, esc, roleChips: () => home_ENV.roleChips(),
+  roles: () => {
+    const pr = ptnRole();
+    return { admin: isAdmin(), bgd: ME?.role === 'bgd', pm: isPM() && !isAdmin(),
+      edit: !ONLINE || isAdmin() || (ME?.role === 'editor' && (ME.bridges || []).length > 0) || ['pda', 'nhap'].includes(memRole()),
+      ptn: ['truong', 'tnv', 'ketoan', 'xem'].includes(pr) };
+  },
+};
 
 
 // ================================================================ v5.38 – phần "report" tách sang src/tab-report.js (tải khi cần)
@@ -2749,6 +2742,7 @@ function bind() {
       }
       case 'memOff': { const m = MB.list.find(x => x.id === a.dataset.id); if (m && confirm(`Thu hồi quyền của ${m.name || m.id} trong dự án này?`)) memberSave(m.id, { role: '', sc: [] }).then(ok => { if (ok) renderSettings(); }); break; }
       case 'pastToday': $('#btnToday').click(); break;
+      case 'tourStart': startTour(); break;
       case 'projFav': { const f = projFav(), id = a.dataset.id; LSJ('cau-proj-fav', f.includes(id) ? f.filter(x => x !== id) : [...f, id]); fillProjSel(); renderSettings(); break; }
       case 'uOn': if (isAdmin() && confirm('Bật lại tài khoản này?')) userUpdate(a.dataset.id, { active: true, disabledReason: null, updatedAt: new Date().toISOString() }); break;
       case 'invTpl': inviteTemplate(); break;
@@ -3913,6 +3907,7 @@ function bootUI() {
     document.addEventListener('focusout', () => setTimeout(() => { if (deferRender && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) { deferRender = false; render(); } }, 50));
   }
   BOOTED = true; coverHide();
+  initHelp(help_ENV); if (document.body.classList.contains('shell')) maybeTour();
   userChip();
   setTimeout(autoSetup, 1500);
   let t0 = 'home'; try { t0 = localStorage.getItem('cau-tab') || 'home'; } catch (e) { }
