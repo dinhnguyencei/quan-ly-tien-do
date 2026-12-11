@@ -1,5 +1,21 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.3.0 – Hạng mục B (phần 3): vai trò theo dự án, Ban giám đốc (beta 11/12/2026)
+
+Không chuyển dữ liệu, không đổi đường dẫn cũ. Người dùng cũ giữ nguyên quyền và không tốn thêm lượt đọc.
+
+- **Thành viên dự án** `projects/{pid}/members/{email}` (dự án gốc dùng `projects/main/members`):
+  - *Phụ trách dự án* (`pda`): nhập mọi công trình, sửa thông tin dự án và cấu hình công trình, mời thành viên. Không xóa dự án hoặc công trình, không sao lưu/khôi phục, không tạo dự án.
+  - *Nhập liệu hiện trường / TVGS* (`nhap`): chỉ nhập các công trình được tích (`sc`).
+  - *Chỉ xem* (`xem`); `role: ''` = đã thu hồi (giữ lịch sử, không xóa cứng).
+  - Phụ trách dự án chỉ gán Nhập liệu / Chỉ xem, không sửa phụ trách khác, không tự sửa mình (luật chặn).
+- **Ban giám đốc** (`users.role = 'bgd'`): xem mọi dự án và dữ liệu PTN (kể cả thanh toán), trừ thông tin cá nhân nhân sự; không ghi gì.
+- Người chỉ được phụ trách dự án mời (chưa có lời mời của quản trị): lần đầu đăng nhập tự nhận tài khoản *Chỉ xem*, `projects: []`, `via: pid`; chỉ thấy dự án mình là thành viên.
+- Cài đặt → thẻ **Thành viên dự án** (Quản trị và Phụ trách dự án). Hạn mức, sao lưu/khôi phục máy chủ, nhập dự án, mục ẩn/hiện menu chỉ Quản trị.
+- Chi phí đọc: thành viên đọc thẻ của mình 1 lượt/dự án khi mở ứng dụng; quản trị không đọc. Luật chỉ đọc thẻ thành viên khi các điều kiện cũ không đủ.
+- Luật 6.3: `updatedAt` **giai đoạn chuyển tiếp** (`STRICT_TS() = false`): thiếu hoặc giữ nguyên thì cho phép (bản 6.1), ghi giá trị khác giờ máy chủ thì từ chối. Khi mọi máy đã lên ≥ 6.2 → đổi `STRICT_TS()` thành `true`.
+- Kiểm thử: 149/149 ca trên Emulator (thêm 49 ca vai trò mới và tấn công), 6/6 unit, hồi quy mọi tab 1440/390, kịch bản 3 vai trò trên máy chủ giả.
+
 ## 6.2.0 – Hạng mục B (phần 2): giảm lượt đọc trang tiến độ (beta + bản chính 11/12/2026)
 
 > Luật Firestore chặt hơn (bắt buộc `updatedAt == request.time` khi lưu tiến độ/cấu hình) **chưa bật**: máy còn mở tab 6.1 sẽ bị từ chối lưu. Bật sau khi các máy đã tải lại sang 6.2 (khoảng 2–3 ngày). Bản luật đã nằm trong `firebase/firestore.rules` và qua 98/98 test.
