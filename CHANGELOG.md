@@ -30,7 +30,12 @@
 - Mục Thanh toán nhà thầu ẩn khỏi menu (tạm dừng theo yêu cầu 10/12/2026), mã giữ trong `src/ctpay*.js`.
 - Cửa sổ in (phiếu, đợt thanh toán, báo cáo PTN) còn dùng `w.document.write` với dữ liệu đã `esc()` – chuyển ở hạng mục C.
 
+### Kiểm thử
+- CI GitHub Actions: lint (0 lỗi), typecheck, **86/86 ca test luật đạt trên Firebase Emulator**, build bản chính + beta.
+- Lần chạy đầu phát hiện luật vượt giới hạn 1.000 biểu thức / yêu cầu của Firestore (chặn nhầm thí nghiệm viên sửa mẫu tháng chưa khóa) → viết lại: quyền tính một lần trong `me()` bằng biến `let`.
+- Playwright: mọi tab ở 1440×900 và 390×844 không lỗi JS; số phần tử bằng hoặc nhiều hơn bản 5.45; mời hàng loạt, vô hiệu hóa, khôi phục bản sao lưu mã hóa, hộp mật khẩu.
+- Bộ lọc HTML xóa mất `formnovalidate` (nút Hủy hộp mật khẩu) → đã thêm vào danh sách cho phép; rà toàn bộ thuộc tính dùng trong mã.
+
 ### Chưa làm được trong 6.0 (cần bạn thao tác)
-- Chạy bộ test luật: môi trường làm việc của Claude bị chặn tải Firestore Emulator (`storage.googleapis.com`); chạy trong GitHub Actions khi có kho riêng tư.
 - Firebase staging, App Check, giới hạn khóa API, service account, Apps Script Drive, Cloudflare token – xem `docs/quan-tri-6.0.md`.
 - Luật mới CHƯA triển khai lên máy chủ thật (Điểm dừng 4).
