@@ -51,6 +51,11 @@ class MockBackend {
     const em = (u?.email || '').toLowerCase(), pidOf = () => pp[0] === 'projects' ? pp[1] : 'main';
     const mm = pid => (role !== 'bgd' && ['editor', 'viewer'].includes(role) && this._db().docs[`projects/${pid}/members/${em}`]) || {};
     const deny0 = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
+    if (col === 'dashboards') {
+      if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }
+      const lp = write?.last; if (id === 'company' && lp && (role === 'admin' || role === 'editor' || ['pda', 'nhap'].includes(mm(lp).role))) return;
+      deny0();
+    }
     if (col === 'members') {
       if (!u) deny0();
       if (!write) { if (role === 'admin' || pp[3] === em || ['editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }

@@ -626,18 +626,27 @@ function multiXLSX() {
 // ================================================================ BỔ SUNG (v5.23): tìm cấu kiện · cảnh báo mới · khóa phạm vi nhà thầu
 // ---- tìm mã cấu kiện ở mọi cầu / hầm của dự án đang mở
 // v5.39: tiến độ tóm tắt các dự án cho Tổng quan phòng thí nghiệm – cùng công thức %, không phụ thuộc kỳ báo cáo
+// 6.5: tóm tắt cả công ty – dashboards/company (1 lượt đọc). Mỗi dự án do người nhập liệu dự án đó cập nhật khi lưu (dashPush ở main.js).
+//      Dự án đang mở tính ngay trong máy; dự án chưa có tóm tắt mới đọc toàn bộ (chỉ lần đầu, tới khi có người lưu).
+function summaryNow() {
+  const P_ = projItems(), late = (E.TUNP() ? 0 : BRIDGE_IDS.reduce((a, id) => a + E.warningsFor(id).filter(w => w.level === 'late').length, 0));
+  return { name: E.S.project.projectName || '', type: E.TUNP() ? 'Hầm' : E.MIXED() ? 'Cầu, hầm, đường' : 'Cầu', overall: +P_.overall.toFixed(2), n: P_.items.length, warn: late };
+}
 async function projSummaries() {
   const out = [];
+  let dash = null;
+  if (E.ONLINE) dash = await E.CLOUD.get('dashboards/company').catch(() => null);
+  const D = dash?.projects || {};
   for (const p of E.regList()) {
+    if (p.status === 'archived') continue;
     try {
+      if (p.id === E.PID) { out.push({ id: p.id, ...summaryNow(), name: E.S.project.projectName || p.name, live: true }); continue; }
+      if (D[p.id] && typeof D[p.id].overall === 'number') { out.push({ id: p.id, ...D[p.id], name: D[p.id].name || p.name || p.id, at: D[p.id].at || dash.at || null }); continue; }
       const st = await loadProjState(p.id);
       if (!st) { out.push({ id: p.id, name: p.name || p.id, err: 'không đọc được dữ liệu' }); continue; }
-      out.push(withState(st, p.id, () => {
-        const P_ = projItems(), late = (E.TUNP() ? 0 : BRIDGE_IDS.reduce((a, id) => a + E.warningsFor(id).filter(w => w.level === 'late').length, 0));
-        return { id: p.id, name: E.S.project.projectName || p.name, type: E.TUNP() ? 'Hầm' : E.MIXED() ? 'Cầu, hầm, đường' : 'Cầu', overall: P_.overall, n: P_.items.length, warn: late };
-      }));
+      out.push(withState(st, p.id, () => ({ id: p.id, ...summaryNow(), name: E.S.project.projectName || p.name })));
     } catch (e) { out.push({ id: p.id, name: p.name || p.id, err: /permission/i.test(e.message) ? 'không có quyền xem' : e.message }); }
   }
   return out;
 }
-export { reportHead, setPeriod, renderReport, snap3D, reportXLSX, multiXLSX, projSummaries };
+export { reportHead, setPeriod, renderReport, snap3D, reportXLSX, multiXLSX, projSummaries, summaryNow };

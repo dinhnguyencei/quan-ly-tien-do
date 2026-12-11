@@ -3079,6 +3079,22 @@ function snapshotOf() {
   return clone(out);
 }
 const entryTxt = e => e?.from != null ? `${fmtDate(e.date)} ${fmtKm(e.from, 0)}–${fmtKm(e.to, 0)} (${Math.abs(e.to - e.from).toFixed(1)} m)${e.lane ? (e.lane === 'T' ? ' làn trái' : ' làn phải') : ''}` : (e?.done ? 'Đã' + (e.date ? ' ' + fmtDate(e.date) : '') + (e.res === 'kd' ? ' – KHÔNG ĐẠT' : '') : 'Chưa') + (e?.note ? ` (${e.note})` : '');
+// 6.5: tóm tắt dự án đang mở vào dashboards/company (Tổng quan phòng thí nghiệm, báo cáo các dự án đọc 1 lượt).
+//      Chỉ người nhập được dự án này mới ghi; gộp nhiều lần lưu trong 15 giây thành 1 lần ghi; không đổi thì không ghi.
+let dashT = null, dashLast = '';
+const canEditAny = () => !isArchived() && (isAdmin() || ['pda', 'nhap'].includes(memRole()) || (ME?.role === 'editor' && (ME.bridges || []).some(k => OWN(k))));
+function dashPush(delay = 15000) {
+  if (!ONLINE || !ME || !canEditAny()) return;
+  clearTimeout(dashT);
+  dashT = setTimeout(async () => {
+    try {
+      const m = report_M || await report_load(), sm = m.summaryNow(), key = JSON.stringify(sm);
+      if (key === dashLast) return;
+      await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...sm, by: (ME.email || '').toLowerCase() } }, last: PID });
+      dashLast = key;
+    } catch (e) { /* không chặn việc nhập liệu – lần lưu sau sẽ thử lại */ }
+  }, delay);
+}
 // gửi phần thay đổi lên máy chủ (chỉ các mục khác so với bản đã nhận gần nhất)
 function syncNow() {
   if (!ONLINE || !READY || !BASE) return;
@@ -3100,7 +3116,7 @@ function syncNow() {
       }
     }
     if (Object.keys(patch).length) {
-      if (canEdit(id)) jobs.push(CLOUD.merge(P.pg(id), patch));
+      if (canEdit(id)) { jobs.push(CLOUD.merge(P.pg(id), patch)); dashPush(); }
       else logs.length = 0;
     }
   }
@@ -3350,7 +3366,7 @@ const syncLast = {};   // 6.2: bản tài liệu mới nhất theo tập (để 
 function startProject() {
   S = { project: defaultProject(), bridges: {}, active: localStorage.getItem('cau-active') || 'GR1', tests: [], weights: { ...DEFAULT_WEIGHTS }, version: APP_VERSION };
   const got = new Set(); let need = 1e9, subscribed = false;
-  const mark = key => { got.add(key); if (!READY && got.size >= need) { READY = true; BASE = snapshotOf(); hideAuth(); bootUI(); } };
+  const mark = key => { got.add(key); if (!READY && got.size >= need) { READY = true; BASE = snapshotOf(); hideAuth(); bootUI(); dashPush(45000); } };
   const err = e => toast('Lỗi đọc dữ liệu: ' + (AUTH_ERR[e.code] || e.message), 6000);
   let initAsked = false;
   unsubs.push(CLOUD.watch(P.proj(), (d, m) => {

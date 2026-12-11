@@ -9,6 +9,10 @@ export function stamp(path, data) {
   if (!data || typeof data !== 'object') return data;
   const seg = path.split('/');
   if (seg.length === 2 && SYNC_COLS.has(seg[0])) return { ...data, _ts: serverTimestamp() };
+  if (path === 'dashboards/company') {   // 6.5: tóm tắt công ty – thời điểm cập nhật của dự án vừa ghi = giờ máy chủ
+    const p = data.last, pr = data.projects || {};
+    return { ...data, at: serverTimestamp(), projects: p && pr[p] ? { ...pr, [p]: { ...pr[p], at: serverTimestamp() } } : pr };
+  }
   if ((seg.length === 2 && STRUCT.has(seg[0])) || (seg.length === 4 && seg[0] === 'projects' && STRUCT.has(seg[2]))) return { ...data, updatedAt: serverTimestamp() };
   return data;
 }

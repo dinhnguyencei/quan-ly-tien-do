@@ -243,3 +243,32 @@ describe('6.4 – dự án lưu trữ chỉ đọc', () => {
   it('dự án hoàn thành (chưa lưu trữ) vẫn nhập được', () => assertSucceeds(setDoc(doc(U('admin1'), 'projects', 'khac', 'progress', 'X1'), pg)));
   it('dự án gốc nhập bình thường khi có registry', () => assertSucceeds(setDoc(doc(U('ed1'), 'progress', 'C1'), pg)));
 });
+
+// ===================== 6.5 – tóm tắt công ty dashboards/company =====================
+describe('6.5 – tóm tắt công ty', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'meta', 'registry'), { projects: { main: {}, qnhn: { status: 'archived' }, khac: {} } });
+    await setDoc(doc(db, 'users', 'pm1'), { email: 'pm1@x.vn', role: 'viewer', bridges: [], projects: [] });
+    await setDoc(doc(db, 'users', 'bgd1'), { email: 'bgd1@x.vn', role: 'bgd', bridges: [] });
+    await setDoc(doc(db, 'projects', 'khac', 'members', 'pm1@x.vn'), { email: 'pm1@x.vn', role: 'pda' });
+    await setDoc(doc(db, 'dashboards', 'company'), { projects: { khac: { name: 'Khác', overall: 10, n: 2, warn: 0, by: 'a@x.vn' } }, last: 'khac' });
+  }));
+  const ts = serverTimestamp();
+  const entry = (by, o = {}) => ({ name: 'X', type: 'Cầu', overall: 42.5, n: 9, warn: 1, by, at: serverTimestamp(), ...o });
+  const W = (db, p, e, extra = {}) => setDoc(doc(db, 'dashboards', 'company'), { projects: { [p]: e }, last: p, at: serverTimestamp(), ...extra }, { merge: true });
+  it('mọi người đã duyệt đọc tóm tắt (1 lượt)', () => assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'dashboards', 'company'))));
+  it('người chưa duyệt không đọc', () => assertFails(getDoc(doc(as('n9', 'la@x.vn'), 'dashboards', 'company'))));
+  it('nhập liệu cập nhật mục dự án mình', () => assertSucceeds(W(U('ed1'), 'main', entry(USERS.ed1.email))));
+  it('phụ trách dự án cập nhật mục dự án mình', () => assertSucceeds(W(as('pm1', 'pm1@x.vn'), 'khac', entry('pm1@x.vn'))));
+  it('Tấn công: phụ trách dự án ghi mục dự án khác', () => assertFails(W(as('pm1', 'pm1@x.vn'), 'main', entry('pm1@x.vn'))));
+  it('Tấn công: khai last một dự án nhưng sửa dự án khác', () => assertFails(setDoc(doc(as('pm1', 'pm1@x.vn'), 'dashboards', 'company'), { projects: { main: entry('pm1@x.vn') }, last: 'khac', at: ts }, { merge: true })));
+  it('Tấn công: xóa mục dự án khác', () => assertFails(setDoc(doc(U('ed1'), 'dashboards', 'company'), { projects: { main: entry(USERS.ed1.email) }, last: 'main', at: ts })));
+  it('Tấn công: mạo danh người ghi', () => assertFails(W(U('ed1'), 'main', entry('sep@x.vn'))));
+  it('Tấn công: giờ tự đặt', () => assertFails(W(U('ed1'), 'main', entry(USERS.ed1.email, { at: new Date(2030, 0, 1) }))));
+  it('Tấn công: thêm trường lạ', () => assertFails(W(U('ed1'), 'main', entry(USERS.ed1.email, { note: 'x' }))));
+  it('Tấn công: Chỉ xem ghi tóm tắt', () => assertFails(W(U('view1'), 'main', entry(USERS.view1.email))));
+  it('Tấn công: Ban giám đốc ghi tóm tắt', () => assertFails(W(as('bgd1', 'bgd1@x.vn'), 'main', entry('bgd1@x.vn'))));
+  it('Tấn công: ghi tóm tắt dự án lưu trữ', () => assertFails(W(U('admin1'), 'qnhn', entry(USERS.admin1.email))));
+  it('Tấn công: tài liệu dashboards khác', () => assertFails(setDoc(doc(U('admin1'), 'dashboards', 'khac'), { x: 1 })));
+});

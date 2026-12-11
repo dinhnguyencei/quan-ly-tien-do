@@ -189,6 +189,26 @@ service cloud.firestore {
       allow create, update: if progWrite('main', bridgeId);
       allow delete: if isAdmin();
     }
+    // 6.5 – tóm tắt cả công ty (1 lượt đọc cho Tổng quan PTN / báo cáo các dự án).
+    //       Mỗi lần ghi chỉ đổi mục của MỘT dự án (= last), người ghi phải nhập được dự án đó, giờ = giờ máy chủ.
+    function dashWrite() {
+      let c = me();
+      let p = D().get('last', '');
+      let old = resource == null ? {} : resource.data.get('projects', {});
+      return writing().hasOnly(['projects', 'last', 'at']) && D().get('at', null) == request.time
+        && p is string && p.size() > 0 && p.size() <= 80 && D().projects is map
+        && D().projects.diff(old).affectedKeys().hasOnly([p])
+        && D().projects[p] is map && D().projects[p].keys().hasOnly(['name', 'type', 'overall', 'n', 'warn', 'by', 'at'])
+        && D().projects[p].get('at', null) == request.time && D().projects[p].get('by', '') == myEmail()
+        && D().projects[p].get('overall', 0) is number && D().projects.size() <= 300
+        && (c.adm || (c.ok && c.role == 'editor' && c.br.size() > 0 && seeC(c, p)) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap']))
+        && !archived(p);
+    }
+    match /dashboards/{d} {
+      allow read: if approved();
+      allow create, update: if d == 'company' && dashWrite();
+      allow delete: if isAdmin();
+    }
     match /meta/{doc} {
       // danh sách dự án đọc được khi vừa đăng nhập (người được phụ trách dự án mời cần biết mình thuộc dự án nào)
       allow read: if approved() || (doc == 'registry' && session());
