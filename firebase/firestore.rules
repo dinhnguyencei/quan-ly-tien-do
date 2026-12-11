@@ -4,12 +4,13 @@ rules_version = '2';
 //  Nguyên tắc: TỪ CHỐI MẶC ĐỊNH. Chỉ đường dẫn khai báo dưới đây mới đọc/ghi được.
 //  - Chỉ đăng nhập Google, email đã xác minh, phiên đăng nhập ≤ 30 ngày.
 //  - Quản trị gốc cố định theo UID (adminUids). Email trong adminEmails chỉ là dự phòng
-//    cho tới khi điền UID – xem docs/quan-tri.md, mục "Khai báo quản trị gốc".
+//    cho tới khi điền UID – xem docs/quan-tri-6.0.md, mục 3.
 //  - Người dùng không tự sửa vai trò / quyền / trạng thái; users/{uid}.active = false → chặn ngay.
-//  - Mọi tài liệu ghi được đều kiểm tra danh sách trường cho phép, kiểu dữ liệu và độ dài.
+//  - Tài liệu ghi được đều kiểm tra danh sách trường cho phép, kiểu dữ liệu và độ dài.
 //  - Nhật ký chỉ thêm mới. Không xóa cứng dữ liệu nghiệp vụ (xóa mềm deleted = true).
 //  - Kỳ đã khóa: locks/{projectId}_{yyyy-mm} – mẫu thí nghiệm và đợt thanh toán của kỳ đó chỉ Quản trị sửa.
-//  Kiểm thử: tests/rules/*.test.mjs (npm run test:rules, chạy trên Firebase Emulator).
+//  Hiệu năng: quyền người dùng tính MỘT lần mỗi yêu cầu trong me() (Firestore giới hạn 1.000 biểu thức / yêu cầu).
+//  Kiểm thử: tests/rules/firestore.rules.test.mjs (npm run test:rules, chạy trên Firebase Emulator trong CI).
 // ============================================================================
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,103 +19,111 @@ service cloud.firestore {
     function adminUids()   { return []; }                                   // điền UID quản trị gốc
     function adminEmails() { return ['lasxd1229xl3qnhn@gmail.com', 'xl3qnhn@gmail.com']; }
 
-    // ---------- Phiên đăng nhập ----------
-    function signedIn()  { return request.auth != null; }
-    function tok()       { return request.auth.token; }
-    function verified()  { return tok().get('email_verified', false) == true; }
-    function google()    { return tok().get('firebase', {}).get('sign_in_provider', '') == 'google.com'; }
-    // phiên quá 30 ngày (2.592.000 giây) → phải đăng nhập lại
-    function fresh()     { return tok().get('auth_time', 0) * 1000 > request.time.toMillis() - 2592000000; }
-    function session()   { return signedIn() && verified() && google() && fresh(); }
-    function myEmail()   { return tok().get('email', '').lower(); }
-
-    // ---------- Hồ sơ, vai trò ----------
-    function uref(u)      { return /databases/$(database)/documents/users/$(u); }
-    function hasProfile() { return exists(uref(request.auth.uid)); }
-    function profile()    { return get(uref(request.auth.uid)).data; }
-    function role()       { return hasProfile() ? profile().get('role', 'none') : 'none'; }
-    function active()     { return hasProfile() && profile().get('active', true) == true; }
-    function isRootAdmin() {
-      return session() && (request.auth.uid in adminUids() || myEmail() in adminEmails());
+    // ---------- Phiên đăng nhập + quyền (tính một lần) ----------
+    function uref(u)  { return /databases/$(database)/documents/users/$(u); }
+    function session() {
+      let t = request.auth == null ? {} : request.auth.token;
+      return request.auth != null && t.get('email_verified', false) == true
+        && t.get('firebase', {}).get('sign_in_provider', '') == 'google.com'
+        // phiên quá 30 ngày (2.592.000 giây) → phải đăng nhập lại
+        && t.get('auth_time', 0) * 1000 > request.time.toMillis() - 2592000000;
     }
-    function isAdmin()    { return isRootAdmin() || (session() && active() && role() == 'admin'); }
-    function approved()   { return isRootAdmin() || (session() && active() && role() in ['admin', 'editor', 'viewer']); }
-    function canEdit(b)   { return isAdmin() || (approved() && role() == 'editor' && b in profile().get('bridges', [])); }
-    function canEditP(p, b) { return isAdmin() || (approved() && role() == 'editor' && (p + ':' + b) in profile().get('bridges', [])); }
-    // dự án được xem: users.projects = danh sách mã dự án ('main' = dự án gốc); thiếu / null = xem tất cả
-    function seeP(p) {
-      return isAdmin() || (approved() && (profile().get('projects', null) == null || p in profile().projects));
+    function myEmail() { return request.auth.token.get('email', '').lower(); }
+    // c.adm: quản trị · c.ok: đã duyệt, đang hoạt động · c.role · c.ptn · c.br (cầu được nhập) · c.prj (dự án được xem, null = tất cả)
+    function me() {
+      let s = session();
+      let has = s && exists(uref(request.auth.uid));
+      let m = has ? get(uref(request.auth.uid)).data : {};
+      let root = s && (request.auth.uid in adminUids() || myEmail() in adminEmails());
+      let act = has && m.get('active', true) == true;
+      let role = has ? m.get('role', 'none') : 'none';
+      let adm = root || (act && role == 'admin');
+      return { 's': s, 'has': has, 'adm': adm, 'root': root, 'act': act, 'role': role,
+               'ok': adm || (act && role in ['editor', 'viewer']),
+               'ptn': has ? m.get('ptn', '') : '', 'br': has ? m.get('bridges', []) : [], 'prj': has ? m.get('projects', null) : null };
     }
+    function seeC(c, p)      { return c.adm || (c.ok && (c.prj == null || p in c.prj)); }
+    function editC(c, b)     { return c.adm || (c.ok && c.role == 'editor' && b in c.br); }
+    function ptnC(c, L)      { return c.adm || (c.ok && c.ptn in L); }
+    function editorC(c)      { return c.adm || (c.ok && c.role == 'editor'); }
+    // gọn cho các luật chỉ cần một phép kiểm tra
+    function isAdmin()       { return me().adm; }
+    function approved()      { return me().ok; }
+    function seeP(p)         { return seeC(me(), p); }
+    function ptnIn(L)        { return ptnC(me(), L); }
 
     // ---------- Kiểm tra dữ liệu ----------
     function D()           { return request.resource.data; }
     function only(L)       { return D().keys().hasOnly(L); }
     function str(v, n)     { return v is string && v.size() <= n; }
     function optStr(k, n)  { return !(k in D()) || D()[k] == null || str(D()[k], n); }
-    function optNum(k)     { return !(k in D()) || D()[k] == null || D()[k] is number; }
     function optBool(k)    { return !(k in D()) || D()[k] is bool; }
     function optList(k, n) { return !(k in D()) || D()[k] == null || (D()[k] is list && D()[k].size() <= n); }
-    function optMap(k)     { return !(k in D()) || D()[k] == null || D()[k] is map; }
-    function changed()     { return D().diff(resource.data).affectedKeys(); }
-    function ROLES()       { return ['pending', 'viewer', 'editor', 'admin']; }
-    function PTNS()        { return ['', 'truong', 'tnv', 'ketoan', 'xem']; }
     function optIn(k, L)   { return !(k in D()) || D()[k] == null || D()[k] in L; }
+    function changed()     { return D().diff(resource.data).affectedKeys(); }
+    function PTNS()        { return ['', 'truong', 'tnv', 'ketoan', 'xem']; }
 
     // ===================== NGƯỜI DÙNG =====================
-    function userKeys() {
-      return ['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'tabs', 'active', 'phone', 'station',
-              'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr'];
-    }
     function validUser() {
-      return only(userKeys()) && str(D().email, 200) && optStr('name', 120) && D().role in ROLES()
-        && optList('bridges', 600) && optList('projects', 100) && optIn('ptn', PTNS()) && optList('tabs', 60)
-        && optBool('active') && optStr('phone', 30) && optStr('station', 40) && optStr('createdAt', 40)
-        && optStr('updatedAt', 40) && optStr('lastSeen', 40) && optStr('invitedBy', 200) && optStr('disabledReason', 300) && optStr('ctr', 80);
+      return only(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'tabs', 'active', 'phone', 'station',
+                   'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr'])
+        && str(D().email, 200) && D().role in ['pending', 'viewer', 'editor', 'admin']
+        && optStr('name', 120) && optList('bridges', 600) && optList('projects', 100) && optIn('ptn', PTNS()) && optList('tabs', 60)
+        && optBool('active') && optStr('phone', 30) && optStr('station', 40) && optStr('createdAt', 40) && optStr('updatedAt', 40)
+        && optStr('lastSeen', 40) && optStr('invitedBy', 200) && optStr('disabledReason', 300) && optStr('ctr', 80);
     }
-    function invRef()      { return /databases/$(database)/documents/invites/$(myEmail()); }
     // nhận đúng quyền theo lời mời (chỉ email đã xác minh qua Google)
     function matchesInvite() {
-      return exists(invRef()) && D().role == get(invRef()).data.role
-        && D().get('bridges', []) == get(invRef()).data.get('bridges', [])
-        && D().get('projects', null) == get(invRef()).data.get('projects', null)
-        && D().get('ptn', '') == get(invRef()).data.get('ptn', '');
+      let ip = /databases/$(database)/documents/invites/$(myEmail());
+      let inv = exists(ip) ? get(ip).data : null;
+      return inv != null && D().role == inv.role
+        && D().get('bridges', []) == inv.get('bridges', []) && D().get('projects', null) == inv.get('projects', null)
+        && D().get('ptn', '') == inv.get('ptn', '');
+    }
+    function userCreate(uid) {
+      let c = me();
+      return c.s && request.auth.uid == uid && validUser() && D().email.lower() == myEmail() && !('active' in D())
+        && ((D().role == 'pending' && D().get('ptn', '') == '' && D().get('bridges', []).size() == 0)
+            || (c.root && D().role == 'admin')                // chỉ quản trị gốc (UID cố định) tự tạo hồ sơ quản trị
+            || matchesInvite());
+    }
+    function userUpdate(uid) {
+      let c = me();
+      let self = c.s && request.auth.uid == uid;
+      return validUser() && (c.adm
+        // người đang chờ duyệt tự nhận quyền theo lời mời
+        || (self && resource.data.role == 'pending' && changed().hasOnly(['role', 'bridges', 'projects', 'ptn', 'updatedAt']) && matchesInvite())
+        // tự cập nhật tên, điện thoại, lần dùng gần nhất – không đụng vai trò / quyền / trạng thái
+        || (self && c.act && changed().hasOnly(['name', 'phone', 'lastSeen', 'updatedAt'])));
     }
     match /users/{uid} {
       allow read: if session() && (request.auth.uid == uid || isAdmin());
-      // tự tạo hồ sơ lần đầu: chờ duyệt, hoặc đúng lời mời; không tự đặt active / quyền PTN ngoài lời mời
-      allow create: if session() && request.auth.uid == uid && validUser()
-                    && D().email.lower() == myEmail() && !('active' in D())
-                    && ((D().role == 'pending' && D().get('ptn', '') == '' && D().get('bridges', []).size() == 0)
-                        || matchesInvite()
-                        || (isRootAdmin() && D().role == 'admin'));      // chỉ quản trị gốc (UID cố định) tự tạo hồ sơ quản trị
-      allow update: if (isAdmin() && validUser())
-                    // người đang chờ duyệt tự nhận quyền theo lời mời
-                    || (session() && request.auth.uid == uid && resource.data.role == 'pending' && validUser()
-                        && changed().hasOnly(['role', 'bridges', 'projects', 'ptn', 'updatedAt']) && matchesInvite())
-                    // tự cập nhật tên, điện thoại, lần dùng gần nhất – không đụng vai trò / quyền / trạng thái
-                    || (session() && request.auth.uid == uid && active() && validUser()
-                        && changed().hasOnly(['name', 'phone', 'lastSeen', 'updatedAt']));
+      allow create: if userCreate(uid);
+      allow update: if userUpdate(uid);
       allow delete: if false;   // vô hiệu hóa bằng active = false
+    }
+    function validInvite(email) {
+      return email == email.lower()
+        && only(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'station', 'phone', 'invitedBy', 'at'])
+        && D().role in ['viewer', 'editor', 'admin'] && optStr('name', 120) && optList('bridges', 600) && optList('projects', 100)
+        && optIn('ptn', PTNS()) && optStr('station', 40) && optStr('phone', 30) && optStr('invitedBy', 200) && optStr('at', 40) && optStr('email', 200);
     }
     match /invites/{email} {
       allow read: if isAdmin() || (session() && email == myEmail());
-      allow create, update: if isAdmin() && email == email.lower()
-                    && only(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'station', 'phone', 'invitedBy', 'at'])
-                    && D().role in ['viewer', 'editor', 'admin'] && optStr('name', 120) && optList('bridges', 600)
-                    && optList('projects', 100) && optIn('ptn', PTNS()) && optStr('station', 40) && optStr('phone', 30)
-                    && optStr('invitedBy', 200) && optStr('at', 40) && optStr('email', 200);
+      allow create, update: if isAdmin() && validInvite(email);
       allow delete: if isAdmin();
     }
 
     // ===================== TIẾN ĐỘ (đường dẫn hiện tại; chuyển cấu trúc ở 6.1) =====================
-    function progKinds() {
-      return ['prog', 'cast', 'sa', 'pda', 'km', 'wp', 'ctb', 'btmd', 'exc', 'shot', 'hco', 'k90', 'k95', 'k98', 'cpdd', 'btn', 'tests', 'updatedAt'];
+    function validProgress() {
+      return only(['prog', 'cast', 'sa', 'pda', 'km', 'wp', 'ctb', 'btmd', 'exc', 'shot', 'hco', 'k90', 'k95', 'k98', 'cpdd', 'btn', 'tests', 'updatedAt']);
     }
-    function validProgress() { return only(progKinds()); }
-    function validBridge()   { return only(['config', 'updatedAt']) && D().config is map; }
+    function validBridge()    { return only(['config', 'updatedAt']) && D().config is map; }
+    function progWrite(p, b)  { let c = me(); return editC(c, b) && seeC(c, p) && validProgress(); }
+    function progWriteP(p, b) { let c = me(); return editC(c, p + ':' + b) && seeC(c, p) && validProgress(); }
     match /project/{doc} {
       allow read: if seeP('main');
-      allow write: if isAdmin() && D().size() <= 200;
+      allow write: if isAdmin() && (request.method == 'delete' || D().size() <= 200);
     }
     match /bridges/{bridgeId} {
       allow read: if seeP('main');
@@ -123,7 +132,7 @@ service cloud.firestore {
     }
     match /progress/{bridgeId} {
       allow read: if seeP('main');
-      allow create, update: if canEdit(bridgeId) && seeP('main') && validProgress();
+      allow create, update: if progWrite('main', bridgeId);
       allow delete: if isAdmin();
     }
     match /meta/{doc} {
@@ -140,16 +149,16 @@ service cloud.firestore {
       }
       match /progress/{b} {
         allow read: if seeP(p);
-        allow create, update: if canEditP(p, b) && seeP(p) && validProgress();
+        allow create, update: if progWriteP(p, b);
         allow delete: if isAdmin();
       }
       match /logs/{id} {
         allow read: if seeP(p);
-        allow create: if validLog() && (isAdmin() || (approved() && role() == 'editor'));
+        allow create: if validLog() && editorC(me());
         allow update, delete: if false;
       }
     }
-    // nhật ký tiến độ: chỉ thêm mới, đúng người ghi, không sửa / xóa
+    // nhật ký tiến độ: chỉ thêm mới, đúng người ghi, thời gian máy chủ
     function validLog() {
       return session() && only(['bridge', 'kind', 'code', 'before', 'after', 'uid', 'email', 'name', 't'])
         && D().uid == request.auth.uid && D().t == request.time
@@ -159,22 +168,32 @@ service cloud.firestore {
     }
     match /logs/{id} {
       allow read: if seeP('main');
-      allow create: if validLog() && (isAdmin() || (approved() && role() == 'editor'));
+      allow create: if validLog() && editorC(me());
       allow update, delete: if false;
     }
 
     // ===================== PHÒNG THÍ NGHIỆM =====================
-    function ptn()        { return hasProfile() ? profile().get('ptn', '') : ''; }
-    function ptnIn(L)     { return isAdmin() || (approved() && ptn() in L); }
-    function anyPtn()     { return ptnIn(['truong', 'tnv', 'ketoan', 'xem']); }
     function notIssued(d) { return d.get('status', '') != 'issued' && d.get('deleted', false) == false; }
-    // tài liệu nghiệp vụ: giới hạn số trường, có id dạng chuỗi nếu khai báo, cờ xóa mềm là bool
+    // tài liệu nghiệp vụ: giới hạn số trường, cờ xóa mềm là bool, id / projectId là chuỗi
     function sane(n)      { return D().size() <= n && optBool('deleted') && optStr('id', 120) && optStr('projectId', 80); }
-    // kỳ đã khóa
-    function lockRef(p, ym) { return /databases/$(database)/documents/locks/$(p + '_' + ym); }
+    // kỳ đã khóa: tài liệu locks/{projectId}_{yyyy-mm} tồn tại
     function lockedBy(d, dateKey) {
-      return d.get('projectId', '') is string && d.get(dateKey, '') is string && d.get(dateKey, '').size() >= 7
-        && exists(lockRef(d.get('projectId', ''), d.get(dateKey, '')[0:7]));
+      let p = d.get('projectId', '');
+      let dt = d.get(dateKey, '');
+      return p is string && dt is string && dt.size() >= 7 && exists(/databases/$(database)/documents/locks/$(p + '_' + dt[0:7]));
+    }
+    function sampleCreate() {
+      let c = me();
+      return sane(80) && !lockedBy(D(), 'ngayLay') && (ptnC(c, ['truong']) || (ptnC(c, ['tnv']) && notIssued(D())));
+    }
+    function sampleUpdate() {
+      let c = me();
+      return sane(80) && (c.adm || (!lockedBy(resource.data, 'ngayLay') && !lockedBy(D(), 'ngayLay')
+        && (ptnC(c, ['truong']) || (ptnC(c, ['tnv']) && notIssued(resource.data) && notIssued(D())))));
+    }
+    function payWrite(isUpdate) {
+      let c = me();
+      return ptnC(c, ['ketoan']) && sane(60) && (c.adm || ((!isUpdate || !lockedBy(resource.data, 'ngayDeNghi')) && !lockedBy(D(), 'ngayDeNghi')));
     }
 
     match /ptnInfo/{doc} { allow read: if approved(); allow write: if isAdmin() && D().size() <= 80; }
@@ -196,25 +215,23 @@ service cloud.firestore {
     match /calibrations/{id}       { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
     match /equipmentTransfers/{id} { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(30); allow delete: if ptnIn(['truong']); }
     match /testCatalog/{id}        { allow read: if approved(); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
-    match /tasks/{id}              { allow read: if anyPtn(); allow create, update: if ptnIn(['truong', 'tnv']) && sane(30); allow delete: if false; }
+    match /tasks/{id}              { allow read: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']); allow create, update: if ptnIn(['truong', 'tnv']) && sane(30); allow delete: if false; }
     // Sổ nhận mẫu: TNV không phát hành, không sửa phiếu đã phát hành; kỳ đã khóa chỉ Quản trị sửa
     match /samples/{id} {
-      allow read: if anyPtn();
-      allow create: if sane(80) && !lockedBy(D(), 'ngayLay')
-                    && (ptnIn(['truong']) || (ptnIn(['tnv']) && notIssued(D())));
-      allow update: if sane(80) && (isAdmin() || (!lockedBy(resource.data, 'ngayLay') && !lockedBy(D(), 'ngayLay')
-                    && (ptnIn(['truong']) || (ptnIn(['tnv']) && notIssued(resource.data) && notIssued(D())))));
+      allow read: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']);
+      allow create: if sampleCreate();
+      allow update: if sampleUpdate();
       allow delete: if false;
     }
     // Nghiệm thu – thanh toán, đơn giá: chỉ Kế toán (và Quản trị) ghi; Trưởng PTN xem
     match /payments/{id} {
       allow read: if ptnIn(['ketoan', 'truong']);
-      allow create: if ptnIn(['ketoan']) && sane(60) && !lockedBy(D(), 'ngayDeNghi');
-      allow update: if ptnIn(['ketoan']) && sane(60) && (isAdmin() || (!lockedBy(resource.data, 'ngayDeNghi') && !lockedBy(D(), 'ngayDeNghi')));
+      allow create: if payWrite(false);
+      allow update: if payWrite(true);
       allow delete: if false;
     }
     match /prices/{pid}  { allow read: if ptnIn(['ketoan', 'truong']); allow write: if ptnIn(['ketoan']) && D().size() <= 10; }
-    // Khóa kỳ: chỉ Quản trị, bắt buộc lý do; mở khóa = xóa tài liệu (ghi nhật ký auditLogs ở giao diện)
+    // Khóa kỳ: chỉ Quản trị, bắt buộc lý do; mở khóa = xóa tài liệu (giao diện ghi auditLogs)
     match /locks/{key} {
       allow read: if approved();
       allow create, update: if isAdmin() && only(['projectId', 'month', 'reason', 'by', 'at'])
@@ -224,7 +241,7 @@ service cloud.firestore {
     // Nhật ký hệ thống: chỉ thêm, đúng người ghi; chỉ Quản trị đọc
     match /auditLogs/{id} {
       allow read: if isAdmin();
-      allow create: if (anyPtn() || isAdmin()) && D().uid == request.auth.uid && D().t == request.time
+      allow create: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']) && D().uid == request.auth.uid && D().t == request.time
                     && only(['uid', 'email', 'name', 'col', 'docId', 'before', 'after', 't', 'reason'])
                     && str(D().get('before', ''), 5000) && str(D().get('after', ''), 5000) && str(D().get('col', ''), 60);
       allow update, delete: if false;
