@@ -9,6 +9,7 @@ import { paymentsData, paymentsEnsure } from './payments.js';
 import { collectTasks } from './tasks.js';
 import { reportPrint, reportWord, reportXlsx } from './ptnreport.js';
 import { catalogSummary } from './catalog.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const H = { info: null, loaded: false, loading: false, rm: '', rp: '' };
 const LS = 'ptn-db';
@@ -47,6 +48,25 @@ const SRC_N = { sieuam: 'Cọc cần siêu âm', pda: 'Cọc cần thí nghiệm
 const ring = (p, sz = 64, sw = 7) => { const r = (sz - sw) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, p || 0)); return `<svg class="ph-ring" width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="${v.toFixed(1)}%"><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" fill="none" stroke="var(--ring-bg,#e2e8f0)" stroke-width="${sw}"/><circle cx="${sz / 2}" cy="${sz / 2}" r="${r}" fill="none" stroke="var(--brand,#2E3192)" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${sz / 2} ${sz / 2})"/><text x="50%" y="50%" dy=".35em" text-anchor="middle" class="ph-ring-t">${v < 10 ? v.toFixed(1) : Math.round(v)}%</text></svg>`; };
 const tile = (lab, v, sub, go = '', cls = '') => `<div class="ph-tile ${cls}" ${go ? `data-act="phGo" data-k="${go}"` : ''}><span>${lab}</span><b>${v}</b><small>${sub}</small></div>`;
 // v5.40: tổng quan phòng thí nghiệm – dự án đang thực hiện (% từng dự án), nhân sự và bố trí theo dự án, cảnh báo, thiết bị, công bố năng lực
+// sửa thông tin PTN (khôi phục 6.0 – bị mất khi tái cấu trúc 5.40)
+function editInfo() {
+  const i = JSON.parse(JSON.stringify(ptnInfo())), dlg = C.$('#dlgHelp');
+  i.tram ||= [];
+  const f = (k, l, t = 'text') => `<label>${l}<input type="${t}" data-pi="${k}" value="${esc(i[k] || '')}"></label>`;
+  setHTML(dlg, `<div class="dlg-h"><h3>Thông tin phòng thí nghiệm</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev ps-prof">
+    <div class="row3">${f('ma', 'Mã số LAS-XD')}${f('ten', 'Tên phòng thí nghiệm')}${f('congTy', 'Công ty chủ quản')}${f('diaChi', 'Địa chỉ PTN chính')}${f('soQD', 'Số quyết định công nhận')}${f('coQuan', 'Cơ quan cấp')}${f('ngayQD', 'Ngày quyết định', 'date')}${f('ngayHetHan', 'Hiệu lực đến', 'date')}${f('truongPTN', 'Trưởng phòng thí nghiệm')}${f('dienThoai', 'Điện thoại')}${f('email', 'Email')}</div>
+    <h4>Trạm thí nghiệm hiện trường</h4><table class="grid compact"><thead><tr><th>Trạm</th><th>Địa chỉ</th><th>Phụ trách</th></tr></thead><tbody>${i.tram.map((t, k) => `<tr><td><input data-tt="${k}" data-f="ten" value="${esc(t.ten)}"></td><td><input data-tt="${k}" data-f="diaChi" value="${esc(t.diaChi)}"></td><td><input data-tt="${k}" data-f="phuTrach" value="${esc(t.phuTrach)}"></td></tr>`).join('')}</tbody></table>
+    <p class="tiny muted">Tên trạm dùng để đặt vị trí thiết bị – đổi tên trạm thì thiết bị đang ở trạm cũ vẫn giữ tên cũ.</p>
+    <div class="btns"><button class="btn ok" id="piSave">Lưu</button></div></div>`);
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  C.$('#piSave').onclick = async () => {
+    dlg.querySelectorAll('[data-pi]').forEach(x => i[x.dataset.pi] = x.value.trim());
+    dlg.querySelectorAll('[data-tt]').forEach(x => i.tram[+x.dataset.tt][x.dataset.f] = x.value.trim());
+    if (!i.ma) { C.toast('Nhập mã số LAS-XD.'); return; }
+    try { await saveInfo(i); C.toast('Đã lưu thông tin PTN'); dlg.close(); C.rerender('ptnhome'); C.badge(); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
+  };
+  dlg.showModal();
+}
 export function renderPtnHome() {
   const host = C.$('#tab-ptnhome'); if (!host) return;
   load();
@@ -55,7 +75,7 @@ export function renderPtnHome() {
   const head = `<div class="ph-strip"><div><b>${esc(i.ten)}</b> <span class="muted">· ${esc(i.ma)} · ${esc(i.congTy)}</span></div>
     <div class="ph-strip-r">${exp == null ? '' : `<span class="ps-b ps-${exp < 0 ? 'exp' : exp <= 180 ? 'soon' : 'ok'}">Công nhận ${exp < 0 ? 'đã hết hạn' : 'đến ' + C.fmtDate(i.ngayHetHan)}</span>`}
     ${C.isAdmin() || !C.ONLINE() ? '<button class="btn xs ghost" data-act="phEdit">Sửa thông tin phòng thí nghiệm</button>' : ''}</div></div>`;
-  if (role === 'none') { host.innerHTML = head + '<div class="card"><p class="muted">Bạn chưa được cấp vai trò trong phòng thí nghiệm. Liên hệ quản trị để được cấp (Quản trị → Người dùng và phân quyền).</p></div>'; return; }
+  if (role === 'none') { setHTML(host, head + '<div class="card"><p class="muted">Bạn chưa được cấp vai trò trong phòng thí nghiệm. Liên hệ quản trị để được cấp (Quản trị → Người dùng và phân quyền).</p></div>'); return; }
   if (!H.proj && !H.projBusy && C.projSummaries) { H.projBusy = true; C.projSummaries().then(L => { H.proj = L; }).catch(e => { H.proj = [{ id: '', name: 'Không đọc được', err: e.message }]; }).finally(() => { H.projBusy = false; C.rerender('ptnhome'); }); }
   const P = (H.proj || []).filter(p => !p.err), reg = C.regList();
   const SD = can('staff.r') ? staffData() : null, staff = SD ? SD.list.filter(s => s.trangThai !== 'left') : [];
@@ -92,9 +112,9 @@ export function renderPtnHome() {
   const warn = can('tasks.r') ? card('Cảnh báo cần xử lý', 'tasks', `<div class="ph-chips">${Object.keys(SRC_N).map(k => `<span>${SRC_N[k]}: <b>${T.filter(x => x.src === k).length}</b></span>`).join('')}</div>
       <ul class="ph-list">${T.slice(0, 6).map(x => `<li class="ph-w ph-w-${x.level}"><span>${esc(x.title)}</span><span class="small muted">${esc(x.projN)}${x.days != null ? ' · ' + (x.days < 0 ? 'quá hạn ' + -x.days + ' ngày' : 'còn ' + x.days + ' ngày') : ''}</span></li>`).join('') || '<li class="muted">Không có cảnh báo đang mở.</li>'}</ul>`) : '';
   const eq = EQ ? card('Thiết bị', 'equip', `<div class="kpis">${kpi(EQ.length, 'đang quản lý', '', 'equip')}${kpi(eqOver, 'quá hạn / chưa hiệu chuẩn', eqOver ? 'bad' : '', 'equip')}${kpi(eqSoon, 'sắp đến hạn', eqSoon ? 'warn' : '', 'equip')}${kpi(EQ.filter(e => /hỏng/i.test(e.tinhTrang || '')).length, 'đang hỏng', '', 'equip')}</div>`) : '';
-  host.innerHTML = head + tiles + `<div class="ph-grid2">${card(`Dự án đang thực hiện (${H.proj ? P.length : '…'})`, 'summary', projCards + (H.proj ? '<div class="btns"><button class="btn xs ghost" data-act="phProjReload">Cập nhật số liệu</button></div>' : ''), 'ph-wide')}
+  setHTML(host, head + tiles + `<div class="ph-grid2">${card(`Dự án đang thực hiện (${H.proj ? P.length : '…'})`, 'summary', projCards + (H.proj ? '<div class="btns"><button class="btn xs ghost" data-act="phProjReload">Cập nhật số liệu</button></div>' : ''), 'ph-wide')}
     ${SD ? card(`Bố trí nhân sự theo dự án (${staff.length} người)`, 'staff', SD.loaded ? alloc : '<p class="muted">Đang tải…</p>', 'ph-wide') : ''}
-    ${warn}${eq}</div>`;
+    ${warn}${eq}</div>`);
 }
 // báo cáo tháng phòng thí nghiệm – chuyển sang mục Báo cáo (v5.39)
 export function ptnRepCardHTML() {

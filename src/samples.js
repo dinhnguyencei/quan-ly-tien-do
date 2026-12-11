@@ -8,6 +8,7 @@ import { can } from './perms.ts';
 import qrcode from 'qrcode-generator';
 import { staffData, certStatus, staffEnsure } from './staff.js';
 import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const SM = { list: [], loaded: false, loading: false, q: '', proj: null, grp: '', st: '', unsub: null };
 const LS = 'ptn-db';
@@ -63,16 +64,16 @@ const canEd = () => can('smp.w');
 const badge = st => `<span class="ps-b ps-${ST_SM[st]?.[0] || 'unk'}">${ST_SM[st]?.[1] || st}</span>`;
 export function renderSamples() {
   const host = C.$('#tab-samples'); if (!host) return;
-  if (!can('smp.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Sổ nhận mẫu.</p></div>'; return; }
+  if (!can('smp.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Sổ nhận mẫu.</p></div>'); return; }
   load(); staffEnsure(); equipEnsure();
-  if (!SM.loaded) { host.innerHTML = `<div class="card"><p class="muted">${SM.err ? 'Không đọc được dữ liệu: ' + esc(SM.err) : 'Đang tải sổ nhận mẫu…'}</p></div>`; return; }
+  if (!SM.loaded) { setHTML(host, `<div class="card"><p class="muted">${SM.err ? 'Không đọc được dữ liệu: ' + esc(SM.err) : 'Đang tải sổ nhận mẫu…'}</p></div>`); return; }
   if (SM.proj == null) SM.proj = C.PID();
   const L = SM.list.filter(s => !s.deleted && (!SM.proj || s.projectId === SM.proj) && (!SM.grp || s.id.split('-')[1] === SM.grp) && (!SM.st || s.status === SM.st || (SM.st === 'late' && pending(s).some(([, d]) => d < today())) || (SM.st === 'kd' && s.ketLuan === 'kd'))
     && (!SM.q || `${s.id} ${s.maCK} ${s.viTri} ${s.loaiMau} ${(s.chiTieu || []).map(i => catOf(i)?.chiTieu || '').join(' ')}`.toLowerCase().includes(SM.q.toLowerCase())))
     .sort((a, b) => (b.ngayLay || '').localeCompare(a.ngayLay || '') || b.id.localeCompare(a.id));
   const P = SM.list.filter(s => !s.deleted && (!SM.proj || s.projectId === SM.proj));
   const late = P.filter(s => pending(s).some(([, d]) => d < today())).length;
-  host.innerHTML = `
+  setHTML(host, `
   <div class="kpis">
     <div class="kpi"><b>${P.length}</b><span>mẫu trong sổ</span></div>
     ${Object.entries(ST_SM).map(([k, v]) => `<div class="kpi" data-act="smSt" data-k="${k}" style="cursor:pointer"><b>${P.filter(s => s.status === k).length}</b><span>${v[1]}</span></div>`).join('')}
@@ -93,7 +94,7 @@ export function renderSamples() {
     <td class="small">${(s.chiTieu || []).map(i => esc(catOf(i)?.chiTieu || '#' + i)).join('; ')}</td><td class="nowrap">${C.fmtDate(s.ngayLay)}</td>
     <td class="small nowrap">${planOf(s).map(([a, d]) => { const done = !pd.some(x => x[0] === a), late = !done && d < today(); return `<span class="sm-age ${done ? 'ok' : late ? 'late' : d === today() ? 'due' : ''}" title="${a === '_' ? 'Thí nghiệm' : 'Tuổi ' + a + ' ngày'}: ${C.fmtDate(d)}">${a === '_' ? 'TN' : a + 'd'}</span>`; }).join(' ')}</td>
     <td class="small">${esc(staffData().list.find(x => x.id === s.tnv)?.hoTen || s.tnv || '')}</td><td>${badge(s.status)}</td><td>${s.ketLuan === 'dat' ? '<span class="ps-b ps-ok">Đạt</span>' : s.ketLuan === 'kd' ? '<span class="ps-b ps-exp">Không đạt</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="muted center">Chưa có mẫu – bấm "＋ Nhận mẫu" hoặc "🧱 Tạo từ lịch đổ bê tông".</td></tr>'}</tbody></table></div>
-  <p class="tiny muted">Lịch thử: ô xanh đã có kết quả, đỏ quá hạn, cam hôm nay. Chỉ chọn được TNV có chứng chỉ còn hạn đang ở dự án và thiết bị còn hạn hiệu chuẩn đang ở dự án (hoặc PTN chính).</p>`;
+  <p class="tiny muted">Lịch thử: ô xanh đã có kết quả, đỏ quá hạn, cam hôm nay. Chỉ chọn được TNV có chứng chỉ còn hạn đang ở dự án và thiết bị còn hạn hiệu chuẩn đang ở dự án (hoặc PTN chính).</p>`);
 }
 
 // ---------------------------------------------------------------- phiếu nhận mẫu / nhập kết quả
@@ -110,7 +111,7 @@ function openSample(id, preset = null) {
   const draw = () => {
     const el = eligible(s.projectId), comps = C.compsOf(s.hangMuc), items = C.itemsOf(s.projectId);
     const cats = [...new Map([...catCurrent(), ...(s.chiTieu || []).map(catOf).filter(Boolean)].map(c => [c.id, c])).values()].sort((a, b) => +a.id - +b.id), compress = (s.chiTieu || []).some(i => isCompress(catOf(i)));
-    dlg.innerHTML = `<div class="dlg-h"><h3>🧪 ${isNew ? 'Nhận mẫu mới' : esc(s.id)}</h3><button class="btn ghost sm" data-close>✕</button></div>
+    setHTML(dlg, `<div class="dlg-h"><h3>🧪 ${isNew ? 'Nhận mẫu mới' : esc(s.id)}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       <div class="row3">
         <label>Dự án<select id="smP" ${isNew ? '' : 'disabled'}>${C.regList().map(p => `<option value="${esc(p.id)}" ${s.projectId === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</select></label>
@@ -132,7 +133,7 @@ function openSample(id, preset = null) {
       <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${k === 'issued' && !can('smp.issue') && s.status !== 'issued' ? 'disabled' : ''}>${v[1]}${k === 'issued' && !can('smp.issue') ? ' (Trưởng PTN)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
       <label class="full">Biện pháp xử lý (khi không đạt)<input id="smX" value="${esc(s.xuLy || '')}" placeholder="VD: khoan lõi kiểm tra, siêu âm bổ sung…"></label>`}
       <div class="btns">${ed ? `<button class="btn ok" id="smSave">💾 ${isNew ? 'Lưu – cấp mã mẫu' : 'Lưu'}</button>` : ''}${isNew ? '' : `<button class="btn ghost" data-act="smPrint" data-id="${esc(s.id)}">🖨 Phiếu kết quả</button>${ed && can('smp.issue') ? `<button class="btn ghost danger" id="smDel">🗑 Xóa (vào thùng rác)</button>` : ''}`}</div>
-    </div>`;
+    </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const read = () => {
       s.projectId = C.$('#smP').value; s.hangMuc = C.$('#smH').value; s.maCK = C.$('#smC').value.trim(); s.viTri = C.$('#smV').value.trim(); s.loaiMau = C.$('#smL').value.trim(); s.ngayLay = C.$('#smD').value;

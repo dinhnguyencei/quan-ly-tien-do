@@ -5,6 +5,7 @@ import { BRIDGE_IDS, pileNames, CAT_NAME, DEFAULT_IDS, defaultProject, defaultBr
 import { tunnelState, itemsOf } from './tunnel.js';
 import { CTR } from './route.js';
 import { download, toXLSX, loadState } from './io.js';
+import { setHTML, insertHTML } from './ui/html';
 let E = null;
 export function init(env) { E = env; }
 // ================================================================ BÁO CÁO
@@ -131,7 +132,7 @@ function renderReport0() {
       late = allW.filter(w => w.level === 'late');
     const projPct = rows.reduce((a, r) => a + r.s.project, 0) / rows.length;
     const cellQ = (o, c) => `${E.cellP(o.done, o.total, c)}${o.period ? `<div class="tiny inper">+${o.period} trong kỳ</div>` : ''}`;
-    E.$('#rpBody').innerHTML = bar_ + `<div id="report" class="report">
+    setHTML(E.$('#rpBody'), bar_ + `<div id="report" class="report">
      ${reportHead(`BÁO CÁO TIẾN ĐỘ${E.PTX()} ${E.NB()} CẦU${E.S.project.shortName ? ' – ' + E.esc(E.S.project.shortName.toUpperCase()) : ''}`, E.esc(E.S.project.projectName))}
      <div class="rp-kpis"><div><b>${projPct.toFixed(1)}%</b><span>hoàn thành TB ${E.NB()} cầu</span></div><div><b>${sumQ('pile').done}/${sumQ('pile').total}</b><span>cọc khoan nhồi</span></div><div><b>${sumQ('girder').done}/${sumQ('girder').total}</b><span>dầm đã lắp</span></div>
        <div><b>${TT.sec.done}/${TT.sec.total}</b><span>mặt cắt siêu âm</span></div><div><b>${TT.pda.done}/${TT.pda.total}</b><span>cọc PDA</span></div><div class="${late.length ? 'bad' : 'good'}"><b>${late.length}</b><span>cảnh báo quá hạn</span></div></div>
@@ -149,7 +150,7 @@ function renderReport0() {
      <h3>3. Cảnh báo chậm (${allW.length}: quá hạn ${late.length}, sắp đến hạn ${allW.length - late.length})</h3>
      ${E.warnListHTML(allW, true)}
      <p class="small muted">Quy tắc cảnh báo: siêu âm ${E.CHECK_RULES.saDays} ngày sau khi hoàn thiện cọc cuối của mố/trụ; PDA ${E.CHECK_RULES.pdaDays} ngày tính từ cọc đầu tiên của mố/trụ chỉ định (cọc PDA mặc định là cọc thi công đầu tiên); khoan mùn phải theo kịp tỷ lệ cọc đã thi công.</p>
-     ${sign}</div>`;
+     ${sign}</div>`);
     return;
   }
   const id = E.S.active,
@@ -188,7 +189,7 @@ function renderReport0() {
     const d = n.filter(p => doneAt(BR.sa?.[p], E.D)).length;
     return [d, n.length];
   };
-  E.$('#rpBody').innerHTML = bar_ + `<div id="report" class="report">
+  setHTML(E.$('#rpBody'), bar_ + `<div id="report" class="report">
    ${reportHead('BÁO CÁO TIẾN ĐỘ' + E.PTX() + ' – ' + E.esc(E.CF.name.toUpperCase()), E.esc(E.S.project.projectName) + ' · Lý trình ' + E.esc(E.CF.km))}
    <div class="rp-kpis"><div><b>${s.project.toFixed(1)}%</b><span>hoàn thành cầu</span></div><div><b>${Q.pile.done}/${Q.pile.total}</b><span>cọc khoan nhồi</span></div><div><b>${Q.girder.done}/${Q.girder.total}</b><span>dầm đã lắp${Q.yard ? ` · ${Q.yard} tại bãi` : ''}</span></div>
      <div><b>${q.sec.done}/${q.sec.total}</b><span>mặt cắt siêu âm</span></div><div><b>${q.pda.done}/${q.pda.total}</b><span>cọc PDA</span></div><div class="${late ? 'bad' : 'good'}"><b>${late}</b><span>cảnh báo quá hạn</span></div></div>
@@ -214,7 +215,7 @@ function renderReport0() {
    <h3>6. Cấu kiện thi công trong kỳ (${inPeriod.length})</h3>
    ${inPeriod.length ? `<table class="grid compact small"><thead><tr><th>Ngày</th><th>Mã</th><th>Công việc</th><th>Ngày</th><th>Mã</th><th>Công việc</th></tr></thead><tbody>
      ${two(inPeriod.map(r => `<td>${fmtDate(r.date)}</td><td>${r.c.code}</td><td>${r.what} ${E.esc(CAT_NAME[r.c.cat].toLowerCase())}</td>`))}</tbody></table>` : '<p class="muted">Không có cấu kiện thi công trong kỳ.</p>'}
-   ${sign}</div>`;
+   ${sign}</div>`);
 }
 
 // ================================================================ CÀI ĐẶT
@@ -368,7 +369,7 @@ function reportExtras() {
   if (!html) return;
   const box = document.createElement('div');
   box.className = 'rp-extra';
-  box.innerHTML = html;
+  setHTML(box, html);
   const sign = rp.querySelector('.sign');
   if (sign) rp.insertBefore(box, sign);else rp.appendChild(box);
 }
@@ -587,7 +588,7 @@ function renderMultiReport(bar_) {
   }
   const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err),
     sg = (E.S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  E.$('#rpBody').innerHTML = bar_ + `<div class="no-print mp-sel">${E.MP.busy ? 'Đang tải dữ liệu các dự án…' : (E.MP.data || []).map(x => `<label class="chk"><input type="checkbox" data-mpsel="${E.esc(x.id)}" ${E.MP.sel?.has(x.id) ? 'checked' : ''} ${x.err ? 'disabled' : ''}> ${E.esc(x.name)}${x.err ? ` <span class="late small">(${E.esc(x.err)})</span>` : ''}</label>`).join('') + ' <button class="btn xs ghost" data-act="mpReload">↻ Tải lại</button>'}</div>
+  setHTML(E.$('#rpBody'), bar_ + `<div class="no-print mp-sel">${E.MP.busy ? 'Đang tải dữ liệu các dự án…' : (E.MP.data || []).map(x => `<label class="chk"><input type="checkbox" data-mpsel="${E.esc(x.id)}" ${E.MP.sel?.has(x.id) ? 'checked' : ''} ${x.err ? 'disabled' : ''}> ${E.esc(x.name)}${x.err ? ` <span class="late small">(${E.esc(x.err)})</span>` : ''}</label>`).join('') + ' <button class="btn xs ghost" data-act="mpReload">↻ Tải lại</button>'}</div>
     <div id="report" class="report">${reportHead('BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN', `${L.length} dự án · đến ngày ${fmtDate(E.D)} · kỳ ${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}`)}
     ${L.length ? `<h3>1. Tổng hợp</h3><table class="grid compact rpt"><thead><tr><th>#</th><th>Dự án</th><th>Loại</th><th>Số hạng mục</th><th>% hoàn thành</th><th>Tăng trong kỳ</th><th>Cảnh báo quá hạn</th></tr></thead><tbody>
       ${L.map((x, i) => `<tr><td>${i + 1}</td><td><b>${E.esc(x.name)}</b></td><td>${x.type}</td><td class="c">${x.items.length}</td><td class="rbar">${E.bar(x.overall)}<b>${x.overall.toFixed(1)}%</b></td><td class="c">${x.delta > 0.05 ? '+' + x.delta.toFixed(1) + '%' : '–'}</td><td class="c ${x.warn ? 'late' : ''}">${x.warn}</td></tr>`).join('')}</tbody></table>
@@ -601,7 +602,7 @@ function renderMultiReport(bar_) {
     tunnel: 'Hầm',
     road: 'Đường'
   }[i.kind]}</td><td class="rbar">${E.bar(i.pct)}<b>${i.pct.toFixed(1)}%</b></td></tr>`).join('')}</tbody></table>`).join('')}` : E.MP.busy ? '' : '<p class="muted">Chọn ít nhất 1 dự án.</p>'}
-    ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
+    ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`);
 }
 function multiXLSX() {
   const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err);

@@ -1,0 +1,32 @@
+# 6.0 – Triển khai Cloudflare Pages
+#  - nhánh beta → /beta (build --mode staging) tự động sau khi CI đạt
+#  - nhánh main → bản chính: chỉ chạy tay (workflow_dispatch) sau khi Quản trị duyệt (Điểm dừng 3)
+# Secrets: CLOUDFLARE_API_TOKEN (quyền Pages: Edit), CLOUDFLARE_ACCOUNT_ID
+name: Triển khai
+on:
+  push: { branches: [beta] }
+  workflow_dispatch:
+    inputs:
+      target: { description: 'beta hoặc main', required: true, default: 'beta' }
+permissions: { contents: read }
+concurrency: { group: deploy-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ (github.event.inputs.target == 'main') && 'production' || 'beta' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint && npx tsc --noEmit -p .
+      - name: Build
+        run: |
+          if [ "${{ github.event.inputs.target }}" = "main" ]; then npm run build; else npm run build:beta; fi
+      - name: Đưa lên Cloudflare Pages
+        run: |
+          BR=$([ "${{ github.event.inputs.target }}" = "main" ] && echo main || echo beta)
+          npx wrangler@3 pages deploy dist --project-name quan-ly-tien-do --branch "$BR" --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

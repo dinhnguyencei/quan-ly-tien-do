@@ -9,6 +9,7 @@ import { routeXY, routeSamples, ROUTE_CH0, ROUTE_CH1, UNDERPASSES, INTERCHANGES,
 
 // màu các lớp kết cấu đường (dưới → trên)
 import { RCOL, STATE_COL } from './viz-consts.js';
+import { setHTML, insertHTML } from './ui/html';
 export { RCOL, STATE_COL };
 // mặt cắt minh họa (m): y = 0 là mặt đất tự nhiên; mái taluy 1:1,5
 const SEC = {
@@ -103,7 +104,7 @@ export class RouteViewer extends TunnelViewer {
   // ---- la bàn & thước tỷ lệ
   _overlay() {
     const host = this.dom.parentElement; if (!host) return;
-    if (!this.ov || !this.ov.isConnected) { this.ov = document.createElement('div'); this.ov.className = 'rv-ov'; this.ov.innerHTML = '<div class="rv-n" title="Hướng Bắc"><i>▲</i><b>B</b></div><div class="rv-sc"><span class="rv-bar"></span><em></em></div>'; host.appendChild(this.ov); this._nav(host); }
+    if (!this.ov || !this.ov.isConnected) { this.ov = document.createElement('div'); this.ov.className = 'rv-ov'; setHTML(this.ov, '<div class="rv-n" title="Hướng Bắc"><i>▲</i><b>B</b></div><div class="rv-sc"><span class="rv-bar"></span><em></em></div>'); host.appendChild(this.ov); this._nav(host); }
     this._navSync();
     const t = this.controls.target, W = this.dom.clientWidth, H = this.dom.clientHeight; if (!W) return;
     const pr = v => { const q = v.clone().project(this.camera); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; };
@@ -134,8 +135,8 @@ export class RouteViewer extends TunnelViewer {
     if (!this._samp) { this._samp = []; for (let c = ROUTE_CH0; c <= ROUTE_CH1; c += 25) { const [x, y] = routeXY(c); this._samp.push([c, x - this.cx, -(y - this.cy)]); } }
     this.nav?.remove();
     const el = this.nav = document.createElement('div'); el.className = 'rv-nav';
-    el.innerHTML = `<canvas class="rv-mm" width="220" height="140" title="Bản đồ thu nhỏ – bấm để tới vị trí"></canvas>
-      <div class="rv-km"><span>${fmtKm(ROUTE_CH0, 0)}</span><input type="range" min="${ROUTE_CH0}" max="${ROUTE_CH1}" step="25" title="Kéo để di chuyển dọc tuyến"><span>${fmtKm(ROUTE_CH1, 0)}</span><b></b></div>`;
+    setHTML(el, `<canvas class="rv-mm" width="220" height="140" title="Bản đồ thu nhỏ – bấm để tới vị trí"></canvas>
+      <div class="rv-km"><span>${fmtKm(ROUTE_CH0, 0)}</span><input type="range" min="${ROUTE_CH0}" max="${ROUTE_CH1}" step="25" title="Kéo để di chuyển dọc tuyến"><span>${fmtKm(ROUTE_CH1, 0)}</span><b></b></div>`);
     host.appendChild(el);
     const rg = el.querySelector('input'); rg.addEventListener('input', () => this.goKm(+rg.value, true));
     const cv = el.querySelector('canvas');
@@ -415,7 +416,7 @@ export class RouteViewer extends TunnelViewer {
     const hit = this.ray.intersectObjects(sps, false)[0];
     if (!hit) { this.tip.hidden = true; this.dom.style.cursor = ''; return; }
     const t = hit.object.userData.tip;
-    this.tip.innerHTML = `<b>${t.title}</b>` + t.rows.map(([n, [d, a]]) => `<div class="st-r"><span>${n}</span><span class="st-b"><i style="width:${a ? 100 * d / a : 0}%"></i></span><b class="${d === a ? 'ok' : ''}">${d}/${a}</b></div>`).join('');
+    setHTML(this.tip, `<b>${t.title}</b>` + t.rows.map(([n, [d, a]]) => `<div class="st-r"><span>${n}</span><span class="st-b"><i style="width:${a ? 100 * d / a : 0}%"></i></span><b class="${d === a ? 'ok' : ''}">${d}/${a}</b></div>`).join(''));
     this.tip.hidden = false; this.dom.style.cursor = 'pointer';
     const pr = this.dom.parentElement.getBoundingClientRect(), x = e.clientX - pr.left + 14, y = e.clientY - pr.top + 14;
     this.tip.style.left = Math.min(x, pr.width - 230) + 'px'; this.tip.style.top = Math.min(y, pr.height - 140) + 'px';

@@ -2,6 +2,7 @@
 // Dữ liệu: projects/{pid}/ctpay/{id} = { bridgeId, bridgeName, dot, ngay, nhaThau, fileName, sheet, mode, check, cols, items[], total, createdBy, createdAt, deleted }
 // Quyền: Quản trị và Nhập liệu của dự án (tiền thanh toán không cho người chỉ xem).
 import { parseWorkbook, parseSheet, detectMeta, buildTree, norm, reconcile } from './ctpay-parse.js';
+import { setHTML, insertHTML } from './ui/html';
 
 let C = null;
 const CP = { pid: null, lists: [], loaded: false, err: '', unsub: null, bridge: '', upto: '', q: '', open: new Set(), all: false, onlyLeft: false };
@@ -48,10 +49,10 @@ function guessBridge(meta, fileName) {
 // ---------------------------------------------------------------- giao diện chính
 export function renderCtpay() {
   const host = C.$('#tab-ctpay'); if (!host) return;
-  if (!canSee()) { host.innerHTML = '<div class="card"><p class="muted">Mục Thanh toán nhà thầu chỉ dành cho Quản trị và người Nhập liệu của dự án.</p></div>'; return; }
+  if (!canSee()) { setHTML(host, '<div class="card"><p class="muted">Mục Thanh toán nhà thầu chỉ dành cho Quản trị và người Nhập liệu của dự án.</p></div>'); return; }
   load();
-  if (!CP.loaded) { host.innerHTML = '<div class="card"><p class="muted">Đang tải…</p></div>'; return; }
-  if (CP.err) { host.innerHTML = `<div class="card"><p class="muted">Không đọc được dữ liệu: ${esc(CP.err)}</p><p class="small muted">Nếu báo thiếu quyền: quy tắc bảo mật Firestore chưa có mục <code>ctpay</code> – Quản trị cần cập nhật quy tắc (file firestore.rules mới).</p></div>`; return; }
+  if (!CP.loaded) { setHTML(host, '<div class="card"><p class="muted">Đang tải…</p></div>'); return; }
+  if (CP.err) { setHTML(host, `<div class="card"><p class="muted">Không đọc được dữ liệu: ${esc(CP.err)}</p><p class="small muted">Nếu báo thiếu quyền: quy tắc bảo mật Firestore chưa có mục <code>ctpay</code> – Quản trị cần cập nhật quy tắc (file firestore.rules mới).</p></div>`); return; }
   const live = CP.lists.filter(l => !l.deleted);
   const keys = [...new Set(live.map(bKey))];
   if (!keys.includes(CP.bridge)) CP.bridge = keys.includes(C.active()) ? C.active() : keys[0] || '';
@@ -61,7 +62,7 @@ export function renderCtpay() {
   const T = buildTree(mine, upto);
   const pTot = T.thd > 0 ? T.ttLK / T.thd : null;
   const latest = mine.find(l => (+l.dot || 0) <= upto);
-  host.innerHTML = `
+  setHTML(host, `
   <div class="filters ctp-bar">
     <select id="ctpBridge" title="Cầu / hạng mục">${keys.length ? keys.map(k => `<option value="${esc(k)}" ${k === CP.bridge ? 'selected' : ''}>${esc(bName(k))}</option>`).join('') : '<option value="">Chưa có bảng thanh toán nào</option>'}</select>
     ${dots.length > 1 ? `<select id="ctpUpto" title="Xem lũy kế đến đợt"><option value="">Lũy kế đến đợt mới nhất</option>${dots.map(d => `<option value="${d}" ${+CP.upto === d ? 'selected' : ''}>Lũy kế đến đợt ${d}</option>`).join('')}</select>` : ''}
@@ -87,7 +88,7 @@ export function renderCtpay() {
       ${treeHTML(T)}
     </div>
   </div>`}
-  ${mine.length ? listHTML(mine) : ''}`;
+  ${mine.length ? listHTML(mine) : ''}`);
   bind(host);
 }
 function match(nd, q) { return !q || norm(nd.n + ' ' + (nd.c || '')).includes(q) || nd.kids.some(k => match(k, q)); }
@@ -180,7 +181,7 @@ function openPreview(jobs, ji) {
     const hdr = st.labels || [];
     const sel = (k) => `<select data-col="${k}"><option value="">—</option>${hdr.map((L, i) => L ? `<option value="${i}" ${st.cols[k] === i ? 'selected' : ''}>${colName(i)}: ${esc(L.slice(0, 40))}</option>` : '').join('')}</select>`;
     const chk = st.check;
-    dlg.innerHTML = `<div class="dlg-h"><h3>📥 Bảng thanh toán ${jobs.length > 1 ? `(${ji + 1}/${jobs.length}) ` : ''}– ${esc(st.fileName || '')}</h3><button class="btn ghost sm" data-close>✕</button></div>
+    setHTML(dlg, `<div class="dlg-h"><h3>📥 Bảng thanh toán ${jobs.length > 1 ? `(${ji + 1}/${jobs.length}) ` : ''}– ${esc(st.fileName || '')}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ctp-prev">
       <div class="row3">
         <label>Cầu / hạng mục<select id="cpB">${B.map(b => `<option value="${esc(b.id)}" ${b.id === st.bridgeId ? 'selected' : ''}>${esc(b.name)}${b.km && !b.name.includes(b.km) ? ' · ' + esc(b.km) : ''}</option>`).join('')}<option value="" ${other ? 'selected' : ''}>Khác (gõ tên)…</option></select></label>
@@ -197,7 +198,7 @@ function openPreview(jobs, ji) {
         <td>${esc(it.c)}</td><td style="padding-left:${6 + it.lv * 16}px">${esc(it.n)}</td><td>${esc(it.u)}</td><td class="num">${qty(it.hd)}</td><td class="num">${qty(it.ky)}</td><td class="num">${qty(it.lk)}</td><td class="num">${money(it.tky)}</td><td class="num">${money(it.tlk)}</td></tr>`).join('')}
       ${st.items.length > 600 ? `<tr><td colspan="9" class="muted small">… còn ${st.items.length - 600} dòng (vẫn được lưu)</td></tr>` : ''}</tbody></table></div>
       <div class="btns">${jobs.length > 1 && ji < jobs.length - 1 ? '<button class="btn ghost" id="cpSkip">Bỏ qua file này</button>' : ''}<button class="btn ok" id="cpSave">${job.saved ? 'Lưu thay đổi' : 'Lưu vào cây thanh toán'}</button></div>
-    </div>`;
+    </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const $d = s => dlg.querySelector(s);
     $d('#cpB').onchange = e => { st.bridgeId = e.target.value; $d('#cpBnL').style.display = st.bridgeId ? 'none' : ''; };

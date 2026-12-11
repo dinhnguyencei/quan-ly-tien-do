@@ -144,7 +144,10 @@ function deepMerge(a, b) {
 }
 
 // --------------------------------------------------------------- chọn máy chủ
+import { STRICT, FIREBASE } from './config';
 export function readConfig() {
+  // 6.0: bản chính / beta dùng cấu hình cố định trong mã – không máy chủ giả, không ghi đè từ trình duyệt
+  if (STRICT) return FIREBASE;
   if (new URLSearchParams(location.search).has('mock')) return { mock: true };
   if (window.CAU_FIREBASE_CONFIG && window.CAU_FIREBASE_CONFIG.apiKey) return window.CAU_FIREBASE_CONFIG;
   try { const c = JSON.parse(localStorage.getItem('cau-fb-config') || 'null'); if (c && c.apiKey) return c; } catch (e) { }
@@ -174,5 +177,5 @@ export const AUTH_ERR = {
   'auth/web-storage-unsupported': 'Trình duyệt đang chặn cookie/bộ nhớ (chế độ ẩn danh?). Hãy mở bằng Chrome/Safari thường.',
   'auth/operation-not-supported-in-this-environment': 'Trình duyệt này không hỗ trợ đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari.',
   'auth/internal-error': 'Lỗi đăng nhập Google. Nếu đang mở trong Zalo/Facebook, hãy mở link bằng Chrome hoặc Safari.',
-  'auth/account-exists-with-different-credential': 'Email này đã đăng ký bằng mật khẩu – hãy đăng nhập bằng email + mật khẩu.',
+  'auth/account-exists-with-different-credential': 'Email này từng đăng ký bằng mật khẩu. Ứng dụng chỉ còn đăng nhập Google – nhờ Quản trị xóa tài khoản cũ trong Firebase rồi đăng nhập lại bằng Google.',
 };

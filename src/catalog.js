@@ -10,6 +10,7 @@
 // Chỉ quản trị được nhập file và mở đợt công bố mới; Trưởng phòng thí nghiệm sửa được thông tin đợt (khớp Firestore Rules).
 import { ptnRole } from './perms.ts';
 import { equipData, equipEnsure, catMeta } from './equipment.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const CT = { q: '', grp: '', dot: '' };
 const LS = 'ptn-db';
@@ -57,7 +58,7 @@ function dotStatus(d) {
 }
 export function renderCatalog() {
   const host = C.$('#tab-catalog'); if (!host) return;
-  if (!canView()) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Danh mục phép thử.</p></div>'; return; }
+  if (!canView()) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Danh mục phép thử.</p></div>'); return; }
   equipEnsure();
   const D = dots(), vd = viewDot(), cur = meta().current, hasOld = equipData().cat.some(c => !c.deleted && !c.dot);
   const shown = D.length && CT.dot !== '__old' ? vd : '__old', d = dotOf(shown), all = itemsOf(shown).sort(sortStt);
@@ -73,7 +74,7 @@ export function renderCatalog() {
     : `<div class="cb-strip"><div class="cb-t"><b>${D.length ? 'Danh mục cũ (trước khi ghi nhận đợt công bố)' : 'Chưa có đợt công bố nào được ghi nhận'}</b></div><span class="small muted">Bấm "Cập nhật công bố đợt tiếp theo" để nhập thông tin đợt và nạp danh mục từ file Excel theo mẫu công bố.</span><span class="grow"></span><div class="cb-act">${actions}</div></div>`;
   const sel = D.length && (D.length > 1 || hasOld) ? `<select id="ctDot">${D.map(x => `<option value="${esc(x.id)}" ${x.id === shown ? 'selected' : ''}>${esc(x.ten || 'Đợt ' + x.so)}${x.id === cur ? ' (đang áp dụng)' : ''}</option>`).join('')}${hasOld ? `<option value="__old" ${shown === '__old' ? 'selected' : ''}>Danh mục cũ (trước khi ghi đợt)</option>` : ''}</select>` : '';
   let lastG = '';
-  host.innerHTML = `
+  setHTML(host, `
   <section class="card cb-card">${info}<div class="filters cb-filters">
     <input type="search" id="ctQ" placeholder="Tìm tên chỉ tiêu, tiêu chuẩn…" value="${esc(CT.q)}">
     <select id="ctGrp"><option value="">Mọi nhóm vật liệu (${groups.length})</option>${groups.map(g => `<option ${CT.grp === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
@@ -84,19 +85,19 @@ export function renderCatalog() {
   <div class="tbl-wrap cb-tbl"><table class="grid compact nosort"><thead><tr><th class="c" style="width:64px">STT</th><th>Tên chỉ tiêu thí nghiệm</th><th style="width:34%">Tiêu chuẩn kỹ thuật</th></tr></thead><tbody>
   ${L.map(c => { const g = grpName(c), h = g !== lastG ? `<tr class="cb-g"><td colspan="3">${esc(g)} <span class="muted small">· ${all.filter(x => grpName(x) === g).length} chỉ tiêu</span></td></tr>` : ''; lastG = g;
     return h + `<tr><td class="c">${esc(c.stt ?? c.id)}</td><td>${esc(c.chiTieu)}</td><td class="small">${esc(c.tieuChuan)}</td></tr>`; }).join('') || '<tr><td colspan="3" class="muted center">Không có chỉ tiêu phù hợp.</td></tr>'}
-  </tbody></table></div></section>`;
+  </tbody></table></div></section>`);
 }
 // ---------------------------------------------------------------- hộp thoại đợt công bố
 function dotForm(d, isNew, then) {
   const dlg = C.$('#dlgHelp'), f = (k, lab, type = 'text', ph = '') => `<label>${lab}<input type="${type}" data-df="${k}" value="${esc(d[k] || '')}" placeholder="${ph}"></label>`;
-  dlg.innerHTML = `<div class="dlg-h"><h3>${isNew ? 'Cập nhật công bố năng lực – đợt tiếp theo' : 'Thông tin đợt công bố'}</h3><button class="btn ghost sm" data-close>✕</button></div>
+  setHTML(dlg, `<div class="dlg-h"><h3>${isNew ? 'Cập nhật công bố năng lực – đợt tiếp theo' : 'Thông tin đợt công bố'}</h3><button class="btn ghost sm" data-close>✕</button></div>
   <div class="imp-prev"><div class="pf-grid">
     ${f('ten', 'Tên đợt', 'text', 'Ví dụ: Đợt 2 – năm 2026')}${f('soHieu', 'Số hiệu văn bản / mã số công bố', 'text', 'Ví dụ: LAS-XD 58.042')}
     <label style="grid-column:1/-1">Nơi tiếp nhận công bố<input type="text" data-df="noiTiepNhan" value="${esc(d.noiTiepNhan || '')}" placeholder="Ví dụ: Sở Xây dựng Thành phố Hồ Chí Minh"></label>
     ${f('ngayCongBo', 'Ngày công bố', 'date')}<span></span>${f('hieuLucTu', 'Hiệu lực từ ngày', 'date')}${f('hieuLucDen', 'Hiệu lực đến ngày', 'date')}
     <label style="grid-column:1/-1">Ghi chú<input type="text" data-df="ghiChu" value="${esc(d.ghiChu || '')}"></label></div>
     ${isNew ? '<p class="small muted">Bước tiếp theo: chọn file Excel danh mục theo mẫu công bố (STT, Tên chỉ tiêu thí nghiệm, Tiêu chuẩn kỹ thuật, Máy móc thiết bị). Đợt hiện tại được giữ lại làm lịch sử; đợt mới trở thành đợt đang áp dụng.</p>' : ''}
-    <div class="btns"><button class="btn ok" id="dfSave">${isNew ? 'Tiếp tục – chọn file Excel' : 'Lưu'}</button></div></div>`;
+    <div class="btns"><button class="btn ok" id="dfSave">${isNew ? 'Tiếp tục – chọn file Excel' : 'Lưu'}</button></div></div>`);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   C.$('#dfSave').onclick = () => { const v = { ...d }; dlg.querySelectorAll('[data-df]').forEach(i => v[i.dataset.df] = i.value.trim()); if (v.hieuLucTu && v.hieuLucDen && v.hieuLucDen < v.hieuLucTu) { C.toast('Ngày hết hiệu lực phải sau ngày bắt đầu'); return; } then(v, dlg); };
   dlg.showModal();
@@ -182,14 +183,14 @@ function preview(P, dot, isNew) {
   const draw = () => {
     const add = P.rows.filter(r => !cur.has(r.stt)), upd = P.rows.filter(r => cur.has(r.stt)), drop = mode === 'replace' ? curItems.filter(c => !P.rows.some(r => r.stt === +c.stt)) : [];
     const grp = [...new Set(P.rows.map(r => r.nhomSo + '. ' + r.nhom))];
-    dlg.innerHTML = `<div class="dlg-h"><h3>${isNew ? 'Nạp danh mục cho ' : 'Cập nhật danh mục – '}${esc(dot.ten || 'Đợt ' + dot.so)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+    setHTML(dlg, `<div class="dlg-h"><h3>${isNew ? 'Nạp danh mục cho ' : 'Cập nhật danh mục – '}${esc(dot.ten || 'Đợt ' + dot.so)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
       <p class="small">File: <b>${esc(P.fname)}</b> · ${grp.length} nhóm vật liệu</p>
       ${isNew ? '' : `<div class="ct-mode"><label class="chk"><input type="radio" name="ctMode" value="merge" ${mode === 'merge' ? 'checked' : ''}> <span><b>Cập nhật / bổ sung</b> – khớp theo STT: STT đã có thì cập nhật, STT chưa có thì thêm mới, không xóa mục nào.</span></label>
       <label class="chk"><input type="radio" name="ctMode" value="replace" ${mode === 'replace' ? 'checked' : ''}> <span><b>Thay thế toàn bộ đợt này</b> – sau khi nhập chỉ còn các dòng trong file. Tự động sao lưu bản cũ ra JSON trước khi ghi.</span></label></div>`}
       <div class="kpis"><div class="kpi"><b>${add.length}</b><span>dòng thêm mới</span></div><div class="kpi"><b>${upd.length}</b><span>dòng cập nhật</span></div><div class="kpi ${P.errors.length ? 'bad' : ''}"><b>${P.errors.length}</b><span>dòng lỗi (bỏ qua)</span></div>${drop.length ? `<div class="kpi warn"><b>${drop.length}</b><span>mục cũ bị gỡ</span></div>` : ''}</div>
       ${P.errors.length ? `<h4>Dòng lỗi</h4><table class="grid compact"><thead><tr><th>Dòng</th><th>STT</th><th>Lý do</th></tr></thead><tbody>${P.errors.map(e => `<tr class="row-err"><td>${e.line}</td><td>${esc(e.stt)}</td><td>${esc(e.reason)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${P.rows.length ? `<h4>Xem trước (${P.rows.length} dòng hợp lệ)</h4><div class="tbl-wrap" style="max-height:280px"><table class="grid compact"><thead><tr><th></th><th>STT</th><th>Nhóm</th><th>Tên chỉ tiêu thí nghiệm</th><th>Tiêu chuẩn kỹ thuật</th></tr></thead><tbody>${P.rows.map(r => `<tr><td>${cur.has(r.stt) ? '<span class="ps-b ps-soon">cập nhật</span>' : '<span class="ps-b ps-ok">mới</span>'}</td><td>${r.stt}</td><td class="small">${esc(r.nhomSo)}</td><td>${esc(r.chiTieu)}</td><td class="small">${esc(r.tieuChuan)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="btns"><span class="small muted" id="ctProg"></span><button class="btn ok" id="ctGo" ${P.rows.length ? '' : 'disabled'}>${isNew ? 'Ghi đợt mới và đặt làm đợt đang áp dụng' : 'Ghi vào danh mục'}</button></div></div>`;
+      <div class="btns"><span class="small muted" id="ctProg"></span><button class="btn ok" id="ctGo" ${P.rows.length ? '' : 'disabled'}>${isNew ? 'Ghi đợt mới và đặt làm đợt đang áp dụng' : 'Ghi vào danh mục'}</button></div></div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     dlg.querySelectorAll('[name=ctMode]').forEach(r => r.onchange = () => { mode = r.value; draw(); });
     C.$('#ctGo').onclick = async () => {

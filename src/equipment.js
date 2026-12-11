@@ -7,6 +7,7 @@ import { can } from './perms.ts';
 //   testCatalog/{stt}           – danh mục 185 chỉ tiêu (liên kết thiết bị ↔ chỉ tiêu)
 import qrcode from 'qrcode-generator';
 import { staffData } from './staff.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const EQ = { list: [], cal: [], tr: [], cat: [], loaded: false, loading: false, view: 'table', q: '', loc: '', st: '', cs: '', sel: new Set(), unsub: [] };
 const LS = 'ptn-db';
@@ -103,14 +104,14 @@ export function equipWarnings() {
 const canEd = () => can('equip.w');
 export function renderEquip() {
   const host = C.$('#tab-equip'); if (!host) return;
-  if (!can('equip.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Thiết bị.</p></div>'; return; }
+  if (!can('equip.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Thiết bị.</p></div>'); return; }
   load();
-  if (!EQ.loaded) { host.innerHTML = `<div class="card"><p class="muted">${EQ.err ? 'Không đọc được dữ liệu thiết bị: ' + esc(EQ.err) : 'Đang tải dữ liệu thiết bị…'}</p></div>`; return; }
+  if (!EQ.loaded) { setHTML(host, `<div class="card"><p class="muted">${EQ.err ? 'Không đọc được dữ liệu thiết bị: ' + esc(EQ.err) : 'Đang tải dữ liệu thiết bị…'}</p></div>`); return; }
   const act = EQ.list.filter(e => e.tinhTrang !== 'Thanh lý');
   const L = EQ.list.filter(e => (!EQ.loai || loaiTB(e) === EQ.loai) && (!EQ.loc || (e.viTri || '') === EQ.loc) && (!EQ.st || e.tinhTrang === EQ.st || (EQ.st === 'Đang sử dụng' && e.tinhTrang === 'Chờ hiệu chuẩn')) && (!EQ.cs || calStatus(e) === EQ.cs || (EQ.cs === 'warn' && ['expired', 'soon', 'unknown'].includes(calStatus(e))))
     && (!EQ.q || `${e.id} ${e.ten} ${e.model} ${e.serial} ${e.hang}`.toLowerCase().includes(EQ.q.toLowerCase()))).sort((a, b) => a.id.localeCompare(b.id, 'vi', { numeric: true }));
   const n = k => act.filter(e => calStatus(e) === k).length, pend = EQ.tr.filter(t => t.status === 'transit').length;
-  host.innerHTML = `
+  setHTML(host, `
   <div class="eq-sum">
     <div class="ps-sb"><div class="ps-sb-h"><b>${act.length}</b><span>thiết bị</span></div><div class="ps-sb-l">
       ${LOAI_TB.map(t => `<button class="ps-chip ${EQ.loai === t ? 'on' : ''}" data-act="eqF" data-k="loai" data-v="${t}"><span>${t === 'Công cụ' ? 'Công cụ (không hiệu chuẩn)' : t}</span><b>${act.filter(e => loaiTB(e) === t).length}</b></button>`).join('')}</div></div>
@@ -129,7 +130,7 @@ export function renderEquip() {
     <span class="grow"></span>
     ${canEd() ? `<button class="btn sm" data-act="eqNew">Thêm thiết bị</button><button class="btn sm ghost" data-act="eqImport">Nhập Excel</button>` : ''}<button class="btn sm ghost" data-act="eqTpl">File mẫu</button><button class="btn sm ghost" data-act="eqXlsx">Xuất Excel</button>
   </div>
-  ${EQ.view === 'transfers' ? transfersHTML() : EQ.view === 'calendar' ? calendarHTML() : EQ.view === 'catalog' ? catalogHTML() : listHTML(L)}`;
+  ${EQ.view === 'transfers' ? transfersHTML() : EQ.view === 'calendar' ? calendarHTML() : EQ.view === 'catalog' ? catalogHTML() : listHTML(L)}`);
 }
 function listHTML(L) {
   return `<div class="filters">
@@ -191,7 +192,7 @@ function openEquip(id, isNew = false) {
   const trs = EQ.tr.filter(t => t.items.some(i => i.maTB === e.id)).sort((a, b) => (b.ngay || '').localeCompare(a.ngay || ''));
   const F = (k, lab, t = 'text', extra = '') => `<label>${lab}<input data-ef="${k}" type="${t}" value="${esc(e[k] ?? '')}" ${extra}></label>`;
   const staffOpts = staffData().list.filter(s => s.trangThai !== 'left').sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'));
-  dlg.innerHTML = `<div class="dlg-h"><h3>🧰 ${isNew ? 'Thêm thiết bị' : esc(e.id) + ' – ' + esc(e.ten)}</h3><button class="btn ghost sm" data-close>✕</button></div>
+  setHTML(dlg, `<div class="dlg-h"><h3>🧰 ${isNew ? 'Thêm thiết bị' : esc(e.id) + ' – ' + esc(e.ten)}</h3><button class="btn ghost sm" data-close>✕</button></div>
   <div class="imp-prev ps-prof">
     <div class="eq-top"><div class="row3">
       ${F('id', 'Mã thiết bị *', 'text', isNew ? '' : 'disabled')}${F('ten', 'Tên thiết bị *')}${F('model', 'Model')}${F('serial', 'Số serial')}${F('hang', 'Hãng sản xuất')}${F('nuoc', 'Nước sản xuất')}${F('namSD', 'Năm đưa vào sử dụng', 'number')}${F('phamVi', 'Phạm vi đo')}${F('doChinhXac', 'Độ chính xác')}
@@ -213,10 +214,10 @@ function openEquip(id, isNew = false) {
     ${isNew ? '' : `    <table class="grid compact"><thead><tr><th>Ngày</th><th>Loại</th><th>Đơn vị</th><th>Số GCN</th><th>Hết hạn</th><th>Kết quả</th></tr></thead><tbody>${cals.map(c => `<tr><td>${C.fmtDate(c.ngay)}</td><td>${esc(c.loai)}</td><td>${esc(c.donVi)}</td><td>${esc(c.soGCN)}</td><td>${C.fmtDate(c.ngayHetHan) || '–'}</td><td>${esc(c.ketQua)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có.</td></tr>'}</tbody></table>
     <h4>Lịch sử điều chuyển</h4><ul class="eq-tl">${trs.map(t => `<li><b>${C.fmtDate(t.ngay)}</b> · ${esc(t.soPhieu)}: ${esc(locName(t.items.find(i => i.maTB === e.id)?.from))} → <b>${esc(locName(t.to))}</b> ${t.status === 'received' ? `(nhận ${C.fmtDate(t.ngayNhan)})` : '<span class="ps-b ps-soon">đang vận chuyển</span>'}</li>`).join('') || '<li class="muted">Chưa điều chuyển.</li>'}</ul>`}
     <div class="btns">${ed ? '<button class="btn ok" id="eqSave">💾 Lưu</button>' : ''}${isNew ? '' : `<button class="btn ghost" data-act="eqQROne" data-id="${esc(e.id)}">▦ In tem QR</button>`}</div>
-  </div>`;
+  </div>`);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   const read = () => { dlg.querySelectorAll('[data-ef]').forEach(el => { const k = el.dataset.ef; let v = el.value.trim(); if (k === 'chiTieu') v = v.split(/[;,\s]+/).map(Number).filter(x => x > 0); else if (k === 'chuKy' || k === 'namSD') v = v ? +v : null; e[k] = v; }); e.id = (e.id || '').toUpperCase(); e.ngayHetHan = nextCal(e) || ''; };
-  const upd = () => { read(); C.$('#eqExp').value = C.fmtDate(nextCal(e)) || '–'; C.$('#eqStB').innerHTML = badge(calStatus(e), e); C.$('#eqHcBox').hidden = isTool(e); C.$('#eqToolNote').hidden = !isTool(e); const k = C.$('#cAddK'); if (k) k.textContent = hcWord(e); };
+  const upd = () => { read(); C.$('#eqExp').value = C.fmtDate(nextCal(e)) || '–'; setHTML(C.$('#eqStB'), badge(calStatus(e), e)); C.$('#eqHcBox').hidden = isTool(e); C.$('#eqToolNote').hidden = !isTool(e); const k = C.$('#cAddK'); if (k) k.textContent = hcWord(e); };
   dlg.querySelectorAll('[data-ef="ngayHC"],[data-ef="chuKy"],[data-ef="loaiTB"],[data-ef="tinhTrang"]').forEach(el => el.oninput = el.onchange = upd);
   const sv = C.$('#eqSave'); if (sv) sv.onclick = async () => {
     read();
@@ -249,12 +250,12 @@ function transferDialog(ids) {
   const busy = items.filter(transitOf); if (busy.length) { C.toast(`${busy.map(e => e.id).join(', ')} đang trên phiếu điều chuyển chưa nhận.`, 5000); return; }
   const staffOpts = staffData().list.filter(s => s.trangThai !== 'left').map(s => `<option value="${esc(s.hoTen)} (${esc(s.id)})">`).join('');
   const dlg = C.$('#dlgHelp');
-  dlg.innerHTML = `<div class="dlg-h"><h3>🚚 Phiếu điều chuyển ${nextNo()}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+  setHTML(dlg, `<div class="dlg-h"><h3>🚚 Phiếu điều chuyển ${nextNo()}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
     <table class="grid compact"><thead><tr><th>Mã</th><th>Tên thiết bị</th><th>Từ</th><th>Trạng thái HC</th></tr></thead><tbody>${items.map(e => `<tr><td><b>${esc(e.id)}</b></td><td>${esc(e.ten)}</td><td>${esc(locName(e.viTri))}</td><td>${badge(calStatus(e))}</td></tr>`).join('')}</tbody></table>
     <div class="row3"><label>Chuyển đến dự án / nơi<input id="trTo" list="trToL" placeholder="Chọn nơi có sẵn hoặc gõ tên dự án mới" autocomplete="off"><datalist id="trToL">${locs().map(([, n]) => `<option value="${esc(n)}">`).join('')}</datalist></label><label>Ngày giao<input type="date" id="trNgay" value="${today()}"></label><label>Người giao<input id="trGiao" list="trStaff"></label><label>Người nhận<input id="trNhan" list="trStaff"></label></div><datalist id="trStaff">${staffOpts}</datalist>
     <label class="full">Lý do<input id="trLyDo" placeholder="VD: phục vụ thí nghiệm cọc khoan nhồi cầu Sông Ba"></label>
     <label class="chk"><input type="checkbox" id="trDone" checked> Đã giao đến nơi – cập nhật vị trí ngay (bỏ tích nếu còn đang vận chuyển, chờ người nhận xác nhận)</label>
-    <div class="btns"><button class="btn ok" id="trGo">Ghi điều chuyển</button></div></div>`;
+    <div class="btns"><button class="btn ok" id="trGo">Ghi điều chuyển</button></div></div>`);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   C.$('#trGo').onclick = async () => {
     const to = locOf(C.$('#trTo').value); if (!to) { C.toast('Chọn hoặc gõ nơi chuyển đến.'); return; } if (items.every(e => e.viTri === to)) { C.toast('Thiết bị đã ở vị trí này.'); return; }
@@ -325,10 +326,10 @@ function importExcel() {
       seen.add(e.id); out.push({ row: hi + i + 2, e, errs, exist: EQ.list.some(x => x.id === e.id) });
     });
     const ok = out.filter(x => !x.errs.length), dlg = C.$('#dlgHelp');
-    dlg.innerHTML = `<div class="dlg-h"><h3>📥 Nhập thiết bị – ${esc(f.name)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+    setHTML(dlg, `<div class="dlg-h"><h3>📥 Nhập thiết bị – ${esc(f.name)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
       <p><b>${out.length}</b> dòng · <b>${ok.length}</b> hợp lệ (${ok.filter(x => x.exist).length} cập nhật, ${ok.filter(x => !x.exist).length} mới) · <span class="${out.length - ok.length ? 'late' : ''}">${out.length - ok.length} dòng lỗi (bỏ qua)</span>. Vị trí của thiết bị đã có không bị đổi (dùng phiếu điều chuyển).</p>
       <div class="tbl-wrap" style="max-height:380px"><table class="grid compact"><thead><tr><th>Dòng</th><th>Mã</th><th>Tên</th><th>Vị trí</th><th>HC đến</th><th>Kiểm tra</th></tr></thead><tbody>${out.map(x => `<tr class="${x.errs.length ? 'row-err' : ''}"><td>${x.row}</td><td>${esc(x.e.id)}</td><td>${esc(x.e.ten)}</td><td>${esc(locName(x.e.viTri))}</td><td>${C.fmtDate(x.e.ngayHetHan) || '–'}</td><td class="small">${x.errs.length ? esc(x.errs.join('; ')) : x.exist ? 'cập nhật' : 'mới'}</td></tr>`).join('')}</tbody></table></div>
-      <div class="btns"><button class="btn ok" id="eqImpGo" ${ok.length ? '' : 'disabled'}>✔ Nhập ${ok.length} thiết bị</button></div></div>`;
+      <div class="btns"><button class="btn ok" id="eqImpGo" ${ok.length ? '' : 'disabled'}>✔ Nhập ${ok.length} thiết bị</button></div></div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     C.$('#eqImpGo').onclick = async () => {
       C.$('#eqImpGo').disabled = true; let n = 0;

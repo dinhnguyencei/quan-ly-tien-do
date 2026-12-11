@@ -4,6 +4,7 @@ import { pileNames, pileRangeText, bodySegs, saSecOf, BRIDGE_IDS, APP_VERSION } 
 import { todayISO } from './logic.js';
 import { AUTH_ERR } from './cloud.js';
 import { uiCardHTML } from './shell.ts';
+import { setHTML, insertHTML } from './ui/html';
 let E = null;
 export function init(env) { E = env; }
 function renderSettings() {
@@ -33,11 +34,11 @@ function renderSettings0() {
     topLevel: 'Cao độ đỉnh xà mũ trong mô hình (m)'
   };
   if (E.ONLINE && !E.isAdmin()) {
-    E.$('#tab-settings').innerHTML = `<div class="set-grid">${E.onlineSettingsHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
-      <div class="btns"><button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="backup">💾 Tải bản sao JSON</button></div></div></div>`;
+    setHTML(E.$('#tab-settings'), `<div class="set-grid">${E.onlineSettingsHTML()}<div class="card wide"><h3>Dữ liệu</h3><p class="small muted">Chỉ quản trị được sửa cấu hình cầu, màu sắc, trọng số. Bạn có thể xuất dữ liệu:</p>
+      <div class="btns"><button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="backup">💾 Tải bản sao JSON</button></div></div></div>`);
     return;
   }
-  E.$('#tab-settings').innerHTML = `<div class="set-grid">${E.onlineSettingsHTML()}
+  setHTML(E.$('#tab-settings'), `<div class="set-grid">${E.onlineSettingsHTML()}
   ${E.importCardHTML()}
   ${E.projectCardHTML()}
     <h3 style="margin-top:14px">Màu trạng thái</h3>
@@ -92,7 +93,7 @@ function renderSettings0() {
       <button class="btn ghost" data-act="xlsx">⬇ Xuất Excel (${E.NB()} cầu)</button><button class="btn ghost" data-act="csv">⬇ CSV (cầu đang chọn)</button>
       ${E.ONLINE || !['GR1', 'SB', 'CT1'].every(x => BRIDGE_IDS.includes(x)) ? '' : '<button class="btn ghost" data-act="loadSample">Nạp dữ liệu mẫu</button>'}
       <button class="btn ghost danger" data-act="clearProg">Xóa tiến độ cầu đang chọn</button></div></div>
-  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${E.ONLINE ? 'chế độ trực tuyến – dữ liệu lưu trên máy chủ ' + (E.CLOUD.kind === 'mock' ? 'giả (chạy thử)' : 'Firebase') : 'chế độ máy đơn – chạy hoàn toàn trên trình duyệt, không gửi dữ liệu ra ngoài'}.</p>`;
+  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${E.ONLINE ? 'chế độ trực tuyến – dữ liệu lưu trên máy chủ ' + (E.CLOUD.kind === 'mock' ? 'giả (chạy thử)' : 'Firebase') : 'chế độ máy đơn – chạy hoàn toàn trên trình duyệt, không gửi dữ liệu ra ngoài'}.</p>`);
   if (navigator.storage?.estimate) navigator.storage.estimate().then(e => {
     const el = E.$('#storeEst');
     if (el) el.textContent = `đã dùng ~${(e.usage / 1048576).toFixed(1)} MB`;
@@ -228,7 +229,7 @@ function settingsExtras() {
   if (!grid) return;
   if (!E.ONLINE || E.isAdmin()) {
     const extra = document.createElement('div');
-    extra.innerHTML = uiCardHTML() + E.menuFlagsCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML();
+    setHTML(extra, uiCardHTML() + E.menuFlagsCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
     if (dataCard) {
@@ -237,9 +238,9 @@ function settingsExtras() {
         lb = JSON.parse(localStorage.getItem('cau-last-backup') || 'null');
       } catch (e) {}
       const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
-      dataCard.insertAdjacentHTML('beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`);
+      insertHTML(dataCard, 'beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`);
     }
-    if (dataCard && E.ONLINE && E.isAdmin()) dataCard.querySelector('.btns')?.insertAdjacentHTML('beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button>`);
+    if (dataCard && E.ONLINE && E.isAdmin()) insertHTML(dataCard.querySelector('.btns'), 'beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button><button class="btn ghost" data-act="restoreServer">♻️ Khôi phục từ bản sao lưu tự động</button>`);
   }
   const cards = [...grid.children].filter(c => c.classList.contains('card'));
   cards.forEach(c => {
@@ -249,7 +250,7 @@ function settingsExtras() {
   if (E.SG.k !== 'all' && !have.has(E.SG.k)) E.SG.k = 'all';
   const nav = document.createElement('div');
   nav.className = 'sg-nav';
-  nav.innerHTML = E.SG_LIST.filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="sg-b ${E.SG.k === k ? 'on' : ''}" data-act="sg" data-k="${k}">${n}</button>`).join('');
+  setHTML(nav, E.SG_LIST.filter(([k]) => k === 'all' || have.has(k)).map(([k, n]) => `<button class="sg-b ${E.SG.k === k ? 'on' : ''}" data-act="sg" data-k="${k}">${n}</button>`).join(''));
   host.insertBefore(nav, host.firstChild);
   cards.forEach(c => c.classList.toggle('sg-hide', E.SG.k !== 'all' && c.dataset.sg !== E.SG.k));
 }
@@ -264,4 +265,49 @@ function settingsExtras() {
 // ---- Excel báo cáo (nhiều sheet)
 
 // ---- BÁO CÁO NHIỀU DỰ ÁN (chỉ quản trị): đọc dữ liệu từng dự án, tính % bằng cùng công thức
-export { renderSettings, copyConfig, backupAll };
+// ================================================================ 6.0 – KHÔI PHỤC TỪ BẢN SAO LƯU TỰ ĐỘNG (Google Drive)
+// Tệp do scripts/backup.mjs tạo: { kind: 'firestore-full', docs: { 'đường/dẫn': dữ liệu } } – mã hóa AES-GCM.
+// Chỉ Quản trị; chọn tập cần khôi phục; gõ KHÔI PHỤC để xác nhận. Nhật ký (logs, auditLogs) không ghi đè.
+const NO_RESTORE = /^(logs|auditLogs)$|\/logs$/;
+async function restoreServer() {
+  if (!E.ONLINE || !E.isAdmin()) return;
+  const f = await new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = () => r(i.files[0]); i.click(); });
+  if (!f) return;
+  let env; try { env = JSON.parse(await f.text()); } catch (e) { E.toast('Tệp không phải JSON.'); return; }
+  const { isEncrypted, decryptJSON, askPassword } = await import('./crypto');
+  let data = env;
+  if (isEncrypted(env)) {
+    const pw = await askPassword('ask', 'Mật khẩu bản sao lưu', 'Mật khẩu đặt trong GitHub Secrets BACKUP_PASSWORD.'); if (pw == null) return;
+    try { data = await decryptJSON(env, pw); } catch (e) { E.toast(e.message, 5000); return; }
+  }
+  if (data?.kind !== 'firestore-full' || !data.docs) { E.toast('Đây không phải bản sao lưu tự động toàn bộ máy chủ (dùng nút "Khôi phục từ JSON" cho tệp khác).', 6000); return; }
+  const groups = {};
+  for (const path of Object.keys(data.docs)) { const segs = path.split('/'); const g = segs.length > 2 ? segs[0] + '/…/' + segs[segs.length - 2] : segs[0]; (groups[g] ||= []).push(path); }
+  const G = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
+  const dlg = E.$('#dlgHelp');
+  setHTML(dlg, `<div class="dlg-h"><h3>Khôi phục từ bản sao lưu ${E.esc(data.exportedAt?.slice(0, 16).replace('T', ' ') || '')}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+    <p class="small">Dự án Firebase của tệp: <b>${E.esc(data.project || '?')}</b> · ${data.count || Object.keys(data.docs).length} tài liệu · phiên bản ${E.esc(data.version || '')}.
+    Tài liệu trong tệp sẽ <b>ghi đè</b> tài liệu cùng đường dẫn trên máy chủ (không xóa tài liệu khác). Mỗi tài liệu tốn 1 lượt ghi (hạn mức 20.000/ngày).</p>
+    <div class="tbl-wrap" style="max-height:40vh"><table class="grid compact"><thead><tr><th></th><th>Tập dữ liệu</th><th class="num">Số tài liệu</th></tr></thead><tbody>
+    ${G.map(([g, L]) => `<tr><td><input type="checkbox" data-rg="${E.esc(g)}" ${NO_RESTORE.test(g.replace('/…/', '/')) ? 'disabled' : ''}></td><td>${E.esc(g)}${NO_RESTORE.test(g.replace('/…/', '/')) ? ' <span class="muted small">(nhật ký – không ghi đè)</span>' : ''}</td><td class="num">${L.length}</td></tr>`).join('')}
+    </tbody></table></div>
+    <label>Gõ <b>KHÔI PHỤC</b> để xác nhận<input id="rsOk" autocomplete="off"></label>
+    <div class="btns"><button class="btn danger" id="rsGo">Khôi phục các tập đã chọn</button></div></div>`);
+  dlg.querySelector('[data-close]').onclick = () => dlg.close();
+  const revive = v => v && typeof v === 'object' ? (typeof v.__ts === 'string' && Object.keys(v).length === 1 ? new Date(v.__ts) : Array.isArray(v) ? v.map(revive) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, revive(x)]))) : v;
+  E.$('#rsGo').onclick = async () => {
+    const pick = [...dlg.querySelectorAll('[data-rg]:checked')].map(x => x.dataset.rg);
+    if (!pick.length) { E.toast('Chọn ít nhất một tập.'); return; }
+    if (E.$('#rsOk').value.trim().toUpperCase() !== 'KHÔI PHỤC') { E.toast('Gõ đúng chữ KHÔI PHỤC để xác nhận.'); return; }
+    const list = pick.flatMap(g => groups[g]).map(p => [p, revive(data.docs[p])]);
+    if (list.length > 15000 && !confirm(`${list.length} tài liệu – gần hạn mức ghi trong ngày. Vẫn tiếp tục?`)) return;
+    E.$('#rsGo').disabled = true; E.toast(`Đang khôi phục ${list.length} tài liệu…`, 8000);
+    try {
+      await E.CLOUD.setMany(list);
+      try { await E.CLOUD.addLogs([{ uid: E.ME.uid, email: E.ME.email || '', name: E.ME.name || '', col: '*', docId: 'restore', before: '', after: `Khôi phục ${list.length} tài liệu (${pick.join(', ')}) từ bản ${data.exportedAt}`.slice(0, 4000) }], 'auditLogs'); } catch (e) { }
+      E.toast(`Đã khôi phục ${list.length} tài liệu. Tải lại trang để xem.`, 6000); dlg.close();
+    } catch (e) { E.$('#rsGo').disabled = false; E.toast('Lỗi khôi phục: ' + e.message, 6000); }
+  };
+  dlg.showModal();
+}
+export { renderSettings, copyConfig, backupAll, restoreServer };

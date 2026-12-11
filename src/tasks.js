@@ -8,6 +8,7 @@ import { equipWarnings, equipEnsure } from './equipment.js';
 import { sampleWarnings, samplesEnsure } from './samples.js';
 import { paymentWarnings, paymentsEnsure } from './payments.js';
 import { ptnInfoWarnings, ptnInfoEnsure } from './ptnhome.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const TK = { rec: {}, loaded: false, loading: false, src: '', lv: '', who: '', st: 'open', q: '', unsub: null };
 const LS = 'ptn-db';
@@ -63,7 +64,7 @@ export function openRedCount() { try { load(); return collectTasks().filter(x =>
 // ---------------------------------------------------------------- giao diện
 export function renderTasks() {
   const host = C.$('#tab-tasks'); if (!host) return;
-  if (!can('tasks.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Công việc cần xử lý.</p></div>'; return; }
+  if (!can('tasks.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Công việc cần xử lý.</p></div>'); return; }
   load();
   const all = collectTasks(), people = staffData().list.filter(s => s.trangThai !== 'left').sort((a, b) => a.hoTen.localeCompare(b.hoTen, 'vi'));
   const L = all.filter(x => (!TK.src || x.src === TK.src) && (!TK.lv || x.level === TK.lv) && (!TK.who || (x.rec.assignee || '') === (TK.who === '_none' ? '' : TK.who)) && (TK.st === 'all' || x.state === TK.st)
@@ -78,7 +79,7 @@ export function renderTasks() {
       <input data-tknote="${esc(x.key)}" value="${esc(x.rec.note || '')}" placeholder="Ghi chú xử lý…">
       ${x.state === 'done' ? `<button class="btn xs ghost" data-act="tkReopen" data-k="${esc(x.key)}">↺ Mở lại</button>` : `<button class="btn xs" data-act="tkDone" data-k="${esc(x.key)}">✔ Đã xử lý</button><button class="btn xs ghost" data-act="tkSnooze" data-k="${esc(x.key)}" data-d="1">⏰ 1 ngày</button><button class="btn xs ghost" data-act="tkSnooze" data-k="${esc(x.key)}" data-d="7">7 ngày</button>`}
       <button class="btn xs ghost" data-act="tkGo" data-k="${esc(x.key)}">→ Mở</button></div></div></div>`;
-  host.innerHTML = `
+  setHTML(host, `
   <div class="kpis">
     ${['red', 'orange', 'yellow'].map(k => `<div class="kpi ${k === 'red' && n(k) ? 'bad' : k === 'orange' && n(k) ? 'warn' : ''}" data-act="tkLv" data-k="${k}" style="cursor:pointer"><b>${LV[k][0]} ${n(k)}</b><span>${LV[k][1]}</span></div>`).join('')}
     <div class="kpi"><b>${all.filter(x => x.state === 'done').length}</b><span>đã xử lý</span></div>
@@ -91,7 +92,7 @@ export function renderTasks() {
     <span class="seg">${[['open', 'Cần xử lý'], ['snoozed', 'Đang hoãn'], ['done', 'Đã xử lý'], ['all', 'Tất cả']].map(([k, t]) => `<button class="btn sm ${TK.st === k ? '' : 'ghost'}" data-act="tkSt" data-k="${k}">${t}</button>`).join('')}</span>
   </div>
   <p class="small muted">Chỉ hiện cảnh báo quan trọng: cọc cần siêu âm (6 ngày sau cọc cuối của mố / trụ), cọc cần thí nghiệm PDA (21 ngày sau cọc đầu, các cọc được chọn), cọc cần khoan mùn – dự án đang mở (<b>${esc(C.projShort(C.PID()))}</b>, đổi ở ô Dự án); và thiết bị sắp đến hạn / quá hạn hiệu chuẩn (toàn phòng thí nghiệm). Cảnh báo tự mất khi số liệu được cập nhật. Bấm "Mở" để đến đúng chỗ cập nhật.</p>
-  <div class="tk-list">${L.map(row).join('') || `<div class="card"><p class="muted">${TK.st === 'open' ? '✔ Không có việc cần xử lý.' : 'Không có mục phù hợp.'}</p></div>`}</div>`;
+  <div class="tk-list">${L.map(row).join('') || `<div class="card"><p class="muted">${TK.st === 'open' ? '✔ Không có việc cần xử lý.' : 'Không có mục phù hợp.'}</p></div>`}</div>`);
 }
 
 // ---------------------------------------------------------------- sự kiện

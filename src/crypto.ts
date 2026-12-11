@@ -1,3 +1,4 @@
+import { setHTML, insertHTML } from './ui/html';
 // ================================================================ MÃ HÓA FILE SAO LƯU BẰNG MẬT KHẨU (v5.34)
 // Web Crypto API có sẵn trong trình duyệt (không thư viện ngoài):
 //   khóa = PBKDF2-SHA256(mật khẩu, salt ngẫu nhiên 16 byte, 600 000 vòng) → AES-GCM 256 bit, IV ngẫu nhiên 12 byte.
@@ -47,10 +48,10 @@ export function askPassword(mode: 'set' | 'ask', title: string, note = ''): Prom
   return new Promise(res => {
     let d = document.getElementById('dlgPw') as HTMLDialogElement | null;
     if (!d) { d = document.createElement('dialog'); d.id = 'dlgPw'; d.className = 'dlg-pw'; document.body.appendChild(d); }
-    d.innerHTML = `<form method="dialog" class="pw-f"><h3>🔐 ${title}</h3>${note ? `<p class="small muted">${note}</p>` : ''}
+    setHTML(d, `<form method="dialog" class="pw-f"><h3>🔐 ${title}</h3>${note ? `<p class="small muted">${note}</p>` : ''}
       <label>Mật khẩu<input type="password" id="pw1" autocomplete="${mode === 'set' ? 'new-password' : 'current-password'}" required></label>
       ${mode === 'set' ? '<label>Nhập lại mật khẩu<input type="password" id="pw2" autocomplete="new-password"></label><p class="tiny" id="pwMsg"></p><p class="tiny muted">Mật khẩu không được lưu ở đâu. Quên mật khẩu thì không mở được file – hãy ghi lại ở nơi an toàn.</p>' : '<p class="tiny" id="pwMsg"></p>'}
-      <div class="btns"><button class="btn ok" value="ok">${mode === 'set' ? 'Mã hóa và tải về' : 'Mở file'}</button>${mode === 'set' ? '<button class="btn ghost" value="plain" formnovalidate>Không mã hóa</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Hủy</button></div></form>`;
+      <div class="btns"><button class="btn ok" value="ok">${mode === 'set' ? 'Mã hóa và tải về' : 'Mở file'}</button>${mode === 'set' ? '<button class="btn ghost" value="plain" formnovalidate>Không mã hóa</button>' : ''}<button class="btn ghost" value="cancel" formnovalidate>Hủy</button></div></form>`);
     const p1 = d.querySelector('#pw1') as HTMLInputElement, p2 = d.querySelector('#pw2') as HTMLInputElement | null, msg = d.querySelector('#pwMsg') as HTMLElement;
     p1.oninput = () => { if (mode === 'set') msg.textContent = pwStrength(p1.value).msg; };
     d.querySelector('form')!.onsubmit = (e: SubmitEvent) => {

@@ -1,4 +1,5 @@
 import { can } from './perms.ts';
+import { setHTML, insertHTML } from './ui/html';
 // ================================================================ QUẢN LÝ NHÂN SỰ (v5.25) – module PTN LAS-XD 58.042
 // Dữ liệu (collection mới, không đụng dữ liệu tiến độ cũ):
 //   staff/{maNV}               – hồ sơ: họ tên, chức vụ, trình độ, ngày vào, dự án hiện tại, trạng thái, bằng cấp – chứng chỉ (không kèm số hiệu)
@@ -96,9 +97,9 @@ const curAsg = maNV => ST.asg.filter(a => a.maNV === maNV && !a.denNgay).sort((a
 // ---------------------------------------------------------------- giao diện
 export function renderStaff() {
   const host = C.$('#tab-staff'); if (!host) return;
-  if (!can('staff.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nhân sự (Quản trị cấp ở Cài đặt → Người dùng → Vai trò PTN). Phân quyền chi tiết theo vai trò sẽ có ở giai đoạn Phân quyền.</p></div>'; return; }
+  if (!can('staff.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nhân sự (Quản trị cấp ở Cài đặt → Người dùng → Vai trò PTN). Phân quyền chi tiết theo vai trò sẽ có ở giai đoạn Phân quyền.</p></div>'); return; }
   load();
-  if (!ST.loaded) { host.innerHTML = `<div class="card"><p class="muted">${ST.err ? 'Không đọc được dữ liệu nhân sự: ' + esc(ST.err) : 'Đang tải dữ liệu nhân sự…'}</p></div>`; return; }
+  if (!ST.loaded) { setHTML(host, `<div class="card"><p class="muted">${ST.err ? 'Không đọc được dữ liệu nhân sự: ' + esc(ST.err) : 'Đang tải dữ liệu nhân sự…'}</p></div>`); return; }
   const active = ST.list.filter(s => s.trangThai !== 'left');
   const L = ST.list.filter(s => (ST.showLeft || s.trangThai !== 'left') && (!ST.proj || (ST.proj === '_none' ? !s.duAn || !(C.regList().some(p => p.id === s.duAn) || String(s.duAn).startsWith('ext:')) : s.duAn === ST.proj)) && (!ST.role || (s.chucVu || '') === ST.role)
     && (!ST.cert || personStatus(s) === ST.cert || (ST.cert === 'warn' && ['expired', 'soon', 'unknown', 'none'].includes(personStatus(s))))
@@ -107,7 +108,7 @@ export function renderStaff() {
   const cnt = k => active.filter(s => personStatus(s) === k).length;
   const roles = [...new Set(ST.list.map(s => s.chucVu).filter(Boolean))].sort();
   const projs = C.regList(), places = [...projs.map(p => p.id), ...new Set(ST.list.map(x => x.duAn).filter(v => String(v || '').startsWith('ext:')))];
-  host.innerHTML = `
+  setHTML(host, `
   <div class="ps-sum">
     <div class="ps-sb"><div class="ps-sb-h"><b>${active.length}</b><span>nhân sự đang làm việc</span></div><div class="ps-sb-l">${places.map(pid => `<button class="ps-chip ${ST.proj === pid ? 'on' : ''}" data-act="psProjF" data-id="${esc(pid)}"><span>${esc(projShort(pid))}</span><b>${active.filter(s => s.duAn === pid).length}</b></button>`).join('')}<button class="ps-chip ${ST.proj === '_none' ? 'on' : ''}" data-act="psProjF" data-id="_none"><span>Chưa phân công</span><b>${active.filter(s => !places.includes(s.duAn)).length}</b></button></div></div>
     <div class="ps-sb"><div class="ps-sb-h"><b>${active.reduce((a, s) => a + (s.certs || []).filter(isCC).length, 0)}</b><span>chứng chỉ</span></div><div class="ps-sb-l">
@@ -128,7 +129,7 @@ export function renderStaff() {
     <button class="btn sm ghost" data-act="psXlsx">Xuất Excel</button>
   </div>
   ${ST.view === 'board' ? boardHTML(L, projs) : ST.view === 'cards' ? cardsHTML(L) : tableHTML(L)}
-  <p class="tiny muted">Trạng thái chứng chỉ: xanh còn hạn hoặc không thời hạn · cam còn dưới ${CERT_T()} ngày · đỏ quá hạn. Để trống ngày hết hạn nghĩa là không thời hạn. Năm sinh, mã hệ thống và số hiệu chứng chỉ chỉ Quản trị xem được.</p>`;
+  <p class="tiny muted">Trạng thái chứng chỉ: xanh còn hạn hoặc không thời hạn · cam còn dưới ${CERT_T()} ngày · đỏ quá hạn. Để trống ngày hết hạn nghĩa là không thời hạn. Năm sinh, mã hệ thống và số hiệu chứng chỉ chỉ Quản trị xem được.</p>`);
 }
 const certItem = c => { const st = certStatus(c); return `<div class="ps-c"><span class="ps-dot ps-${ST_LB[st][0]}"></span>${esc(c.ten)} · ${c.ngayHetHan ? `<span class="ps-due ps-t-${ST_LB[st][0]}">hết hạn ${C.fmtDate(c.ngayHetHan)}</span>` : '<span class="muted">không thời hạn</span>'}</div>`; };
 const shortName = t => { t = (t || '').replace(/^(chứng chỉ|chứng nhận)\s*/i, ''); return t.length > 26 ? t.slice(0, 25) + '…' : t; };
@@ -174,7 +175,7 @@ function openProfile(id, isNew = false) {
   const hist = ST.asg.filter(a => a.maNV === s.id).sort((a, b) => (b.tuNgay || '').localeCompare(a.tuNgay || ''));
   const certRow = (c, i) => `<tr data-ci="${i}"><td><input data-cf="ten" value="${esc(c.ten)}" style="width:230px"></td><td><input data-cf="maHieu" value="${esc(pv.certNo[c.id] || '')}" style="width:190px"></td><td><select data-cf="loai"><option value="bang" ${!isCC(c) ? 'selected' : ''}>Bằng cấp</option><option value="cc" ${isCC(c) ? 'selected' : ''}>Chứng chỉ</option></select></td><td><input type="date" data-cf="ngayCap" value="${esc(c.ngayCap || '')}"></td><td><input type="date" data-cf="ngayHetHan" value="${esc(c.ngayHetHan || '')}" title="Để trống nếu không thời hạn"></td><td>${badge(certStatus(c))}</td><td><button class="btn xs ghost danger" data-crm="${i}">✕</button></td></tr>`;
   const draw = () => {
-    dlg.innerHTML = `<div class="dlg-h"><h3>${isNew ? 'Thêm nhân sự' : esc(s.hoTen) + ' – ' + esc(s.id)}</h3><button class="btn ghost sm" data-close>✕</button></div>
+    setHTML(dlg, `<div class="dlg-h"><h3>${isNew ? 'Thêm nhân sự' : esc(s.hoTen) + ' – ' + esc(s.id)}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       ${(s.canCheck || []).length ? `<div class="imp-warn"><b>⚑ Cần kiểm tra:</b><ul>${s.canCheck.map(x => `<li>${esc(x)}</li>`).join('')}</ul><label class="chk sm"><input type="checkbox" id="pfClr"> Đã kiểm tra xong – bỏ cờ</label></div>` : ''}
       <div class="pf-grid">
@@ -200,7 +201,7 @@ function openProfile(id, isNew = false) {
       ${isNew ? '<p class="small muted">Điều động được ghi cùng lúc khi bấm Lưu.</p>' : `<div class="btns"><button class="btn sm" id="pfMove">Ghi điều động / cập nhật phân công</button></div>`}
       <table class="grid compact"><thead><tr><th>Dự án</th><th>Vai trò</th><th>Hạng mục</th><th>Từ ngày</th><th>Đến ngày dự kiến</th><th>Kết thúc thực tế</th></tr></thead><tbody>${hist.map(a => `<tr><td>${esc(projShort(a.projectId))}</td><td>${esc(a.vaiTro)}</td><td>${esc(a.hangMuc || '')}</td><td>${C.fmtDate(a.tuNgay) || '–'}</td><td>${a.denNgayDuKien ? C.fmtDate(a.denNgayDuKien) : '–'}</td><td>${a.denNgay ? C.fmtDate(a.denNgay) : '<b>đang làm</b>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có lịch sử phân công.</td></tr>'}</tbody></table>
       <div class="btns">${ed ? `<button class="btn ok" id="pfSave">💾 Lưu</button>${isNew ? '' : `<button class="btn ghost" id="pfLeft">${s.trangThai === 'left' ? '↺ Làm việc trở lại' : 'Đánh dấu đã nghỉ việc'}</button>`}` : ''}</div>
-    </div>`;
+    </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const asgForm = () => ({ vaiTro: C.$('#pfVt').value.trim(), tuNgay: C.$('#pfTu').value || today(), denNgayDuKien: C.$('#pfDen').value || '', hangMuc: C.$('#pfHm').value.trim() });
     const certsFromForm = () => { C.$$('#pfCerts tr').forEach(tr => { const c = s.certs[+tr.dataset.ci]; tr.querySelectorAll('[data-cf]').forEach(el => { const f = el.dataset.cf; if (f === 'maHieu') pv.certNo[c.id] = el.value.trim(); else c[f] = el.value.trim() || null; }); c.khongThoiHan = !c.ngayHetHan; }); };
@@ -235,13 +236,13 @@ function destOf(el) {
 function quickMove(id, preset) {
   const s = ST.list.find(x => x.id === id); if (!s) return;
   const a = curAsg(id) || {}, dlg = C.$('#dlgHelp');
-  dlg.innerHTML = `<div class="dlg-h"><h3>Điều động – ${esc(s.hoTen)} (${esc(s.id)})</h3><button class="btn ghost sm" data-close>✕</button></div>
+  setHTML(dlg, `<div class="dlg-h"><h3>Điều động – ${esc(s.hoTen)} (${esc(s.id)})</h3><button class="btn ghost sm" data-close>✕</button></div>
   <div class="imp-prev"><p class="small">Đang ở: <b>${esc(projShort(s.duAn) || 'Chưa phân công')}</b>${a.tuNgay ? ` từ ${C.fmtDate(a.tuNgay)}` : ''}${a.denNgayDuKien ? ` đến ${C.fmtDate(a.denNgayDuKien)} (dự kiến)` : ''}</p>
   <div class="pf-grid"><label>Điều động đến dự án${destHTML('qmTo', preset && preset !== '_none' ? preset : s.duAn)}</label>
   <label>Vai trò tại dự án<input id="qmVt" value="${esc(a.vaiTro || s.chucVu || '')}"></label>
   <label>Từ ngày<input type="date" id="qmTu" value="${esc(today())}"></label><label>Đến ngày (dự kiến)<input type="date" id="qmDen" value=""></label>
   <label style="grid-column:1/-1">Hạng mục phụ trách<input id="qmHm" value="${esc(a.hangMuc || '')}"></label></div>
-  <div class="btns"><button class="btn ok" id="qmGo">Ghi điều động</button></div></div>`;
+  <div class="btns"><button class="btn ok" id="qmGo">Ghi điều động</button></div></div>`);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   C.$('#qmTo').oninput = C.$('#qmTo').onchange = e => { if (destOf(e.target) === (s.duAn || '')) { C.$('#qmTu').value = a.tuNgay || today(); C.$('#qmDen').value = a.denNgayDuKien || ''; } else { C.$('#qmTu').value = today(); C.$('#qmDen').value = ''; } };
   if (preset && preset !== '_none') C.$('#qmTo').value = projShort(preset);
@@ -301,11 +302,11 @@ function importDialog() {
     for (const x of arr) for (const c of x.bangCapChungChi || []) if (/chứng chỉ/i.test(c.ten) && !c.khongThoiHan && !c.ngayHetHan) (flags[x.maNV] ||= []).push(`${c.ten.replace(/\.$/, '')}: chưa có số hiệu / ngày cấp / ngày hết hạn`);
     const exist = new Set(ST.list.map(s => s.id));
     const dlg = C.$('#dlgHelp');
-    dlg.innerHTML = `<div class="dlg-h"><h3>📥 Nhập nhân sự – ${esc(f.name)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
+    setHTML(dlg, `<div class="dlg-h"><h3>📥 Nhập nhân sự – ${esc(f.name)}</h3><button class="btn ghost sm" data-close>✕</button></div><div class="imp-prev">
       <p><b>${arr.length}</b> nhân sự (${arr.filter(x => exist.has(x.maNV)).length} đã có → cập nhật, ${arr.filter(x => !exist.has(x.maNV)).length} mới) · <b>${arr.reduce((a, x) => a + (x.bangCapChungChi || []).length, 0)}</b> bằng cấp – chứng chỉ. Chạy lại nhiều lần không sinh trùng; ô để trống trong file không xóa dữ liệu đã có.</p>
       <h4>Ánh xạ dự án</h4><table class="grid compact"><thead><tr><th>Mã trong file</th><th>Số người</th><th>Dự án trong ứng dụng</th></tr></thead><tbody>${codes.map(c => `<tr><td><b>${esc(c || '(trống)')}</b></td><td class="c">${arr.filter(x => (x.duAnHienTai || '') === c).length}</td><td><select data-map="${esc(c)}"><option value="">– Chưa phân công –</option>${C.regList().map(p => `<option value="${esc(p.id)}" ${map[c] === p.id ? 'selected' : ''}>${esc(projName(p.id))}</option>`).join('')}</select>${map[c] ? '' : ' <span class="late small">chưa khớp – chọn tay</span>'}</td></tr>`).join('')}</tbody></table>
       ${Object.keys(flags).length ? `<div class="imp-warn"><b>⚑ ${Object.keys(flags).length} nhân sự sẽ được gắn cờ "cần kiểm tra":</b><ul>${Object.entries(flags).map(([m, L]) => `<li>${esc(m)} ${esc(arr.find(x => x.maNV === m).hoTen)}: ${esc(L.join('; '))}</li>`).join('')}</ul></div>` : ''}
-      <div class="btns"><button class="btn ok" id="impGo">✔ Nhập ${arr.length} nhân sự</button><span class="small muted">Nên bấm "Sao lưu TẤT CẢ" ở Cài đặt → Dữ liệu trước khi nhập lần đầu.</span></div></div>`;
+      <div class="btns"><button class="btn ok" id="impGo">✔ Nhập ${arr.length} nhân sự</button><span class="small muted">Nên bấm "Sao lưu TẤT CẢ" ở Cài đặt → Dữ liệu trước khi nhập lần đầu.</span></div></div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     C.$('#impGo').onclick = async () => {
       C.$$('[data-map]').forEach(el => { map[el.dataset.map] = el.value; });

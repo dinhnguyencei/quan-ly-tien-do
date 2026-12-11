@@ -7,6 +7,7 @@ import { TCOL, RCOL, STATE_COL } from './viz-consts.js';
 import { M3, load3d } from './lazy3d.ts';
 import { CTR } from './route.js';
 import { download, toXLSX } from './io.js';
+import { setHTML, insertHTML } from './ui/html';
 let E = null;
 export function init(env) { E = env; }
 function tKpiHTML(st) {
@@ -117,7 +118,7 @@ function renderTOver() {
   const info = rd ? `<table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${E.esc(cfg.km)}</td></tr><tr><td>Chiều dài tuyến</td><td>${E.fmtM((cfg.ch1 - cfg.ch0) / 1000, 2)} km</td></tr><tr><td>Tính khối lượng</td><td><b>${E.fmtM(st.len / 1000, 2)} km</b></td></tr></tbody></table>
       <div class="small"><b>Không tính (${(cfg.excl || []).length} công trình):</b></div><div class="ex-list">${(cfg.excl || []).map(x => `<span>${x.kind === 'tunnel' ? '🚇' : '🌉'} ${E.esc(x.name)} <small class="muted">${fmtKm(x.from, 0)}–${fmtKm(x.to, 0)}</small></span>`).join('')}</div>` : `<table class="grid compact kv"><tbody><tr><td>Lý trình</td><td>${E.esc(cfg.km)}</td></tr><tr><td>Chiều dài</td><td><b>${tubes.length > 1 ? `${tubes.length} ống × ${E.fmtM(cfg.ch1 - cfg.ch0, 0)} m` : E.fmtM(st.len, 2) + ' m'}</b></td></tr><tr><td>Block vỏ hầm</td><td>${st.blocks.filter(b => !b.pre).length} block${E.preLen(cfg) ? ` + ${E.fmtM(E.preLen(cfg), 2)} m đã TC trước` : ''}</td></tr>
       <tr><td>Vỏ hầm đã đổ</td><td>${st.Q.lining ? `${st.Q.lining.done}/${st.Q.lining.total} block` : '–'}</td></tr>${tubes.map((id, i) => `<tr><td>Mặt đào${tubes.length > 1 ? ' – ' + E.esc(tn(id)) : ''}</td><td>${sts[i].exc?.length ? sts[i].exc.map(x => fmtKm(x[1], 0)).join(', ') : 'chưa đào'}</td></tr>`).join('')}${tubes.length > 1 ? `<tr><td>Ngách ngang</td><td>${(cfg.cross || []).length} ngách</td></tr>` : ''}</tbody></table>${cfg.blocksNote ? `<p class="tiny muted">${E.esc(cfg.blocksNote)}</p>` : ''}`;
-  E.$('#tab-tover').innerHTML = `
+  setHTML(E.$('#tab-tover'), `
   <div class="lov-head">
     <div class="lov-t"><div class="tiny muted">${E.esc(E.S.project.shortName || E.S.project.projectName)}</div><h2>${rd ? '🛣️' : '🚇'} ${E.esc(cfg.name)}</h2><div class="muted small">${E.esc(cfg.km)} · ${rd ? `${E.fmtM(st.len / 1000, 2)} km tính khối lượng` : tubes.length > 1 ? `${tubes.length} ống × ${E.fmtM(cfg.ch1 - cfg.ch0, 0)} m, ${(cfg.cross || []).length} ngách ngang` : `${E.fmtM(st.len, 0)} m`} · đến <b>${fmtDate(E.D)}</b></div></div>
     <div class="lov-main"><b>${st.project.toFixed(1)}%</b><span>hoàn thành trung bình ${st.items.length} hạng mục</span><i class="kb"><i style="width:${st.project}%"></i></i></div>
@@ -142,7 +143,7 @@ function renderTOver() {
     const s2 = tunnelState(E.S.bridges[id].config, E.S.bridges[id], E.D);
     return `<tr class="click" data-act="openBridge" data-id="${id}"><td><b>${E.esc(E.S.bridges[id].config.name)}</b></td>${TIT.map(([k]) => `<td class="r">${s2.pct(k).toFixed(1)}%</td>`).join('')}</tr>`;
   }).join('')}</tbody></table></div></section>` : ''}
-  </div>`;
+  </div>`);
 }
 // ---- 3D
 function renderT3DSide() {
@@ -175,22 +176,22 @@ function renderT3DSide() {
         <tr><td>Lớp phòng nước</td><td>${dIn('wp', b.code)}</td></tr><tr><td>Bê tông vỏ hầm</td><td>${dIn('lining', b.code)}</td></tr>
         <tr><td>CTB tại đoạn</td><td>${E.fmtM(segLen(mergeSegs(st.ctb, b.s, b.e)))} / ${E.fmtM(b.e - b.s)} m</td></tr><tr><td>BT mặt đường</td><td>${E.fmtM(segLen(mergeSegs(st.btmd, b.s, b.e)))} / ${E.fmtM(b.e - b.s)} m</td></tr></tbody></table>
         <div class="btns"><button class="btn sm ghost" data-act="tFocus">🔍 Xem cận block này</button></div>` : '<p class="small muted">Chạm vào vỏ hầm trên mô hình hoặc chọn trong danh sách.</p>'}</div>`;
-  el.innerHTML = `
+  setHTML(el, `
     <div class="card"><h3>Chú giải & lớp hiển thị</h3><div class="lay2">${lay.map(([k, n, c]) => `<label class="lay-c ${keys.includes(k) ? '' : 'aux'}"><input type="checkbox" data-tlayer="${k}" ${E.TV?.layers[k] !== false ? 'checked' : ''}><i class="sw" style="background:${c}"></i><span>${n}</span>${keys.includes(k) ? `<b>${sg.pct(k).toFixed(0)}%</b>` : ''}</label>`).join('')}</div>
       <p class="tiny muted">${road ? 'Màu = lớp đã thi công · mờ = chưa thi công · toàn tuyến được phóng đại bề rộng, chiều cao.' : `${E.CF.twin ? '2 ống song song cách tim 30 m, tuyến cong dần sang phải (minh họa), nối bằng 9 ngách ngang; ống đang chọn ở phía trước. Khối núi cắt dọc theo tim ống phía sau – bỏ tích "Khối núi" để ẩn. Cửa hầm: mái taluy giật cấp có cơ (bóng mờ) – thuộc lớp "Lề, đắp trả". ' : ''}${keys.includes('exc') ? 'Khối đá xám mờ = phần chưa đào; ⛏ = gương đào. ' : ''}Bỏ tích để ẩn lớp.`}</p></div>
     <div class="card tsum"><h3>Khối lượng đã thi công <span class="muted small">${sg !== st ? 'cả 2 ống · ' : ''}đến ${fmtDate(E.D)}</span></h3>
       <table class="grid compact"><thead><tr><th>Hạng mục</th><th class="r">Đã thi công</th><th class="r">Tổng</th><th class="r">%</th></tr></thead><tbody>
       ${E.TI().map(([k]) => `<tr><td><i class="sw" style="background:${E.TCOLS()[k]}"></i>${E.NM(k)}</td><td class="r"><b>${E.fmtM(sg.Q[k].doneLen)}</b> m${isBlockItem(k) ? `<div class="tiny muted">${sg.Q[k].done}/${sg.Q[k].total} block</div>` : ''}</td><td class="r">${E.fmtM(sg.Q[k].len, 0)} m</td><td class="r"><b>${sg.pct(k).toFixed(1)}</b></td></tr>`).join('')}
       </tbody><tfoot><tr><td><b>Trung bình</b></td><td></td><td></td><td class="r"><b>${sg.project.toFixed(1)}</b></td></tr></tfoot></table></div>
-    ${pickCard}`;
+    ${pickCard}`);
 }
 // ---- ô chọn hạng mục 3D (dự án cầu kèm hầm, đường): Toàn tuyến | Hầm | Cầu | Đường
 function renderRoute() {
   if (!M3.road) {
     const h = E.$('#host-route');
-    if (h && !h.querySelector('canvas')) h.innerHTML = '<p class="muted" style="padding:24px">Đang tải mô hình 3D…</p>';
+    if (h && !h.querySelector('canvas')) setHTML(h, '<p class="muted" style="padding:24px">Đang tải mô hình 3D…</p>');
     load3d('road').then(() => {
-      if (h) h.innerHTML = '';
+      if (h) setHTML(h, '');
       if (E.tab === 'route') E.render();
     }).catch(() => E.toast('Không tải được mô hình 3D – kiểm tra kết nối mạng.'));
     return;
@@ -208,20 +209,20 @@ function renderRoute() {
     E.RV.update(d);
   }
   const VIEWS = [['iso', '🧊 Phối cảnh 3D'], ['top', '⬇ Mặt bằng (bình đồ)']];
-  E.$('#routeBar').innerHTML = `<div class="tb3">${E.cat3dHTML()}
+  setHTML(E.$('#routeBar'), `<div class="tb3">${E.cat3dHTML()}
     <div class="tg"><span class="tl">Góc nhìn</span><select id="rViewSel">${VIEWS.map(([v, n]) => `<option value="${v}" ${E.RW.view === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     ${E.CTR_ON() ? `<div class="tg"><span class="tl">Tô màu</span><select id="rCtrMode"><option value="mix" ${E.RW.cm === 'mix' ? 'selected' : ''}>Kết hợp (tiến độ + dải nhà thầu)</option><option value="prog" ${E.RW.cm === 'prog' ? 'selected' : ''}>Theo tiến độ</option><option value="ctr" ${E.RW.cm === 'ctr' ? 'selected' : ''}>Theo nhà thầu</option></select></div>
     <div class="tg"><span class="tl">Nhà thầu</span><select id="rCtrF"><option value="">Tất cả</option>${E.ctrMain().map(k => `<option value="${k}" ${E.RW.cf === k ? 'selected' : ''}>${E.esc(CTR[k].n)}</option>`).join('')}</select></div>` : ''}
     <div class="tg"><span class="tl">Chế độ xem</span><select id="rBaseSel"><option value="terrain" ${E.RW.base !== 'grid' ? 'selected' : ''}>⛰ Phối cảnh đồi núi</option><option value="grid" ${E.RW.base === 'grid' ? 'selected' : ''}>▦ Chỉ công trình (nền lưới)</option></select></div>
     <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn" data-fs="host-route">${E.fsBtnTxt()}</button></div>
     <div class="tg"><span class="tl">&nbsp;</span><button class="fs-btn ghost2" data-act="rSide" title="Bật / tắt bảng tiến độ các hạng mục">${E.RW.side ? 'Ẩn bảng tiến độ' : 'Bảng tiến độ'}</button></div>
-    <div class="tg r-min"><span class="tl">&nbsp;</span><button class="btn xs ghost" data-act="rTbMin" title="Thu gọn thanh điều khiển">${E.$('#host-route').classList.contains('tb-min') || (!E.RW.tbInit && innerWidth < 720) ? 'Hiện điều khiển' : 'Ẩn'}</button></div></div>`;
+    <div class="tg r-min"><span class="tl">&nbsp;</span><button class="btn xs ghost" data-act="rTbMin" title="Thu gọn thanh điều khiển">${E.$('#host-route').classList.contains('tb-min') || (!E.RW.tbInit && innerWidth < 720) ? 'Hiện điều khiển' : 'Ẩn'}</button></div></div>`);
   if (!E.RW.tbInit) { E.RW.tbInit = 1; if (innerWidth < 720) E.$('#host-route').classList.add('tb-min'); }
   E.$('#tab-route .split').classList.toggle('noside', !E.RW.side);
   if (!E.$('#rNav')) {
-    E.$('#host-route').insertAdjacentHTML('beforeend', E.navHTML('rNav'));
+    insertHTML(E.$('#host-route'), 'beforeend', E.navHTML('rNav'));
     E.$$('#rNav .v-mode button').forEach(b => b.classList.toggle('on', b.dataset.tnav === 'pan'));
-    E.$('#host-route').insertAdjacentHTML('beforeend', '<div class="r-help">Kéo: di chuyển · cuộn / chụm: phóng to · chuột phải / 2 ngón: xoay · nhấp đúp: phóng tới điểm</div>');
+    insertHTML(E.$('#host-route'), 'beforeend', '<div class="r-help">Kéo: di chuyển · cuộn / chụm: phóng to · chuột phải / 2 ngón: xoay · nhấp đúp: phóng tới điểm</div>');
   }
   renderRouteSide();
 }
@@ -233,7 +234,7 @@ function renderRouteSide() {
   const pRow = (id, name, sub, p, c, km, span = 650) => `<tr><td class="click" data-act="routeOpen" data-id="${id}"><b>${E.esc(name)}</b><div class="tiny muted">${sub}</div></td><td class="rbar">${E.bar(p, c)}<b>${p.toFixed(1)}%</b></td><td>${km ? `<button class="btn xs ghost" data-act="routeGo" data-v="${km}" data-s="${span}" title="Phóng tới cầu trên mô hình">🔍</button>` : ''}</td></tr>`;
   const bOrder = d.bridges.slice().sort((a, b) => a.km - b.km);
   const cb = (k, n) => `<label class="chk lay"><input type="checkbox" data-rlayer="${k}" ${E.RV?.layers[k] !== false ? 'checked' : ''}>${n}</label>`;
-  el.innerHTML = `
+  setHTML(el, `
     ${E.RSEL ? routeCardHTML(E.RSEL) : ''}
     <div class="card"><h3>Toàn tuyến <span class="muted small">Km39+740 – Km60+000 · đến ${fmtDate(E.D)}</span></h3>
       <table class="grid compact rt-list"><tbody>
@@ -241,7 +242,7 @@ function renderRouteSide() {
       ${r ? pRow(r.cfg.id, r.cfg.name, `${E.fmtM(r.st.len / 1000, 2)} km tính khối lượng`, r.st.project, RCOL.k98) : ''}
       ${bOrder.map(b => pRow(b.id, b.name, fmtKm(b.km) + (b.over ? ' · cầu vượt' : ''), b.pct, E.col('done'), b.km, Math.round(Math.max(550, (b.to - b.from) * 2.3)))).join('')}
       </tbody></table><p class="tiny muted">Chạm vào một dòng hoặc công trình trên mô hình để xem chi tiết.</p></div>
-    <div class="card rt-ov" id="rLeg"></div>`;
+    <div class="card rt-ov" id="rLeg"></div>`);
   renderRouteLegend(d);
 }
 // thẻ thông tin khi bấm công trình / đoạn đường trên 3D toàn tuyến
@@ -296,13 +297,13 @@ function renderRouteLegend(d) {
     cb = (k, n) => `<label class="chk"><input type="checkbox" data-rlayer="${k}" ${E.RV?.layers[k] !== false ? 'checked' : ''}>${n}</label>`;
   const sw = (c, n, o = 1) => `<span><i class="sw" style="background:${c};opacity:${o}"></i>${n}</span>`;
   el.classList.toggle('min', !E.RW.leg);
-  el.innerHTML = `<div class="rt-ov-h" data-act="rLeg"><b>Chú giải</b><span>${E.RW.leg ? '▾' : '▸'}</span></div>${E.RW.leg ? `
+  setHTML(el, `<div class="rt-ov-h" data-act="rLeg"><b>Chú giải</b><span>${E.RW.leg ? '▾' : '▸'}</span></div>${E.RW.leg ? `
     <div class="rt-ov-b"><div class="rt-g"><b>Đường</b>${r ? r.st.items.map(k => sw(E.TCOLS()[k], E.NM(k))).join('') : ''}${sw('#e4e9ef', 'Chưa thi công')}</div>
     <div class="rt-g"><b>Hầm</b>${(d.tunnels[0]?.st.items || []).map(k => sw(STATE_COL[k === 'shot' ? 'shot' : k], E.NM(k))).join('')}${sw('#9aa1a8', 'Chưa đào')}</div>
     <div class="rt-g"><b>Cầu</b>${sw(E.col('done'), 'Đã thi công')}${sw('#a9bccf', 'Cọc chưa thi công', .5)}</div>
     ${E.CTR_ON() ? `<div class="rt-g"><b>Nhà thầu (dải màu 2 bên tuyến)</b>${Object.entries(CTR).filter(([, c]) => !c.partner).map(([k, c]) => `<span><i class="sw" style="background:${c.c};opacity:${c.ext ? .55 : 1}"></i>${E.esc(c.n)}${c.ext ? ' (không theo dõi)' : ''}</span>`).join('')}</div>` : ''}
     <div class="rt-g lay">${cb('road', 'Đường')}${cb('tunnel', 'Hầm')}${cb('bridge', 'Cầu')}${cb('hc', 'Hầm chui')}${E.CTR_ON() ? cb('ctr', 'Nhà thầu') : ''}${cb('labels', 'Nhãn')}</div>
-    <p class="tiny muted">Đường: 2 đơn nguyên trái / phải tuyến (theo chiều lý trình tăng), màu theo lớp cao nhất đã thi công của từng làn. Bề rộng, chiều cao phóng đại (chỉnh ở Cài đặt → 3D). Kéo thanh lý trình hoặc bấm bản đồ thu nhỏ ở góc phải để di chuyển.</p></div>` : ''}`;
+    <p class="tiny muted">Đường: 2 đơn nguyên trái / phải tuyến (theo chiều lý trình tăng), màu theo lớp cao nhất đã thi công của từng làn. Bề rộng, chiều cao phóng đại (chỉnh ở Cài đặt → 3D). Kéo thanh lý trình hoặc bấm bản đồ thu nhỏ ở góc phải để di chuyển.</p></div>` : ''}`);
 }
 // ---- nhập tiến độ
 // ---- nhập tiến độ hầm: 4 hạng mục tách riêng
@@ -417,7 +418,7 @@ function renderTInput() {
         <td class="nowrap"><button class="btn xs ghost" data-act="tGoKm" data-v="${(e.from + e.to) / 2}" title="Xem 3D">🧊</button>${ed ? `<button class="btn xs ghost danger" data-act="tDel" data-k="${k}" data-id="${e.id}">🗑</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Chưa có ngày thi công nào.</td></tr>'}</tbody>
       ${ents.length ? `<tfoot><tr><td><b>Cộng</b></td><td></td><td></td><td class="r"><b>${E.fmtM(tot, 2)}</b></td><td colspan="2" class="small muted">lũy kế không trùng lặp: ${E.fmtM(st.Q[k].doneLen, 2)} m</td></tr></tfoot>` : ''}</table></div></section>`;
   }
-  E.$('#tab-tinput').innerHTML = head + body;
+  setHTML(E.$('#tab-tinput'), head + body);
 }
 // ---- BÁO CÁO TỔNG THỂ: hầm, cầu, đường (dự án QN-PLK)
 function renderTotalReport(bar_) {
@@ -481,7 +482,7 @@ function renderTotalReport(bar_) {
   // cảnh báo gộp theo nhóm (không lặp lại số liệu đã có ở các bảng)
   const WG = [...tuns.map(t => ['🚇 ' + t.cfg.name, twarn(t).map(w => w.text)]), ...(road ? [['🛣️ ' + road.cfg.name, E.tunnelWarnings(road.cfg, road.st).map(w => w.text)]] : []), ['🌉 Cầu – siêu âm, PDA, khoan mùn quá hạn', brows.flatMap(r => r.w.filter(w => w.level === 'late').map(w => `${r.c.name}: ${w.text}`))], ...(E.CTR_ON() ? [['👷 Nhà thầu chậm tiến độ', E.ctrWarnings().map(w => w.text)]] : [])].filter(g => g[1].length);
   const nW = WG.reduce((a, g) => a + g[1].length, 0);
-  E.$('#rpBody').innerHTML = bar_ + `<div id="report" class="report">
+  setHTML(E.$('#rpBody'), bar_ + `<div id="report" class="report">
    ${E.reportHead(`BÁO CÁO TIẾN ĐỘ TỔNG THỂ${E.PTX()}`, E.esc(E.S.project.projectName) + ' · Km39+740 – Km60+000')}
    ${H('Tổng hợp chung')}
    <p class="rp-lead">Đến ngày <b>${fmtDate(E.D)}</b>, toàn dự án đạt <b>${tot.toFixed(1)}%</b> (trung bình ${mainP.length} hạng mục chính)${E.RP.from ? `; kỳ báo cáo ${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}` : ''}. ${nW ? `Có <b class="late">${nW} cảnh báo</b> cần xử lý (mục ${['I', 'II', 'III', 'IV', 'V'][E.CTR_ON() ? 3 : 2]}).` : 'Không có cảnh báo quá hạn.'}</p>
@@ -507,7 +508,7 @@ function renderTotalReport(bar_) {
     if (tuns.some(t => twarn(t).length) || road && E.tunnelWarnings(road.cfg, road.st).length) K.push('Rà soát trình tự thi công các đoạn có cảnh báo trình tự (hầm, đường); bổ sung nghiệm thu lớp dưới trước khi thi công lớp trên.');
     return K.length ? `<p class="rp-k"><b>Kiến nghị:</b></p><ol class="rp-warn">${K.map(x => `<li>${E.esc(x)}</li>`).join('')}</ol>` : '';
   })()}
-   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
+   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`);
 }
 // ---- báo cáo hầm
 // ---- báo cáo hầm
@@ -524,7 +525,7 @@ function renderTunnelReport(bar_, ids = BRIDGE_IDS) {
     ...e,
     tube: tnm(r)
   }))).sort((a, b) => a.d.localeCompare(b.d) || a.k.localeCompare(b.k));
-  E.$('#rpBody').innerHTML = bar_ + `<div id="report" class="report">
+  setHTML(E.$('#rpBody'), bar_ + `<div id="report" class="report">
    ${E.reportHead(`BÁO CÁO TIẾN ĐỘ${E.PTX()} – ${E.esc((E.TUNP() ? E.S.project.shortName || E.S.project.projectName : rows[0].c.name).toUpperCase())}`, E.esc(E.S.project.projectName) + (E.TUNP() ? '' : ' · ' + E.esc(rows[0].c.km)))}
    ${twin ? (() => {
     const all = E.combState(rows.map(r => r.s)),
@@ -549,7 +550,7 @@ function renderTunnelReport(bar_, ids = BRIDGE_IDS) {
    <h3>Chi tiết thi công trong kỳ (${det.length})</h3>
    ${det.length ? `<table class="grid compact small"><thead><tr><th>Ngày</th>${rows.length > 1 ? '<th>Ống hầm</th>' : ''}<th>Hạng mục</th><th>Vị trí</th><th class="r">Khối lượng (m)</th></tr></thead><tbody>${det.map(e => `<tr><td>${fmtDate(e.d)}</td>${rows.length > 1 ? `<td>${E.esc(e.tube)}</td>` : ''}<td>${TNAME[e.k]}</td><td>${E.esc(e.where)}</td><td class="r">${E.fmtM(e.m, 2)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Không có khối lượng thi công trong kỳ.</p>'}
    ${rows.flatMap(r => E.tunnelWarnings(r.c, r.s)).length ? `<h3>Cảnh báo trình tự</h3>${rows.flatMap(r => E.tunnelWarnings(r.c, r.s).map(w => `<p class="${w.level === 'late' ? 'late' : ''}">⚠ ${E.esc(tnm(r))}: ${E.esc(w.text)} – <span class="small">${E.esc(w.sub)}</span></p>`)).join('')}` : ''}
-   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`;
+   ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`);
 }
 // ---- cài đặt dự án hầm
 // ---- cài đặt dự án hầm
@@ -574,14 +575,14 @@ function renderTunnelSettings() {
     <tr><td>Đoạn vỏ đã thi công trước</td><td>${E.preLen(c) ? `${E.fmtM(E.preLen(c), 2)} m: ${E.esc(E.preTxt(c))}` : 'không'}</td></tr></tbody></table>
     ${mixed && ad ? `<label>Chia lại block đều, dài (m)<input type="number" id="akBlockL" min="4" max="30" step="0.5" value="${(+(c.blocks[0]?.L || 12)).toFixed(1)}"></label><p class="tiny muted">Tiến độ block giữ theo mã B1, B2… Khi có bảng block thiết kế, gửi file để cập nhật chính xác.</p>` : ''}
     ${E.TUNP() ? '<p class="small muted">Muốn đổi lý trình, danh sách block hoặc vị trí đoạn đã thi công: tải "File mẫu của dự án đang mở", sửa rồi chọn "Cập nhật dự án đang mở" (tiến độ các block giữ nguyên mã được giữ lại).</p>' : ''}</div>`;
-  E.$('#tab-settings').innerHTML = `<div class="set-grid">${E.onlineSettingsHTML()}
+  setHTML(E.$('#tab-settings'), `<div class="set-grid">${E.onlineSettingsHTML()}
   ${ad ? E.importCardHTML() + E.projectCardHTML() + '</div>' : ''}
   ${itemCard}
   <div class="card wide"><h3>Dữ liệu</h3><div class="btns">
     <button class="btn" data-act="backup">💾 Sao lưu (JSON)</button>${ad ? '<button class="btn ghost" data-act="restore">📂 Khôi phục từ JSON</button>' : ''}
     <button class="btn ghost" data-act="xlsx">⬇ Xuất Excel tiến độ ${road ? 'đường' : 'hầm'}</button></div>
     ${mixed ? '<p class="small muted">Cài đặt riêng của từng cầu (mố trụ, nhịp, dầm, quy tắc siêu âm / PDA): chọn cầu ở ô "Hạng mục" đầu trang.</p>' : ''}</div>
-  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${mixed ? 'dự án cầu – hầm – đường' : 'dự án hầm'}</p>`;
+  </div><p class="small muted center">Phiên bản ${APP_VERSION} · ${mixed ? 'dự án cầu – hầm – đường' : 'dự án hầm'}</p>`);
 }
 function tunnelXlsx(ids = BRIDGE_IDS) {
   const cfg0 = E.S.bridges[ids[0]].config,

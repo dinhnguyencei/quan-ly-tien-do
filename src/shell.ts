@@ -3,6 +3,7 @@
 // menu bên nhóm theo chức năng (không icon), đường dẫn mục trên đầu nội dung, điện thoại: ngăn kéo + thanh điều hướng dưới.
 // Không đổi logic các tab: vẫn dùng nút #tabs button[data-tab]. Giao diện cũ: Cài đặt → Giao diện, hoặc ?ui=classic.
 import { PENDING } from './cloud.js';
+import { setHTML, insertHTML } from './ui/html';
 export interface ShellUser { name?: string; email?: string; role?: string; photo?: string }
 type Ctx = {
   setTab: (t: string) => void; tab: () => string; redCount: () => number; canTasks: () => boolean;
@@ -34,7 +35,7 @@ const label = (t: string) => ($(`#tabs button[data-tab="${t}"] .lb`)?.textConten
 export function applyTheme(v = get(LS.theme) || 'light') {
   const dark = v === 'dark' || (v === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const b = $('#themeBtn'); if (b) { b.innerHTML = dark ? '☀' : '☾'; b.title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'; }
+  const b = $('#themeBtn'); if (b) { setHTML(b, dark ? '☀' : '☾'); b.title = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'; }
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1220' : '#2E3192');
 }
 const initials = (u: ShellUser | null) => { const n = (u?.name || u?.email || '').trim(); if (!n) return '?'; const p = n.split(/[\s@._]+/).filter(Boolean); return ((p.length > 1 ? p[0][0] + p[p.length - 1][0] : n.slice(0, 2)) || '?').toUpperCase(); };
@@ -52,25 +53,25 @@ export function initShell(ctx: Ctx) {
   // ---- thanh tiêu đề một hàng: [☰ logo + tên] [ô chọn] [đồng bộ · chuông · tối · ảnh đại diện]
   const logo = ($('#hdrLogo') as HTMLImageElement | null)?.src || '';
   const lead = document.createElement('div'); lead.className = 'hd-lead';
-  lead.innerHTML = `<button class="hd-ic" id="drawerBtn" aria-label="Mở / ẩn menu" title="Mở / ẩn menu">☰</button>
-    <a class="hd-brand" href="#" data-hd-home title="Về Tiến độ tổng thể"><span class="hd-logo"><img src="${logo}" alt="Hoàng Long"></span><span class="hd-name"><b>Quản lý tiến độ</b><small>Phòng thí nghiệm LAS-XD 58.042</small></span></a>`;
+  setHTML(lead, `<button class="hd-ic" id="drawerBtn" aria-label="Mở / ẩn menu" title="Mở / ẩn menu">☰</button>
+    <a class="hd-brand" href="#" data-hd-home title="Về Tiến độ tổng thể"><span class="hd-logo"><img src="${logo}" alt="Hoàng Long"></span><span class="hd-name"><b>Quản lý tiến độ</b><small>Phòng thí nghiệm LAS-XD 58.042</small></span></a>`);
   top.prepend(lead);
   const ctrl = $('.top-ctrl', top)!; ctrl.classList.add('hd-mid');
   const tools = document.createElement('div'); tools.className = 'hd-tools';
-  tools.innerHTML = `<span class="sync" id="syncDot" tabindex="0"><i></i><span class="sync-t"></span></span>
+  setHTML(tools, `<span class="sync" id="syncDot" tabindex="0"><i></i><span class="sync-t"></span></span>
     <button class="hd-ic" id="hdMore" title="Dự án, hạng mục, ngày xem" aria-label="Bộ chọn">⋯</button>
     <button class="hd-ic" id="bellBtn" title="Công việc và cảnh báo" aria-label="Thông báo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bell-n" hidden></span></button>
     <button class="hd-ic" id="themeBtn"></button>
-    <span class="av-wrap"><button class="avatar" id="avatarBtn" aria-haspopup="menu" aria-expanded="false"></button><div class="av-menu" id="avatarMenu" role="menu" hidden></div></span>`;
+    <span class="av-wrap"><button class="avatar" id="avatarBtn" aria-haspopup="menu" aria-expanded="false"></button><div class="av-menu" id="avatarMenu" role="menu" hidden></div></span>`);
   top.append(tools);
   applyTheme();
   // ---- đường dẫn mục: nhỏ gọn, trên đầu vùng nội dung
   const crumb = document.createElement('div'); crumb.className = 'crumb-bar';
-  crumb.innerHTML = `<small id="crumb">TỔNG QUAN</small><span class="crumb-sep">›</span><h2 id="pageTitle"></h2>`;
+  setHTML(crumb, `<small id="crumb">TỔNG QUAN</small><span class="crumb-sep">›</span><h2 id="pageTitle"></h2>`);
   $('main')?.prepend(crumb);
   // ---- điện thoại: thanh dưới + lớp phủ
   const bot = document.createElement('nav'); bot.className = 'bnav'; bot.id = 'bnav';
-  bot.innerHTML = BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + '<button data-bt="__more"><i class="ic">☰</i><span class="lb">Menu</span></button>';
+  setHTML(bot, BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + '<button data-bt="__more"><i class="ic">☰</i><span class="lb">Menu</span></button>');
   document.body.append(bot);
   const ov = document.createElement('div'); ov.className = 'sb-ov'; ov.id = 'sbOv'; document.body.append(ov);
   const drawer = (on: boolean) => document.body.classList.toggle('drawer-on', on);
@@ -115,13 +116,13 @@ export function syncUpdate() {
 function renderUser() {
   const b = $('#avatarBtn'), m = $('#avatarMenu'); if (!b || !m || !C) return;
   const u = C.user(), on = C.online();
-  b.innerHTML = u?.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(initials(u))}</span>`;
+  setHTML(b, u?.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(initials(u))}</span>`);
   b.title = u ? `${u.name || ''} – ${u.email || ''}` : 'Tùy chọn';
-  m.innerHTML = `${u ? `<div class="am-id"><b>${esc(u.name || (u.email || '').split('@')[0])}</b><small>${esc(u.email || '')}</small><span class="am-role">${esc(ROLE[u.role || ''] || u.role || '')}</span></div>` : '<div class="am-id"><b>Chế độ không dùng máy chủ</b><small>Dữ liệu lưu trên trình duyệt này</small></div>'}
+  setHTML(m, `${u ? `<div class="am-id"><b>${esc(u.name || (u.email || '').split('@')[0])}</b><small>${esc(u.email || '')}</small><span class="am-role">${esc(ROLE[u.role || ''] || u.role || '')}</span></div>` : '<div class="am-id"><b>Chế độ không dùng máy chủ</b><small>Dữ liệu lưu trên trình duyệt này</small></div>'}
     ${on ? '<button role="menuitem" data-act="qr">Mã QR mở ứng dụng</button>' : ''}
     <button role="menuitem" data-am="help">Hướng dẫn sử dụng</button>
     <button role="menuitem" data-act="backup">Sao lưu JSON</button>
-    ${on ? '<button role="menuitem" class="am-out" data-act="logout">Đăng xuất</button>' : ''}`;
+    ${on ? '<button role="menuitem" class="am-out" data-act="logout">Đăng xuất</button>' : ''}`);
 }
 export const shellUser = () => { if (C) renderUser(); };
 /** Gọi sau mỗi lần chuyển tab: tiêu đề, nhóm, ẩn nhóm trống, thanh dưới. */
@@ -142,7 +143,7 @@ export function shellSync(t: string) {
     if (x.dataset.bt === '__more') return;
     const base = BOTTOM[i], k = vis(base) ? base : ALT[base] && vis(ALT[base]) ? ALT[base] : base;
     x.dataset.bt = k; x.hidden = !vis(k);
-    x.innerHTML = `<i class="ic">${BICON[k] || '•'}</i><span class="lb">${BSHORT[k] || label(k)}</span>`;
+    setHTML(x, `<i class="ic">${BICON[k] || '•'}</i><span class="lb">${BSHORT[k] || label(k)}</span>`);
     x.classList.toggle('on', k === t);
   });
   shellBell(); syncUpdate();

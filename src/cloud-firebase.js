@@ -1,15 +1,15 @@
 // Kết nối Firebase thật (Auth + Firestore) – tách khỏi gói chính, tải động khi có cấu hình online (v5.34)
 import { initializeApp } from 'firebase/app';
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut, sendPasswordResetEmail, updateProfile, setPersistence, browserLocalPersistence,
-  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+  getAuth, onAuthStateChanged, signOut, setPersistence, browserLocalPersistence,
+  GoogleAuthProvider, signInWithPopup, getRedirectResult,
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
   doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, deleteField, serverTimestamp, writeBatch, query, orderBy, limit, getDocs, where,
 } from 'firebase/firestore';
 import { DELETE, trackW } from './cloud.js';
+import { APP_CHECK_SITE_KEY } from './config';
 
 // --------------------------------------------------------------- Firebase thật
 export class FirebaseBackend {
@@ -17,6 +17,8 @@ export class FirebaseBackend {
     this.kind = 'firebase';
     this.projectId = config.projectId;
     this.app = initializeApp(config);
+    // 6.0 – App Check (reCAPTCHA v3): bật khi đã khai báo site key trong src/config.ts; thời hạn token đặt 7 ngày trong Firebase Console
+    if (APP_CHECK_SITE_KEY) import('firebase/app-check').then(m => { try { m.initializeAppCheck(this.app, { provider: new m.ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); } });
     this.auth = getAuth(this.app);
     setPersistence(this.auth, browserLocalPersistence).catch(() => {});
     try {
@@ -27,7 +29,8 @@ export class FirebaseBackend {
   }
   onAuth(cb) {
     getRedirectResult(this.auth).catch(e => this.redirectError = e);
-    return onAuthStateChanged(this.auth, u => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '', verified: u.emailVerified } : null));
+    return onAuthStateChanged(this.auth, u => cb(u ? { uid: u.uid, email: u.email, name: u.displayName || '', verified: u.emailVerified,
+      provider: u.providerData?.[0]?.providerId || '', lastSignIn: Date.parse(u.metadata?.lastSignInTime || '') || Date.now() } : null));
   }
   // Đăng nhập Google: thử cửa sổ bật lên, nếu bị chặn (thường gặp trên điện thoại) → chuyển trang
   async signInGoogle() {
@@ -35,10 +38,11 @@ export class FirebaseBackend {
     // chỉ dùng cửa sổ bật lên: kiểu chuyển trang (redirect) bị Safari/Chrome mới chặn khi trang không nằm trên firebaseapp.com
     return signInWithPopup(this.auth, p);
   }
-  signIn(email, pw) { return signInWithEmailAndPassword(this.auth, email, pw); }
-  async signUp(email, pw, name) { const c = await createUserWithEmailAndPassword(this.auth, email, pw); if (name) await updateProfile(c.user, { displayName: name }); return c; }
+  // 6.0: bỏ đăng nhập / đăng ký email + mật khẩu – chỉ Google
+  signIn() { return Promise.reject(Object.assign(new Error('Chỉ đăng nhập bằng Google.'), { code: 'auth/operation-not-allowed' })); }
+  signUp() { return this.signIn(); }
   signOut() { return signOut(this.auth); }
-  resetPassword(email) { return sendPasswordResetEmail(this.auth, email); }
+  resetPassword() { return this.signIn(); }
   ref(path) { return doc(this.db, ...path.split('/')); }
   async get(path) { const s = await getDoc(this.ref(path)); return s.exists() ? s.data() : null; }
   watch(path, cb, err) {

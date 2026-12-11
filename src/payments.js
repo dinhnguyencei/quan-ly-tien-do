@@ -6,6 +6,7 @@ import { can } from './perms.ts';
 // Mẫu biểu là mẫu chung – thay bằng mẫu công ty khi có.
 import { samplesData, samplesEnsure } from './samples.js';
 import { catCurrent, equipData, equipEnsure } from './equipment.js';
+import { setHTML, insertHTML } from './ui/html';
 let C = null;
 const PM = { pays: [], prices: {}, loaded: false, loading: false, view: 'dots', proj: null, gq: '', err: '' };
 const LS = 'ptn-db';
@@ -71,15 +72,15 @@ export function paymentWarnings() {
 const badge = st => `<span class="ps-b ps-${ST_PAY[st]?.[0] || 'unk'}">${ST_PAY[st]?.[1] || st}</span>`;
 export function renderPayments() {
   const host = C.$('#tab-pay'); if (!host) return;
-  if (!can('pay.r')) { host.innerHTML = '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nghiệm thu – thanh toán.</p></div>'; return; }
+  if (!can('pay.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Nghiệm thu – thanh toán.</p></div>'); return; }
   const W = can('pay.w');
   load(); samplesEnsure(); equipEnsure();
-  if (!PM.loaded) { host.innerHTML = `<div class="card"><p class="muted">${PM.err ? 'Không đọc được dữ liệu: ' + esc(PM.err) : 'Đang tải…'}</p></div>`; return; }
+  if (!PM.loaded) { setHTML(host, `<div class="card"><p class="muted">${PM.err ? 'Không đọc được dữ liệu: ' + esc(PM.err) : 'Đang tải…'}</p></div>`); return; }
   if (PM.proj == null) PM.proj = C.PID();
   const pid = PM.proj, P = PM.pays.filter(p => !p.deleted && p.projectId === pid).sort((a, b) => b.soDot - a.soDot);
   const tot = k => P.filter(p => k(p)).reduce((s, p) => s + totals(p).all, 0);
   const waiting = candidates(pid, '', '', false);
-  host.innerHTML = `
+  setHTML(host, `
   <div class="filters">
     <select id="pyProj">${C.regList().map(p => `<option value="${esc(p.id)}" ${pid === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</select>
     <div class="seg"><button class="btn sm ${PM.view === 'dots' ? '' : 'ghost'}" data-act="pyView" data-k="dots">📑 Đợt nghiệm thu – thanh toán</button><button class="btn sm ${PM.view === 'gia' ? '' : 'ghost'}" data-act="pyView" data-k="gia">💲 Đơn giá hợp đồng</button></div>
@@ -96,7 +97,7 @@ export function renderPayments() {
   </div>
   <div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Đợt</th><th>Kỳ</th><th>Số mẫu</th><th class="num">Giá trị trước thuế</th><th class="num">VAT</th><th class="num">Tổng cộng</th><th>Ngày trình</th><th>Trạng thái</th></tr></thead><tbody>
   ${P.map(p => { const t = totals(p), n = new Set((p.rows || []).flatMap(r => r.samples || [])).size; return `<tr><td><a href="#" data-act="pyOpen" data-id="${esc(p.id)}"><b>Đợt ${p.soDot}</b></a></td><td class="nowrap">${C.fmtDate(p.tuNgay)} – ${C.fmtDate(p.denNgay)}</td><td>${n}</td><td class="num">${money(t.t)}</td><td class="num">${money(t.v)}</td><td class="num"><b>${money(t.all)}</b></td><td>${C.fmtDate(p.ngayDeNghi)}</td><td>${badge(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted center">Chưa có đợt – bấm "＋ Lập đợt mới". Nên nhập đơn giá hợp đồng trước.</td></tr>'}</tbody></table></div>
-  <p class="tiny muted">Khối lượng lấy từ sổ nhận mẫu: mỗi mẫu đã phát hành × mỗi chỉ tiêu = 1 đơn vị (sửa được trong đợt). Mỗi mẫu chỉ vào một đợt.</p>` : renderGia(pid)}`;
+  <p class="tiny muted">Khối lượng lấy từ sổ nhận mẫu: mỗi mẫu đã phát hành × mỗi chỉ tiêu = 1 đơn vị (sửa được trong đợt). Mỗi mẫu chỉ vào một đợt.</p>` : renderGia(pid)}`);
 }
 function renderGia(pid) {
   const pr = PM.prices[pid]?.items || {}, q = PM.gq.toLowerCase();
@@ -122,7 +123,7 @@ function openPay(id) {
   if (isNew) p.rows = group(pid, candidates(pid, p.tuNgay, p.denNgay, p.withReview));
   const draw = () => {
     const t = totals(p), RO = !can('pay.w'), lock = RO || p.status === 'approved' || p.status === 'paid', noPrice = p.rows.filter(r => !num(r.donGia)).length;
-    dlg.innerHTML = `<div class="dlg-h"><h3>💰 Đợt ${p.soDot} – ${esc(C.projShort(p.projectId))}</h3><button class="btn ghost sm" data-close>✕</button></div>
+    setHTML(dlg, `<div class="dlg-h"><h3>💰 Đợt ${p.soDot} – ${esc(C.projShort(p.projectId))}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       <div class="row3">
         <label>Số đợt<input id="pyN" type="number" min="1" value="${p.soDot}" ${lock ? 'disabled' : ''}></label>
@@ -143,7 +144,7 @@ function openPay(id) {
       <p class="small"><i>Bằng chữ: ${esc(docSo(t.all))}</i></p>
       <label class="full">Ghi chú<input id="pyG" value="${esc(p.ghiChu || '')}"></label>
       <div class="btns">${RO ? '' : '<button class="btn ok" id="pySave">💾 Lưu</button>'}${isNew ? '' : `<button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bth">🖨 Bảng tổng hợp đề nghị TT</button><button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bb">🖨 Biên bản nghiệm thu khối lượng</button><button class="btn ghost" data-act="pyXlsx" data-id="${esc(p.id)}">⬇ Excel (kèm danh sách mẫu)</button>${lock ? '' : '<button class="btn ghost danger" id="pyDel">🗑 Xóa</button>'}`}</div>
-    </div>`;
+    </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
     const read = () => {
       if (!lock) { p.soDot = +C.$('#pyN').value || p.soDot; p.tuNgay = C.$('#pyF').value; p.denNgay = C.$('#pyT').value; p.vat = +C.$('#pyV').value || 0; p.withReview = !!C.$('#pyR')?.checked;

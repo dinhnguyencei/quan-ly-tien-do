@@ -607,3 +607,6 @@ body.dark .ctp-head{background:var(--card,#1b2230)}
 :root[data-theme=dark] .ctp-kpis .kpi b{color:#e6ecf8}
 :root[data-theme=dark] .ctp-head{background:var(--card)}
 :root[data-theme=dark] .ok-t{color:#5fd08f}:root[data-theme=dark] .warn-t{color:#f0a64a}
+
+/* 6.0 – bản beta: dải nhận biết ở góc trên */
+body.is-beta::after{content:attr(data-beta);position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:9999;background:#b35c00;color:#fff;font:600 11px/1.6 system-ui,sans-serif;padding:0 10px;border-radius:0 0 6px 6px;pointer-events:none}
