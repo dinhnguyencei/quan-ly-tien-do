@@ -27,8 +27,8 @@
 .cover.out{opacity:0;pointer-events:none}
 @media (max-aspect-ratio:1/1){.cover img{height:auto;max-height:60%;object-fit:contain}.cover-bar{height:auto;padding:18px;flex-direction:column}}
 </style>
-  <script type="module" crossorigin src="./assets/index-DizU1PG1.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dk-RdK54.css">
+  <script type="module" crossorigin src="./assets/index-DtU26d5T.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BBDUxosV.css">
 </head>
 <body>
 <div id="cover" class="cover" role="img" aria-label="Công ty CP TVXD Hoàng Long – Phòng thí nghiệm LAS-XD 58.042"><img src="./assets/cover-hl-YeOeMRiN.webp" alt="Hoàng Long – Phòng thí nghiệm vật liệu và kiểm định xây dựng LAS-XD 58.042"><div class="cover-bar"><b>QUẢN LÝ TIẾN ĐỘ</b><span>Phòng thí nghiệm LAS-XD 58.042 · Công ty CP TVXD Hoàng Long</span><i class="cover-load"><i></i></i><button type="button" id="coverGo">Vào ứng dụng</button></div></div>
@@ -43,7 +43,7 @@
     <label class="vd">Xem đến ngày <input type="date" id="viewDate"></label>
     <button class="btn ghost" id="btnToday" title="Đặt ngày xem là hôm nay">Hôm nay</button>
     <button class="btn ghost" id="btnUndo" title="Hoàn tác thao tác nhập liệu gần nhất (Ctrl+Z)" disabled>↶ Hoàn tác</button>
-    <span class="gsearch"><input type="search" id="gSearch" placeholder="🔍 Tìm mã cấu kiện…" autocomplete="off" title="Tìm theo mã / tên: cọc (C15), bệ (T1-BE), dầm (N1-D3), block hầm… ở mọi cầu, hầm của dự án"><span id="gRes" class="g-res" hidden></span></span>
+    <span class="gsearch"><input type="search" id="gSearch" placeholder="🔍 Tìm trang, dự án, cầu, cọc, thiết bị, nhân sự… (Ctrl+K)" autocomplete="off" title="Tìm theo mã / tên: cọc (C15), bệ (T1-BE), dầm (N1-D3), block hầm… ở mọi cầu, hầm của dự án"><span id="gRes" class="g-res" hidden></span></span>
     <span id="userChip" class="user-chip" hidden></span>
     <button class="btn ghost" id="btnHelp">❔ Hướng dẫn</button>
   </div>
@@ -81,6 +81,7 @@
   <button data-tab="settings" id="tabSettings">Cài đặt</button>
 </nav>
 <main>
+  <div class="past-bar" id="pastBar" hidden role="status"></div>
   <section class="tab" id="tab-summary"></section>
   <section class="tab" id="tab-tover"></section>
   <section class="tab" id="tab-t3d"><div class="split"><div class="viewer-host" id="host-t3d"><div class="t3d-bar" id="t3dBar"></div></div><aside class="side" id="t3dSide"></aside></div></section>
