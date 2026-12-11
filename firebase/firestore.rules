@@ -1,6 +1,6 @@
 rules_version = '2';
 // ============================================================================
-//  QUY TẮC BẢO MẬT 6.0 – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
+//  QUY TẮC BẢO MẬT 6.3 – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 //  Nguyên tắc: TỪ CHỐI MẶC ĐỊNH. Chỉ đường dẫn khai báo dưới đây mới đọc/ghi được.
 //  - Chỉ đăng nhập Google, email đã xác minh, phiên đăng nhập ≤ 30 ngày.
 //  - Quản trị gốc cố định theo UID (adminUids). Quản trị khác do quản trị gốc cấp (users.role = 'admin').
@@ -38,12 +38,24 @@ service cloud.firestore {
       let role = has ? m.get('role', 'none') : 'none';
       let adm = root || (act && role == 'admin');
       return { 's': s, 'has': has, 'adm': adm, 'root': root, 'act': act, 'role': role,
-               'ok': adm || (act && role in ['editor', 'viewer']),
+               'ok': adm || (act && role in ['editor', 'viewer', 'bgd']),
                'ptn': has ? m.get('ptn', '') : '', 'br': has ? m.get('bridges', []) : [], 'prj': has ? m.get('projects', null) : null };
     }
-    function seeC(c, p)      { return c.adm || (c.ok && (c.prj == null || p in c.prj)); }
+    // 6.3 – thành viên dự án: projects/{p}/members/{email} = { role: pda (phụ trách) | nhap (nhập liệu, sc = công trình) | xem | '' (đã thu hồi) }
+    //       chỉ đọc khi các điều kiện rẻ hơn không đủ (|| dừng sớm) → người dùng cũ không tốn thêm lượt đọc
+    function memP(p)         { return /databases/$(database)/documents/projects/$(p)/members/$(myEmail()); }
+    function mem(p)          { return exists(memP(p)) ? get(memP(p)).data : {}; }
+    function memRole(p)      { return mem(p).get('role', ''); }
+    function seeC(c, p)      { return c.adm || (c.ok && (c.role == 'bgd' || c.prj == null || p in c.prj || memRole(p) != '')); }
     function editC(c, b)     { return c.adm || (c.ok && c.role == 'editor' && b in c.br); }
+    // nhập tiến độ công trình b (mã trong quyền: key) của dự án p
+    function editPB(c, p, key, b) { return editC(c, key) || (c.ok && c.role != 'bgd' && memEdit(mem(p), b)); }
+    function memEdit(m, b)   { return m.get('role', '') == 'pda' || (m.get('role', '') == 'nhap' && b in m.get('sc', [])); }
+    // phụ trách dự án: sửa thông tin dự án, cấu hình công trình, mời thành viên
+    function pmC(c, p)       { return c.adm || (c.ok && c.role != 'bgd' && memRole(p) == 'pda'); }
     function ptnC(c, L)      { return c.adm || (c.ok && c.ptn in L); }
+    // Ban giám đốc: xem mọi dữ liệu PTN (trừ thông tin cá nhân), không sửa
+    function ptnR(L)         { let c = me(); return ptnC(c, L) || (c.ok && c.role == 'bgd'); }
     function editorC(c)      { return c.adm || (c.ok && c.role == 'editor'); }
     // gọn cho các luật chỉ cần một phép kiểm tra
     function isAdmin()       { return me().adm; }
@@ -73,11 +85,17 @@ service cloud.firestore {
     function validUser() {
       let ks = writing();
       return ks.hasOnly(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'tabs', 'active', 'phone', 'station',
-                         'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr'])
-        && D().email is string && D().role in ['pending', 'viewer', 'editor', 'admin']
+                         'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr', 'via'])
+        && D().email is string && D().role in ['pending', 'viewer', 'editor', 'admin', 'bgd']
         && wStr(ks, 'email', 200) && wStr(ks, 'name', 120) && wList(ks, 'bridges', 600) && wList(ks, 'projects', 100) && wIn(ks, 'ptn', PTNS())
         && wList(ks, 'tabs', 60) && wBool(ks, 'active') && wStr(ks, 'phone', 30) && wStr(ks, 'station', 40) && wStr(ks, 'createdAt', 40)
-        && wStr(ks, 'updatedAt', 40) && wStr(ks, 'lastSeen', 40) && wStr(ks, 'invitedBy', 200) && wStr(ks, 'disabledReason', 300) && wStr(ks, 'ctr', 80);
+        && wStr(ks, 'updatedAt', 40) && wStr(ks, 'lastSeen', 40) && wStr(ks, 'invitedBy', 200) && wStr(ks, 'disabledReason', 300) && wStr(ks, 'ctr', 80) && wStr(ks, 'via', 80);
+    }
+    // 6.3: người chỉ được phụ trách dự án mời (chưa có lời mời của quản trị) → tài khoản Chỉ xem, chỉ thấy dự án mình là thành viên
+    function viaMember() {
+      let v = D().get('via', '');
+      return D().role == 'viewer' && D().get('projects', null) == [] && D().get('bridges', []).size() == 0 && D().get('ptn', '') == ''
+        && v is string && v.size() > 0 && memRole(v) != '';
     }
     // nhận đúng quyền theo lời mời (chỉ email đã xác minh qua Google)
     function matchesInvite() {
@@ -92,7 +110,7 @@ service cloud.firestore {
       return c.s && request.auth.uid == uid && validUser() && D().email.lower() == myEmail() && !('active' in D())
         && ((D().role == 'pending' && D().get('ptn', '') == '' && D().get('bridges', []).size() == 0)
             || (c.root && D().role == 'admin')                // chỉ quản trị gốc (UID cố định) tự tạo hồ sơ quản trị
-            || matchesInvite());
+            || matchesInvite() || viaMember());
     }
     function userUpdate(uid) {
       let c = me();
@@ -100,6 +118,7 @@ service cloud.firestore {
       return validUser() && (c.adm
         // người đang chờ duyệt tự nhận quyền theo lời mời
         || (self && resource.data.role == 'pending' && changed().hasOnly(['role', 'bridges', 'projects', 'ptn', 'updatedAt']) && matchesInvite())
+        || (self && resource.data.role == 'pending' && c.act && changed().hasOnly(['role', 'bridges', 'projects', 'ptn', 'via', 'updatedAt']) && viaMember())
         // tự cập nhật tên, điện thoại, lần dùng gần nhất – không đụng vai trò / quyền / trạng thái
         || (self && c.act && changed().hasOnly(['name', 'phone', 'lastSeen', 'updatedAt'])));
     }
@@ -113,7 +132,7 @@ service cloud.firestore {
       let ks = writing();
       return email == email.lower()
         && ks.hasOnly(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'station', 'phone', 'invitedBy', 'at'])
-        && D().role in ['viewer', 'editor', 'admin'] && wStr(ks, 'name', 120) && wList(ks, 'bridges', 600) && wList(ks, 'projects', 100)
+        && D().role in ['viewer', 'editor', 'admin', 'bgd'] && wStr(ks, 'name', 120) && wList(ks, 'bridges', 600) && wList(ks, 'projects', 100)
         && wIn(ks, 'ptn', PTNS()) && wStr(ks, 'station', 40) && wStr(ks, 'phone', 30) && wStr(ks, 'invitedBy', 200) && wStr(ks, 'at', 40) && wStr(ks, 'email', 200);
     }
     match /invites/{email} {
@@ -129,15 +148,30 @@ service cloud.firestore {
         && D().get('updatedAt', null) == request.time;
     }
     function validBridge()    { return writing().hasOnly(['config', 'updatedAt']) && D().config is map && D().get('updatedAt', null) == request.time; }
-    function progWrite(p, b)  { let c = me(); return editC(c, b) && seeC(c, p) && validProgress(); }
-    function progWriteP(p, b) { let c = me(); return editC(c, p + ':' + b) && seeC(c, p) && validProgress(); }
+    function progWrite(p, b)  { let c = me(); return editPB(c, p, b, b) && seeC(c, p) && validProgress(); }
+    function progWriteP(p, b) { let c = me(); return editPB(c, p, p + ':' + b, b) && seeC(c, p) && validProgress(); }
+    // thông tin dự án: phụ trách dự án sửa được, không xóa
+    function projWrite(p)     { return request.method == 'delete' ? isAdmin() : (pmC(me(), p) && D().size() <= 200); }
+    function logWrite(p)      { let c = me(); return validLog() && (editorC(c) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap'])); }
+    // thành viên dự án: quản trị gán mọi vai trò; phụ trách dự án chỉ gán Nhập liệu / Chỉ xem, không sửa phụ trách khác, không tự sửa mình
+    function validMember(m) {
+      let ks = writing();
+      return ks.hasOnly(['email', 'name', 'role', 'sc', 'by', 'at', 'note']) && D().email == m && m == m.lower()
+        && D().role in ['pda', 'nhap', 'xem', ''] && wList(ks, 'sc', 400) && wStr(ks, 'name', 120) && wStr(ks, 'by', 200)
+        && wStr(ks, 'at', 40) && wStr(ks, 'note', 300);
+    }
+    function memberWrite(p, m) {
+      let c = me();
+      return validMember(m) && (c.adm || (pmC(c, p) && m != myEmail() && D().role in ['nhap', 'xem', '']
+        && (request.method == 'create' || resource.data.get('role', '') != 'pda')));
+    }
     match /project/{doc} {
       allow read: if seeP('main');
-      allow write: if isAdmin() && (request.method == 'delete' || D().size() <= 200);
+      allow write: if projWrite('main');
     }
     match /bridges/{bridgeId} {
       allow read: if seeP('main');
-      allow create, update: if isAdmin() && validBridge();
+      allow create, update: if pmC(me(), 'main') && validBridge();
       allow delete: if isAdmin();
     }
     match /progress/{bridgeId} {
@@ -146,15 +180,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
     match /meta/{doc} {
-      allow read: if approved();
+      // danh sách dự án đọc được khi vừa đăng nhập (người được phụ trách dự án mời cần biết mình thuộc dự án nào)
+      allow read: if approved() || (doc == 'registry' && session());
       allow write: if isAdmin();
     }
     match /projects/{p} {
       allow read: if seeP(p);
-      allow write: if isAdmin() && (request.method == 'delete' || D().size() <= 200);
+      allow write: if projWrite(p);
       match /bridges/{b} {
         allow read: if seeP(p);
-        allow create, update: if isAdmin() && validBridge();
+        allow create, update: if pmC(me(), p) && validBridge();
         allow delete: if isAdmin();
       }
       match /progress/{b} {
@@ -164,8 +199,13 @@ service cloud.firestore {
       }
       match /logs/{id} {
         allow read: if seeP(p);
-        allow create: if validLog() && editorC(me());
+        allow create: if logWrite(p);
         allow update, delete: if false;
+      }
+      match /members/{m} {
+        allow read: if session() && (m == myEmail() || seeP(p));
+        allow create, update: if memberWrite(p, m);
+        allow delete: if isAdmin();
       }
     }
     // nhật ký tiến độ: chỉ thêm mới, đúng người ghi, thời gian máy chủ
@@ -178,7 +218,7 @@ service cloud.firestore {
     }
     match /logs/{id} {
       allow read: if seeP('main');
-      allow create: if validLog() && editorC(me());
+      allow create: if logWrite('main');
       allow update, delete: if false;
     }
 
@@ -208,7 +248,7 @@ service cloud.firestore {
 
     match /ptnInfo/{doc} { allow read: if approved(); allow write: if isAdmin() && D().size() <= 80; }
     match /staff/{maNV} {
-      allow read: if ptnIn(['truong', 'tnv', 'xem']);
+      allow read: if ptnR(['truong', 'tnv', 'xem']);
       allow create, update: if ptnIn(['truong']) && sane(60);
       allow delete: if false;
       match /private/{doc} {
@@ -217,30 +257,30 @@ service cloud.firestore {
       }
     }
     match /assignments/{id} {
-      allow read: if ptnIn(['truong', 'tnv', 'xem']);
+      allow read: if ptnR(['truong', 'tnv', 'xem']);
       allow create, update: if ptnIn(['truong']) && sane(30);
       allow delete: if ptnIn(['truong']);          // phân công là dữ liệu điều phối, được xóa (có nhật ký)
     }
-    match /equipment/{id}          { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(60); allow delete: if false; }
-    match /calibrations/{id}       { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
-    match /equipmentTransfers/{id} { allow read: if ptnIn(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(30); allow delete: if ptnIn(['truong']); }
+    match /equipment/{id}          { allow read: if ptnR(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(60); allow delete: if false; }
+    match /calibrations/{id}       { allow read: if ptnR(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
+    match /equipmentTransfers/{id} { allow read: if ptnR(['truong', 'tnv', 'xem']); allow create, update: if ptnIn(['truong']) && sane(30); allow delete: if ptnIn(['truong']); }
     match /testCatalog/{id}        { allow read: if approved(); allow create, update: if ptnIn(['truong']) && sane(40); allow delete: if ptnIn(['truong']); }
-    match /tasks/{id}              { allow read: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']); allow create, update: if ptnIn(['truong', 'tnv']) && sane(30); allow delete: if false; }
+    match /tasks/{id}              { allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']); allow create, update: if ptnIn(['truong', 'tnv']) && sane(30); allow delete: if false; }
     // Sổ nhận mẫu: TNV không phát hành, không sửa phiếu đã phát hành; kỳ đã khóa chỉ Quản trị sửa
     match /samples/{id} {
-      allow read: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']);
+      allow read: if ptnR(['truong', 'tnv', 'ketoan', 'xem']);
       allow create: if sampleCreate();
       allow update: if sampleUpdate();
       allow delete: if false;
     }
     // Nghiệm thu – thanh toán, đơn giá: chỉ Kế toán (và Quản trị) ghi; Trưởng PTN xem
     match /payments/{id} {
-      allow read: if ptnIn(['ketoan', 'truong']);
+      allow read: if ptnR(['ketoan', 'truong']);
       allow create: if payWrite(false);
       allow update: if payWrite(true);
       allow delete: if false;
     }
-    match /prices/{pid}  { allow read: if ptnIn(['ketoan', 'truong']); allow write: if ptnIn(['ketoan']) && D().size() <= 10; }
+    match /prices/{pid}  { allow read: if ptnR(['ketoan', 'truong']); allow write: if ptnIn(['ketoan']) && D().size() <= 10; }
     // Khóa kỳ: chỉ Quản trị, bắt buộc lý do; mở khóa = xóa tài liệu (giao diện ghi auditLogs)
     match /locks/{key} {
       allow read: if approved();

@@ -146,3 +146,78 @@ describe('Ma trận vai trò PTN × tập dữ liệu', () => {
   it('trưởng PTN xóa cứng thiết bị', () => assertFails(deleteDoc(doc(U('tr1'), 'equipment', 'e1'))));
   it('tập không khai báo bị từ chối', () => assertFails(getDoc(doc(U('admin1'), 'bimat', 'x'))));
 });
+
+// ===================== 6.3 – vai trò theo dự án + Ban giám đốc =====================
+describe('6.3 – thành viên dự án, Ban giám đốc', () => {
+  const seed = () => env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'users', 'pm1'), { email: 'pm1@x.vn', role: 'viewer', bridges: [], projects: [] });
+    await setDoc(doc(db, 'users', 'nh1'), { email: 'nh1@x.vn', role: 'viewer', bridges: [], projects: [] });
+    await setDoc(doc(db, 'users', 'xm1'), { email: 'xm1@x.vn', role: 'viewer', bridges: [], projects: [] });
+    await setDoc(doc(db, 'users', 'bgd1'), { email: 'bgd1@x.vn', role: 'bgd', bridges: [] });
+    await setDoc(doc(db, 'users', 'pend2'), { email: 'moi2@x.vn', role: 'pending', bridges: [] });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'pm1@x.vn'), { email: 'pm1@x.vn', role: 'pda' });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'nh1@x.vn'), { email: 'nh1@x.vn', role: 'nhap', sc: ['K57'] });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'xm1@x.vn'), { email: 'xm1@x.vn', role: 'xem' });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'moi@x.vn'), { email: 'moi@x.vn', role: 'nhap', sc: ['K57'] });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'moi2@x.vn'), { email: 'moi2@x.vn', role: 'xem' });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'cu@x.vn'), { email: 'cu@x.vn', role: '' });
+    await setDoc(doc(db, 'projects', 'qnhn', 'members', 'pm2@x.vn'), { email: 'pm2@x.vn', role: 'pda' });
+    await setDoc(doc(db, 'projects', 'qnhn', 'progress', 'K60'), { prog: {} });
+    await setDoc(doc(db, 'projects', 'qnhn', 'bridges', 'K57'), { config: {} });
+    await setDoc(doc(db, 'meta', 'registry'), { projects: { main: {}, qnhn: {} } });
+  });
+  beforeEach(seed);
+  const P = (u, em) => as(u, em);
+  const pg = { prog: { a: 1 }, updatedAt: serverTimestamp() };
+  const mem = (role, sc) => ({ email: 'ai@x.vn', role, ...(sc ? { sc } : {}), by: 'pm1@x.vn', at: '2026-12-11' });
+
+  it('phụ trách dự án xem dự án của mình', () => assertSucceeds(getDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn'))));
+  it('phụ trách dự án không xem dự án khác', () => assertFails(getDoc(doc(P('pm1', 'pm1@x.vn'), 'progress', 'C1'))));
+  it('phụ trách dự án nhập mọi công trình của dự án', () => assertSucceeds(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'progress', 'K60'), pg)));
+  it('phụ trách dự án sửa cấu hình công trình', () => assertSucceeds(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'bridges', 'K57'), { config: { name: 'K57' }, updatedAt: serverTimestamp() })));
+  it('phụ trách dự án sửa thông tin dự án', () => assertSucceeds(updateDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn'), { name: 'QN–HN (sửa)' })));
+  it('phụ trách dự án không xóa dự án', () => assertFails(deleteDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn'))));
+  it('phụ trách dự án không xóa công trình', () => assertFails(deleteDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'bridges', 'K57'))));
+  it('phụ trách dự án không ghi sang dự án khác', () => assertFails(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'khac', 'progress', 'X1'), pg)));
+  it('phụ trách dự án mời Nhập liệu', () => assertSucceeds(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'ai@x.vn'), mem('nhap', ['K57']))));
+  it('phụ trách dự án mời Chỉ xem', () => assertSucceeds(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'ai@x.vn'), mem('xem'))));
+  it('Tấn công: phụ trách dự án cấp quyền phụ trách', () => assertFails(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'ai@x.vn'), mem('pda'))));
+  it('Tấn công: phụ trách dự án hạ quyền phụ trách khác', () => assertFails(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'pm2@x.vn'), { ...mem('xem'), email: 'pm2@x.vn' })));
+  it('Tấn công: phụ trách dự án tự sửa mình', () => assertFails(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'pm1@x.vn'), { ...mem('xem'), email: 'pm1@x.vn' })));
+  it('Tấn công: phụ trách dự án mời vào dự án khác', () => assertFails(setDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'khac', 'members', 'ai@x.vn'), mem('xem'))));
+  it('phụ trách dự án thu hồi thành viên (role rỗng)', () => assertSucceeds(updateDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'nh1@x.vn'), { role: '' })));
+  it('phụ trách dự án không xóa cứng thành viên', () => assertFails(deleteDoc(doc(P('pm1', 'pm1@x.vn'), 'projects', 'qnhn', 'members', 'nh1@x.vn'))));
+  it('thành viên: mã tài liệu phải trùng email', () => assertFails(setDoc(doc(U('admin1'), 'projects', 'qnhn', 'members', 'ai@x.vn'), { ...mem('xem'), email: 'khac@x.vn' })));
+  it('quản trị gán phụ trách dự án', () => assertSucceeds(setDoc(doc(U('admin1'), 'projects', 'qnhn', 'members', 'ai@x.vn'), mem('pda'))));
+  it('nhập liệu nhập đúng công trình được giao', () => assertSucceeds(setDoc(doc(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
+  it('Tấn công: nhập liệu ghi công trình không được giao', () => assertFails(setDoc(doc(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'progress', 'K60'), pg)));
+  it('Tấn công: nhập liệu sửa cấu hình công trình', () => assertFails(setDoc(doc(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'bridges', 'K57'), { config: {}, updatedAt: serverTimestamp() })));
+  it('Tấn công: nhập liệu mời thành viên', () => assertFails(setDoc(doc(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'members', 'ai@x.vn'), mem('xem'))));
+  it('Tấn công: nhập liệu tự mở rộng công trình được giao', () => assertFails(updateDoc(doc(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'members', 'nh1@x.vn'), { sc: ['K57', 'K60'] })));
+  it('nhập liệu ghi nhật ký dự án', () => assertSucceeds(addDoc(collection(P('nh1', 'nh1@x.vn'), 'projects', 'qnhn', 'logs'), { uid: 'nh1', email: 'nh1@x.vn', kind: 'prog', code: 'K57', t: serverTimestamp() })));
+  it('thành viên Chỉ xem đọc được', () => assertSucceeds(getDoc(doc(P('xm1', 'xm1@x.vn'), 'projects', 'qnhn', 'progress', 'K57'))));
+  it('Tấn công: thành viên Chỉ xem ghi tiến độ', () => assertFails(setDoc(doc(P('xm1', 'xm1@x.vn'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
+  it('Tấn công: Chỉ xem ghi nhật ký', () => assertFails(addDoc(collection(P('xm1', 'xm1@x.vn'), 'projects', 'qnhn', 'logs'), { uid: 'xm1', email: 'xm1@x.vn', kind: 'prog', code: 'K57', t: serverTimestamp() })));
+  it('thành viên xem danh sách thành viên dự án', () => assertSucceeds(getDoc(doc(P('xm1', 'xm1@x.vn'), 'projects', 'qnhn', 'members', 'pm1@x.vn'))));
+  it('người ngoài không xem thành viên dự án', () => assertFails(getDoc(doc(U('view1'), 'projects', 'qnhn', 'members', 'pm1@x.vn'))));
+  it('người được mời đọc thẻ thành viên của chính mình', () => assertSucceeds(getDoc(doc(as('n9', 'moi@x.vn'), 'projects', 'qnhn', 'members', 'moi@x.vn'))));
+  it('người mới đọc danh sách dự án (registry)', () => assertSucceeds(getDoc(doc(as('n9', 'moi@x.vn'), 'meta', 'registry'))));
+  it('người mới không đọc meta khác', () => assertFails(getDoc(doc(as('n9', 'moi@x.vn'), 'meta', 'khac'))));
+  it('thành viên bị thu hồi không xem được', () => assertFails(getDoc(doc(as('cu', 'cu@x.vn'), 'projects', 'qnhn')))); // không có hồ sơ users → không duyệt
+  it('người được phụ trách mời tạo tài khoản Chỉ xem', () => assertSucceeds(setDoc(doc(as('n9', 'moi@x.vn'), 'users', 'n9'), { email: 'moi@x.vn', role: 'viewer', bridges: [], projects: [], via: 'qnhn' })));
+  it('Tấn công: người được mời tự lên Nhập liệu toàn cục', () => assertFails(setDoc(doc(as('n9', 'moi@x.vn'), 'users', 'n9'), { email: 'moi@x.vn', role: 'editor', bridges: [], projects: [], via: 'qnhn' })));
+  it('Tấn công: người được mời tự xem mọi dự án', () => assertFails(setDoc(doc(as('n9', 'moi@x.vn'), 'users', 'n9'), { email: 'moi@x.vn', role: 'viewer', bridges: [], via: 'qnhn' })));
+  it('Tấn công: không có thẻ thành viên mà khai via', () => assertFails(setDoc(doc(as('n8', 'la@x.vn'), 'users', 'n8'), { email: 'la@x.vn', role: 'viewer', bridges: [], projects: [], via: 'qnhn' })));
+  it('Tấn công: thẻ thành viên đã thu hồi', () => assertFails(setDoc(doc(as('n7', 'cu@x.vn'), 'users', 'n7'), { email: 'cu@x.vn', role: 'viewer', bridges: [], projects: [], via: 'qnhn' })));
+  it('người chờ duyệt có thẻ thành viên → Chỉ xem', () => assertSucceeds(updateDoc(doc(as('pend2', 'moi2@x.vn'), 'users', 'pend2'), { role: 'viewer', projects: [], via: 'qnhn' })));
+  it('Tấn công: tự đặt role bgd', () => assertFails(setDoc(doc(as('n9', 'moi@x.vn'), 'users', 'n9'), { email: 'moi@x.vn', role: 'bgd', bridges: [] })));
+  it('Ban giám đốc xem mọi dự án', () => Promise.all([assertSucceeds(getDoc(doc(U('bgd1'), 'progress', 'C1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'projects', 'khac', 'progress', 'X1')))]));
+  it('Ban giám đốc xem thanh toán, mẫu, thiết bị', () => Promise.all([assertSucceeds(getDoc(doc(U('bgd1'), 'payments', 'p1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'samples', 's1'))), assertSucceeds(getDoc(doc(U('bgd1'), 'equipment', 'e1')))]));
+  it('Ban giám đốc không xem thông tin cá nhân nhân sự', () => assertFails(getDoc(doc(U('bgd1'), 'staff', 'NV1', 'private', 'p'))));
+  it('Tấn công: Ban giám đốc ghi tiến độ', () => assertFails(setDoc(doc(U('bgd1'), 'progress', 'C1'), pg)));
+  it('Tấn công: Ban giám đốc ghi thanh toán', () => assertFails(setDoc(doc(U('bgd1'), 'payments', 'p9'), { id: 'p9', projectId: 'main', ngayDeNghi: '2026-12-01' })));
+  it('Tấn công: Ban giám đốc có thẻ phụ trách vẫn không ghi', () => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'projects', 'qnhn', 'members', 'bgd1@x.vn'), { email: 'bgd1@x.vn', role: 'pda' })).then(() => assertFails(setDoc(doc(U('bgd1'), 'projects', 'qnhn', 'progress', 'K57'), pg))));
+  it('quản trị cấp role bgd', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'view1'), { role: 'bgd' })));
+  it('người dùng cũ (projects null) vẫn nhập như trước', () => assertSucceeds(setDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), pg)));
+});
