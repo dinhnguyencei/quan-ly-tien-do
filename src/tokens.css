@@ -10,7 +10,7 @@
 :root {
   --c-brand: #2E3192; --c-brand-red: #ED1C24; --c-navy: #0b3b66;
   --c-late: #7c3aed; --c-late-bg: #f5f3ff; --c-late-line: #c4b5fd;
-  --c-soon: #ea580c; --c-soon-bg: #fff7ed; --c-soon-line: #fdba74;
+  --c-soon: #c2410c; --c-soon-bg: #fff7ed; --c-soon-line: #fdba74;
   --c-ok: #15803d; --c-info: #64748b;
   --fs-xs: 11px; --fs-sm: 12.5px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;

@@ -15,6 +15,11 @@ log = subprocess.run(['git', '-C', repo, 'log', '--format=%h', '-n', '2', '--', 
 for h in log:
     sw = subprocess.run(['git', '-C', repo, 'show', f'{h}:{rel}sw.js'], capture_output=True, text=True).stdout
     keep |= assets_of(sw)
+    # tệp mã chính của bản đó tham chiếu tới những tệp nào (kể cả tệp 3D không nằm trong danh sách tải sẵn)
+    html = subprocess.run(['git', '-C', repo, 'show', f'{h}:{rel}index.html'], capture_output=True, text=True).stdout
+    for ix in re.findall(r'assets/(index-[\w-]+\.js)', html):
+        js = subprocess.run(['git', '-C', repo, 'show', f'{h}:{rel}assets/{ix}'], capture_output=True, text=True).stdout
+        keep |= {ix} | set(re.findall(r'\./([\w-]+\.(?:js|css))', js))
 new = set(os.listdir(os.path.join(dist, 'assets')))
 os.makedirs(os.path.join(dst, 'assets'), exist_ok=True)
 removed = 0

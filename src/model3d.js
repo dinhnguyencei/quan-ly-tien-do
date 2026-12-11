@@ -1,4 +1,5 @@
 // Mô hình 3D sơ đồ cầu (Three.js) – trực quan hóa tiến độ, không thay thế BIM
+import { devPR } from './lazy3d.ts';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,7 +12,7 @@ export class BridgeViewer {
   constructor(onPick) {
     this.onPick = onPick;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(devPR());
     this.renderer.setClearColor(0xe8eff6);
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.dom = this.renderer.domElement;
@@ -42,7 +43,7 @@ export class BridgeViewer {
     this._initPick();
     const loop = () => {
       requestAnimationFrame(loop);
-      if (!this.dom.isConnected || !this.dom.clientWidth) return;
+      if (document.hidden || !this.dom.isConnected || !this.dom.clientWidth) return;   // tab ẩn / chưa gắn: không vẽ
       const moved = this.controls.update();
       if (moved || this.dirty) { this.renderer.render(this.scene, this.camera); this.dirty = false; }
     };

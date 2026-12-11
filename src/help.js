@@ -108,7 +108,7 @@ export function startTour() {
   const L = steps().filter(s => { const el = E.$(s.sel); return el && el.offsetParent !== null && el.getBoundingClientRect().width > 0; });
   if (!L.length) return;
   TS = { L, i: 0 };
-  let ov = E.$('#tourOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'tourOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); document.body.append(ov); }
+  let ov = E.$('#tourOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'tourOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Hướng dẫn từng bước'); document.body.append(ov); }
   ov.onclick = e => { const b = e.target.closest('[data-tour]'); if (!b) return; const k = b.dataset.tour; if (k === 'next') go(TS.i + 1); else if (k === 'prev') go(TS.i - 1); else end(); };
   document.addEventListener('keydown', key);
   go(0);

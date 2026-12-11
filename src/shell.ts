@@ -20,9 +20,10 @@ const $ = (s: string, r: ParentNode = document) => r.querySelector(s) as HTMLEle
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
 export const shellOn = () => !/[?&]ui=classic/.test(location.search) && get(LS.shell) !== '0';
 // Thanh điều hướng dưới (điện thoại): 4 mục hay dùng + "Menu" mở ngăn kéo
-const BOTTOM = ['home', 'summary', 'model', 'table'];   // 6.7: 'Việc của tôi' thay 'Cảnh báo' (chuông trên thanh đầu vẫn mở Cảnh báo)
+// 6.10 (prompt D): Trang chủ · Nhập nhanh · Cảnh báo · Tìm · Tôi; menu đầy đủ ở ☰ (ngăn kéo) góc trên trái
+const BOTTOM = ['home', 'quick', 'tasks'];
 const BICON: Record<string, string> = { home: '✓', summary: '▦', model: '◩', t3d: '◩', table: '✎', tinput: '✎', tasks: '!' };
-const BSHORT: Record<string, string> = { home: 'Việc của tôi', summary: 'Tổng thể', model: 'Mô hình 3D', t3d: 'Mô hình 3D', table: 'Nhập liệu', tinput: 'Nhập liệu', tasks: 'Cảnh báo' };
+const BSHORT: Record<string, string> = { home: 'Trang chủ', quick: 'Nhập nhanh', summary: 'Tổng thể', model: 'Mô hình 3D', t3d: 'Mô hình 3D', table: 'Nhập liệu', tinput: 'Nhập liệu', tasks: 'Cảnh báo' };
 const ROLE: Record<string, string> = { admin: 'Quản trị', bgd: 'Ban giám đốc', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
 
 /** Bọc nhãn nút menu vào <span class="lb"> (bỏ biểu tượng đầu nhãn nếu còn), giữ huy hiệu số việc. */
@@ -81,7 +82,7 @@ export function initShell(ctx: Ctx) {
   $('main')?.prepend(crumb);
   // ---- điện thoại: thanh dưới + lớp phủ
   const bot = document.createElement('nav'); bot.className = 'bnav'; bot.id = 'bnav';
-  setHTML(bot, BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + `<button data-bt="__more">${icon('menu', 20)}<span class="lb">Menu</span></button>`);
+  setHTML(bot, BOTTOM.map(t => `<button data-bt="${t}"></button>`).join('') + `<button data-bt="__find">${icon('find', 20)}<span class="lb">Tìm</span></button><button data-bt="__me">${icon('me', 20)}<span class="lb">Tôi</span></button>`);
   document.body.append(bot);
   const ov = document.createElement('div'); ov.className = 'sb-ov'; ov.id = 'sbOv'; document.body.append(ov);
   const drawer = (on: boolean) => document.body.classList.toggle('drawer-on', on);
@@ -103,7 +104,7 @@ export function initShell(ctx: Ctx) {
     if (el.closest('[data-am=help]')) { menu(false); ($('#btnHelp') as HTMLButtonElement | null)?.click(); return; }
     if (el.closest('.av-menu [data-act]')) setTimeout(() => menu(false), 0);
     const bt = el.closest('[data-bt]') as HTMLElement | null;
-    if (bt) { const t = bt.dataset.bt!; if (t === '__more') drawer(true); else { const b = $(`#tabs button[data-tab="${t}"]`); if (b && !b.hidden) b.click(); else C.setTab(t); } return; }
+    if (bt) { const t = bt.dataset.bt!; if (t === '__more') drawer(true); else if (t === '__find') C.openFind?.(); else if (t === '__me') menu($('#avatarMenu')!.hidden); else { const b = $(`#tabs button[data-tab="${t}"]`); if (b && !b.hidden) b.click(); else C.setTab(t); } return; }
     if (el.closest('#tabs button[data-tab]')) drawer(false);
   });
   addEventListener('keydown', e => { if (e.key === 'Escape') { drawer(false); menu(false); } });
@@ -119,10 +120,10 @@ export function syncUpdate() {
   const txt = ($('#saveInfo')?.textContent || '').trim(), n = PENDING.n, online = C?.online();
   const tm = (txt.match(/(\d{1,2}:\d{2})(:\d{2})?/) || [])[1] || '';
   let cls = 'ok', short = '', tip = '';
-  if (navigator.onLine === false || /Mất mạng/.test(txt)) { cls = 'off'; short = 'Ngoại tuyến'; tip = 'Mất mạng. Vẫn xem và nhập được; thay đổi lưu tạm trên máy và tự gửi lên máy chủ khi có mạng.' + (n ? ` Đang chờ gửi ${n} thay đổi.` : ''); }
-  else if (n || /Đang gửi/.test(txt)) { cls = 'wait'; short = `Đang chờ gửi${n ? ` (${n})` : ''}`; tip = 'Đang gửi các thay đổi lên máy chủ.'; }
+  if (navigator.onLine === false || /Mất mạng/.test(txt)) { cls = 'off'; short = n ? `Mất mạng · ${n} thay đổi chưa đồng bộ` : 'Mất mạng'; tip = 'Mất mạng. Vẫn xem và nhập được; thay đổi lưu tạm trên máy và tự gửi lên máy chủ khi có mạng.' + (n ? ` Đang chờ gửi ${n} thay đổi.` : ''); }
+  else if (n || /Đang gửi/.test(txt)) { cls = 'wait'; short = n ? `${n} thay đổi chưa đồng bộ` : 'Đang gửi…'; tip = 'Đang gửi các thay đổi lên máy chủ.'; }
   else if (/Chưa lưu/.test(txt)) { cls = 'err'; short = 'Chưa lưu được'; tip = txt; }
-  else if (online) { short = tm ? `Đã đồng bộ ${tm}` : 'Đã đồng bộ'; tip = 'Trực tuyến: dữ liệu đã đồng bộ với máy chủ Firebase, mọi người cùng thấy số liệu mới nhất.' + (tm ? ` Lần cuối lúc ${tm}.` : ''); }
+  else if (online) { short = tm ? `Đã đồng bộ lúc ${tm}` : 'Đã đồng bộ'; tip = 'Trực tuyến: dữ liệu đã đồng bộ với máy chủ Firebase, mọi người cùng thấy số liệu mới nhất.' + (tm ? ` Lần cuối lúc ${tm}.` : ''); }
   else { short = tm ? `Đã lưu ${tm}` : 'Lưu trên máy'; tip = 'Chế độ không dùng máy chủ: dữ liệu chỉ lưu trên trình duyệt của thiết bị này. Hãy sao lưu JSON định kỳ (menu ảnh đại diện → Sao lưu JSON).'; }
   el.className = 'sync ' + cls; el.title = tip; (el.querySelector('.sync-t') as HTMLElement).textContent = short;
 }
@@ -158,7 +159,7 @@ export function shellSync(t: string) {
   const ALT: Record<string, string> = { model: 't3d', table: 'tinput' };
   const vis = (k: string) => { const x = $(`#tabs button[data-tab="${k}"]`); return x && !x.hidden ? x : null; };
   document.querySelectorAll<HTMLElement>('#bnav [data-bt]').forEach((x, i) => {
-    if (x.dataset.bt === '__more') return;
+    if (x.dataset.bt?.startsWith('__')) return;
     const base = BOTTOM[i], k = vis(base) ? base : ALT[base] && vis(ALT[base]) ? ALT[base] : base;
     x.dataset.bt = k; x.hidden = !vis(k);
     setHTML(x, `${hasIcon(k) ? icon(k, 20) : `<i class="ic">${BICON[k] || '•'}</i>`}<span class="lb">${BSHORT[k] || label(k)}</span>`);
@@ -171,6 +172,7 @@ export function shellBell(n?: number) {
   el.hidden = !C.canTasks();
   const c = n ?? C.redCount(), s = el.querySelector('.bell-n') as HTMLElement;
   s.hidden = !c; s.textContent = c > 99 ? '99+' : String(c);
+  el.setAttribute('aria-label', c ? `Thông báo: ${s.textContent} cảnh báo` : 'Thông báo');   // tên đọc chứa số đang hiện
 }
 applyTheme();
 /** Thẻ "Giao diện" trong Cài đặt. */
@@ -180,14 +182,14 @@ export function uiCardHTML(): string {
     <label class="small">Khung giao diện <select id="uiShell"><option value="1" ${sh ? 'selected' : ''}>Mới – menu bên trái</option><option value="0" ${sh ? '' : 'selected'}>Cũ – thanh tab ngang</option></select></label>
     <label class="small">Màu <select id="uiTheme"><option value="light" ${th === 'light' ? 'selected' : ''}>Sáng</option><option value="dark" ${th === 'dark' ? 'selected' : ''}>Tối</option><option value="auto" ${th === 'auto' ? 'selected' : ''}>Theo thiết bị</option></select></label>
     <div class="ui-warn"><label class="small">Màu quá hạn <input type="color" id="uiCLate" value="${get(LS.late) || '#7c3aed'}"></label>
-      <label class="small">Màu sắp đến hạn <input type="color" id="uiCSoon" value="${get(LS.soon) || '#ea580c'}"></label>
+      <label class="small">Màu sắp đến hạn <input type="color" id="uiCSoon" value="${get(LS.soon) || '#c2410c'}"></label>
       <button class="btn xs ghost" id="uiCReset" type="button">Màu mặc định</button></div>
     <p class="tiny muted">Đỏ luôn dành cho "đã thi công" trên 3D và bảng tiến độ; cảnh báo dùng màu riêng ở trên và luôn kèm chữ. Chỉ áp dụng trên thiết bị này. Đổi khung giao diện thì trang tự tải lại.</p></div>`;
 }
 document.addEventListener('click', e => {
   if ((e.target as HTMLElement).id !== 'uiCReset') return;
   try { localStorage.removeItem(LS.late); localStorage.removeItem(LS.soon); } catch { /* */ }
-  applyWarnColors(); const a = $('#uiCLate') as HTMLInputElement | null, b = $('#uiCSoon') as HTMLInputElement | null; if (a) a.value = '#7c3aed'; if (b) b.value = '#ea580c';
+  applyWarnColors(); const a = $('#uiCLate') as HTMLInputElement | null, b = $('#uiCSoon') as HTMLInputElement | null; if (a) a.value = '#7c3aed'; if (b) b.value = '#c2410c';
 });
 document.addEventListener('change', e => {
   const t = e.target as HTMLSelectElement;

@@ -5,7 +5,7 @@
 // ?ngay= chỉ có khi đang xem ngày cũ (gửi link là người nhận xem đúng ngày đó).
 export const SLUG = {
   home: 'viec-cua-toi', summary: 'tong-quan', overview: 'tong-quan-cau', tover: 'tong-quan-ham', model: '3d', t3d: '3d-ham', route: '3d-tuyen',
-  table: 'tien-do', tinput: 'tien-do-ham', tests: 'thi-nghiem-coc', tasks: 'cong-viec', yard: 'bai-duc-dam', daily: 'thi-nghiem-hang-ngay',
+  table: 'tien-do', tinput: 'tien-do-ham', quick: 'nhap-nhanh', tests: 'thi-nghiem-coc', tasks: 'cong-viec', yard: 'bai-duc-dam', daily: 'thi-nghiem-hang-ngay',
   ctpay: 'thanh-toan-nha-thau',
   ptnhome: 'tong-quan', staff: 'nhan-su', equip: 'thiet-bi', catalog: 'danh-muc-phep-thu', samples: 'phep-thu', pay: 'thanh-toan',
   report: 'bao-cao', users: 'nguoi-dung', logs: 'nhat-ky', settings: 'cai-dat',
@@ -13,7 +13,7 @@ export const SLUG = {
 const PTN = new Set(['ptnhome', 'staff', 'equip', 'catalog', 'samples', 'pay']);
 const ADM = new Set(['users', 'logs', 'settings']);
 // trang gắn với một hạng mục (cầu / ống hầm / đoạn đường) đang chọn
-export const ITEM_TABS = new Set(['overview', 'model', 'table', 'tests', 'tover', 't3d', 'tinput', 'yard']);
+export const ITEM_TABS = new Set(['overview', 'model', 'table', 'tests', 'tover', 't3d', 'tinput', 'yard', 'quick']);
 const PROJ_TABS = Object.keys(SLUG).filter(t => !PTN.has(t) && !ADM.has(t) && t !== 'report' && t !== 'home');
 const rev = (L) => Object.fromEntries(L.map(t => [SLUG[t], t]));
 const BY_PROJ = rev(PROJ_TABS), BY_PTN = rev([...PTN]), BY_ADM = rev([...ADM]);
@@ -37,7 +37,7 @@ export function parseHash(h) {
   if (!h || !h.startsWith('#/')) return out;
   const [path, qs] = h.slice(2).split('?');
   const seg = path.split('/').filter(Boolean).map(dec);
-  if (qs) { const d = new URLSearchParams(qs).get('ngay'); if (d && ISO.test(d)) out.d = d; }
+  if (qs) { const u = new URLSearchParams(qs), d = u.get('ngay'), m = u.get('ma'); if (d && ISO.test(d)) out.d = d; if (m) out.code = m.slice(0, 60); }
   if (seg[0] === 'du-an') {
     if (seg[1]) out.pid = seg[1];
     if (seg[2] && BY_PROJ[seg[2]]) out.tab = BY_PROJ[seg[2]];

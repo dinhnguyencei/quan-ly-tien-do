@@ -1,5 +1,6 @@
 // Mô hình 3D hầm (sơ đồ minh họa theo mặt cắt ngang điển hình) – vỏ hầm theo block, lớp phòng nước,
 // CTB (cấp phối đá dăm gia cố xi măng) và bê tông mặt đường theo đoạn lý trình đã thi công.
+import { devPR } from './lazy3d.ts';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { fmtKm } from './tunnel.js';
@@ -59,7 +60,7 @@ export class TunnelViewer {
   constructor(onPick) {
     this.onPick = onPick;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setPixelRatio(devPR());
     this.renderer.setClearColor(0xeef3f8);
     this.renderer.localClippingEnabled = true;
     this.dom = this.renderer.domElement; this.dom.className = 'viewer-canvas';
@@ -103,7 +104,7 @@ export class TunnelViewer {
     let down = null;
     this.dom.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
     this.dom.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) this._pick(e); down = null; });
-    const loop = () => { requestAnimationFrame(loop); this.controls.update(); if (this.dirty && this.dom.isConnected) { this.renderer.render(this.scene, this.camera); this.dirty = false; } };
+    const loop = () => { requestAnimationFrame(loop); if (document.hidden) return; this.controls.update(); if (this.dirty && this.dom.isConnected) { this.renderer.render(this.scene, this.camera); this.dirty = false; } };
     loop();
   }
   attach(host) {

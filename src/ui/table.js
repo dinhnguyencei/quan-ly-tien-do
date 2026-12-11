@@ -36,7 +36,8 @@ export function dataTable(opt) {
     view = L;
   }
   const cell = (c, r) => c.html ? c.html(r) : esc(c.get(r) ?? '');
-  const rowHTML = (r, cols) => `<tr${opt.rowAttr ? ' ' + opt.rowAttr(r) : ''}>${cols.map((c, i) => `<td class="${i === 0 ? 'dt-first' : ''}${c.nowrap ? ' nowrap' : ''}${c.num ? ' num' : ''}">${cell(c, r)}</td>`).join('')}</tr>`;
+  // data-label: tên cột – điện thoại (≤ 600 px) hiện bảng thành thẻ, mỗi ô kèm nhãn
+  const rowHTML = (r, cols) => `<tr${opt.rowAttr ? ' ' + opt.rowAttr(r) : ''}>${cols.map((c, i) => `<td data-label="${esc(c.label)}" class="${i === 0 ? 'dt-first' : ''}${c.nowrap ? ' nowrap' : ''}${c.num ? ' num' : ''}">${cell(c, r)}</td>`).join('')}</tr>`;
 
   function draw() {
     if (!host) return;

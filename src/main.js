@@ -27,7 +27,7 @@ import { LAYERS, TCOL, RCOL, STATE_COL } from './viz-consts.js';
 import { initDataTables } from './datatable.ts';
 import { initShell, shellSync, shellBell, uiCardHTML, shellUser } from './shell.ts';
 import { encryptJSON, decryptJSON, isEncrypted, askPassword } from './crypto.ts';
-import { M3, load3d, prefetch3d, lazyBridgeViewer } from './lazy3d.ts';
+import { M3, load3d, lazyBridgeViewer } from './lazy3d.ts';
 import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
 import { dataTable } from './ui/table.js';
 import { initHelp, openHelp as helpOpen, startTour, maybeTour, termTips } from './help.js';
@@ -100,11 +100,13 @@ function applyRoute() {
   try {
     const d = r.d || todayISO(); if (d !== D) { D = d; $('#viewDate').value = D; recompute(); }
     if (r.item && S.bridges[r.item] && r.item !== S.active) useBridge(r.item);
-    if (r.tab && r.tab !== tab) setTab(r.tab);
+    if (r.tab === 'quick' && r.code) { if (quick_M) quick_M.quickOpen(r.item || '', r.code); else QUICK_GO = [r.item || '', r.code]; }
+    if (r.tab && r.tab !== tab) setTab(r.tab); else if (r.tab === 'quick') render();
     pastBar();
   } finally { ROUTING = false; }
 }
 window.addEventListener('popstate', () => { if (BOOTED) applyRoute(); });
+window.addEventListener('hashchange', () => { if (BOOTED) applyRoute(); });   // dán / bấm link #/… trong cùng trang
 // dải báo khi đang xem ngày cũ
 function pastBar() {
   const el = $('#pastBar'); if (!el) return;
@@ -298,16 +300,19 @@ function setTab(t) {
   if (!userTabOK(t)) t = firstTab();
   applyTabsKind();
   if (t === 'logs') watchLogs();
+  if (tab === 'quick' && t !== 'quick') quick_M?.quickLeave();
   watchUsers(t === 'users' || t === 'settings');
   tab = t;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t || (t === 'route' && !b.hidden && (b.dataset.tab === 'model' || b.dataset.tab === 't3d'))));
   $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
   shellSync(t);
   const v = $('#viewer');
+  if (t === 'model' || t === 'table') viewer.load?.();          // tải Three.js lần đầu mở trang có mô hình cầu
+  if (t === 't3d' && !TV && LIN()) tunnelBuild();
   if (t === 'model') $('#host-model').appendChild(v);
   else if (t === 'table') $('#host-table').appendChild(v);
   viewer.resize();
-  if (t === 't3d' && TV) { TV.attach($('#host-t3d')); }
+  if (t === 't3d' && TV) { TV?.attach($('#host-t3d')); }
   if (t === 'route' && M3.road) routeAttach();
   render();
   try { localStorage.setItem('cau-tab', t); } catch (e) { }
@@ -319,7 +324,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ home: renderHome, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
+  ({ home: renderHome, quick: renderQuick, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
   if (tab === 'report') { const h = $('#ptnRepHost'); if (h && PT?.ptnRepCardHTML && !h.firstChild) setHTML(h, PT.ptnRepCardHTML()); }
   if (BOOTED) taskBadge();
   termTips($('#tab-' + tab));
@@ -1647,18 +1652,19 @@ const LNAME = () => ROADK() ? 'tuyến' : 'hầm';
 const TUNIT = { wp: 'm', lining: 'm', ctb: 'm', btmd: 'm' };
 let TVt = null, TVr = null;
 function tunnelBuild() {
-  const pick = code => { TSEL = code; TV.update(TST, TSEL); if (tab === 't3d') renderT3DSide(); };
+  const pick = code => { TSEL = code; TV?.update(TST, TSEL); if (tab === 't3d') renderT3DSide(); };
   const need = ROADK() ? 'road' : 'tunnel';
+  if (!M3[need] && tab !== 't3d') { TV = null; return; }        // 6.9.1: chưa mở trang 3D → chưa tải Three.js
   if (!M3[need]) { load3d(need).then(() => { tunnelBuild(); if (tab === 't3d') render(); }).catch(() => toast('Không tải được mô hình 3D – kiểm tra kết nối mạng.')); return; }
   if (ROADK()) TV = TVr ||= new M3.road.RoadViewer(pick); else TV = TVt ||= new M3.tunnel.TunnelViewer(pick);
   if (TV) TV.ctrOn = CTR_ON();
   apply3D();
   // ống hầm song song (Hầm An Khê: hầm trái / hầm phải) – vẽ cùng khung, cách tim theo cfg.gap
-  if (!ROADK()) { const tw = CF.twin && S.bridges[CF.twin]; TV.setTwin(tw ? { cfg: tw.config, blocks: layoutBlocks(tw.config), x: -(CF.gap || 30), name: tw.config.tubeName || tw.config.name, stFn: () => tunnelState(tw.config, S.bridges[CF.twin], D) } : null); }
+  if (!ROADK()) { const tw = CF.twin && S.bridges[CF.twin]; TV?.setTwin(tw ? { cfg: tw.config, blocks: layoutBlocks(tw.config), x: -(CF.gap || 30), name: tw.config.tubeName || tw.config.name, stFn: () => tunnelState(tw.config, S.bridges[CF.twin], D) } : null); }
   for (const v of [TVt, TVr]) if (v && v !== TV) v.dom.remove();
-  TV.build(CF, ROADK() ? [] : layoutBlocks(CF));
-  if (TW.len) TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2);
-  if (tab === 't3d' && roadGeoOK()) TV.attach($('#host-t3d'));
+  TV?.build(CF, ROADK() ? [] : layoutBlocks(CF));
+  if (TW.len) TV?.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2);
+  if (tab === 't3d' && roadGeoOK()) TV?.attach($('#host-t3d'));
 }
 const tBlocks = () => TST?.blocks || layoutBlocks(CF);
 const preLen = c => c.pres?.length ? c.pres.reduce((a, p) => a + p.to - p.from, 0) : (c.pre?.len || 0);
@@ -1675,13 +1681,13 @@ const roadGeoOK = (c = CF) => c?.type !== 'road' || (c.geo !== 'none' && c.ch0 >
 function renderT3D() {
   const host = $('#host-t3d'); if (!host) return;
   if (!roadGeoOK()) {
-    if (TV) TV.dom?.remove?.();
+    if (TV) TV?.dom?.remove?.();
     setHTML($('#t3dBar'), '');
     setHTML(host, `<div class="card" style="margin:12px"><h3>Mô hình 3D tuyến chưa có cho đoạn này</h3><p class="small muted">Mô hình 3D tuyến đường hiện dựng theo bình đồ cao tốc Quy Nhơn – Pleiku. ${esc(CF.name)} (${esc(CF.km || '')}) chưa có bình đồ, nên xem tiến độ ở <b>Tổng quan đường</b> và <b>Nhập tiến độ đường</b>.</p></div>`);
     return;
   }
   if (host.querySelector(':scope > .card')) setHTML(host, '');
-  if (TV) TV.attach(host);
+  if (TV) TV?.attach(host);
   const bar = $('#t3dBar');
   const road = ROADK();
   const at = TW.at ?? (CF.ch0 + Math.min(road ? 250 : 60, (CF.ch1 - CF.ch0) / 2));
@@ -2339,13 +2345,43 @@ const report_ENV = {
 function report_load() { return report_P ||= Promise.all([import('./tab-report.js'), lin_load()]).then(([m]) => { m.init(report_ENV); report_M = m; render(); return m; }).catch(e => { report_P = null; toast('Không tải được phần này – kiểm tra mạng rồi thử lại.', 5000); throw e; }); }
 // tên ngắn dự án (thẻ, nhãn): mã dự án nếu có, không thì rút gọn theo tên
 function PSHORT(pid) { const r = REG?.[pid]; if (r?.code) return r.code; const n = (r?.name || regList().find(p => p.id === pid)?.name || pid || '').replace(/^Dự án\s*/i, ''); return /quy nhơn/i.test(n) ? 'QN–PLK' : /hoài nhơn/i.test(n) ? 'QN–HN' : /cù mông/i.test(n) ? 'Hầm Cù Mông' : n.slice(0, 24) || 'PTN'; }
+// 6.10: Nhập nhanh tại hiện trường (src/quick.js, tải khi cần)
+let quick_M = null, quick_P = null, QUICK_GO = null;
+const quick_ENV = {
+  $, esc, toast, fmtDate, today: () => todayISO(), PID: () => PID, projShort: () => PSHORT(PID), isTouch: () => matchMedia('(pointer:coarse)').matches,
+  bridgeIds: () => [...BRIDGE_IDS], comps: id => (S.bridges[id] ? modelOf(id).comps : []), comp: (id, code) => (S.bridges[id] ? modelOf(id).comps.find(c => c.code === code) : null),
+  bname: id => S.bridges[id]?.config?.name || id, canEdit: id => canEdit(id), isArchived: () => isArchived(), isTunnelProject: () => TUNP(),
+  status: (id, code) => { const b = S.bridges[id] || {}, p = b.prog?.[code] || {}, c = b.cast?.[code] || {}; return { done: !!p.done, date: p.date || '', note: p.note || '', cast: !!c.done, castDate: c.date || '' }; },
+  // ghi bằng đúng đường của bảng nhập tiến độ (setEntry → changed): Hoàn tác, Nhật ký, đồng bộ / hàng đợi khi mất mạng
+  save: (id, code, k, date, note) => {
+    if (!canEdit(id)) { guard(id); return ''; }
+    if (S.active !== id) useBridge(id);
+    const c = E.compMap.get(code); if (!c) { toast('Không thấy cấu kiện ' + code); return ''; }
+    if (k === 'undo') { setEntry('prog', code, { done: false }, true); if (c.type === 'girder') setEntry('cast', code, { done: false }, true); }
+    else setEntry(k === 'cast' ? 'cast' : 'prog', code, { done: true, date, ...(note ? { note } : {}) }, true);
+    changed();
+    const what = k === 'undo' ? 'chưa thi công' : k === 'cast' ? 'đã đúc ' + fmtDate(date) : (c.type === 'girder' ? 'đã lắp ' : 'đã thi công ') + fmtDate(date);
+    toast(`✔ ${code}: ${what}`, 3000);
+    return what;
+  },
+  rerender: () => { if (tab === 'quick') renderQuick(); },
+};
+function quick_load() { return quick_P ||= import('./quick.js').then(m => { m.initQuick(quick_ENV); quick_M = m; if (QUICK_GO) { m.quickOpen(...QUICK_GO); QUICK_GO = null; } if (tab === 'quick') render(); return m; }).catch(e => { quick_P = null; throw e; }); }
+function renderQuick() { if (quick_M) return quick_M.renderQuick(); setHTML($('#tab-quick'), '<div class="card"><p class="muted">Đang tải…</p></div>'); quick_load().catch(() => toast('Không tải được trang – kiểm tra mạng rồi thử lại.')); }
 // 6.7: "Việc của tôi hôm nay" (src/home.js, tải khi cần)
 let home_M = null, home_P = null;
 const home_ENV = {
   $, esc, fmtDate, ME: () => ME, PT: () => PT, can: c => can(c), ptnRole: () => ptnRole(), PID: () => PID, tab: () => tab,
   bridgeWarnings: () => TUNP() ? [] : BRIDGE_IDS.flatMap(id => warningsFor(id)), bname: id => S.bridges[id]?.config?.name || id,
   projShort: pid => PSHORT(pid), setTab: t => setTab(t), switchProject: pid => switchProject(pid),
-  projSummaries: () => report_load().then(m => m.projSummaries()),
+  // 6.9.1: đủ tóm tắt trong dashboards/company (1 lượt đọc) thì không tải mô-đun Báo cáo (nhẹ lần tải đầu)
+  projSummaries: async () => {
+    const L = regList().filter(p => canSeeProj(p.id) && p.status !== 'archived');
+    const dash = ONLINE ? await CLOUD.get('dashboards/company').catch(() => null) : null, D = dash?.projects || {};
+    if (L.length && L.every(p => typeof D[p.id]?.overall === 'number'))
+      return L.map(p => ({ id: p.id, ...D[p.id], name: D[p.id].name || p.name || p.id }));
+    return report_load().then(m => m.projSummaries());
+  },
   tabVisible: t => { const b = $(`#tabs button[data-tab=${t}]`); return !!b && !b.hidden; },
   roleChips: () => {
     if (!ONLINE) return ['Làm việc trên máy (không đăng nhập)'];
@@ -2556,6 +2592,7 @@ function bind() {
   });
   document.addEventListener('click', e => { if (!e.target.closest('.gsearch') && !e.target.closest('#findBtn')) closeFind(); });
   // Ctrl+K / ⌘K: tìm nhanh ở mọi trang
+  document.addEventListener('keydown', e => { if (quick_M?.quickKey(e)) e.preventDefault(); });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openFind(); } });
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); undoLast(); } });
   // chọn dãy dòng bằng Shift + bấm ô chọn
@@ -2606,6 +2643,7 @@ function bind() {
     const act = a.dataset.act, code = a.dataset.code;
     if (a.tagName === 'A') e.preventDefault();
     if (home_M && home_M.homeClick(a)) return;
+    if (quick_M && quick_M.quickClick(a)) return;
     if (PT && staffClick(a, e) || PT && equipClick(a) || PT && (tasksClick(a) || samplesClick(a) || paymentsClick(a) || ptnHomeClick(a) || PT.catalogClick(a))) return;
     switch (act) {
       case 'cat': T.cat = a.dataset.k; T.loc = ''; T.st = ''; T.sel.clear(); renderTable(); break;
@@ -2630,12 +2668,12 @@ function bind() {
       case 'clearF': Object.assign(T, { loc: '', st: '', q: '' }); renderTable(); break;
       case 'xlsx': if (TUNP()) tunnelXlsx(); else if (LIN()) tunnelXlsx(TUBES(S.active)); else doExport('xlsx'); break;
       case 'tplBlankT': download('mau-du-an-ham-trong.xlsx', tunnelTemplateXLSX(S, [], PROJ_FIELDS, true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); break;
-      case 'tWin': TW.len = +a.dataset.v; if (TW.len) { TW.at = TW.at ?? (CF.ch0 + TW.len / 2); TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2); } else TV.setRange(null); renderT3D(); break;
-      case 'tView': TW.view = a.dataset.v; if (TW.view === 'section') TV.setCutMode('none'); else if (TV.cutMode === 'none' && (TW.view === 'iso' || TW.view === 'portal' || TW.view === 'gate')) TV.setCutMode('work'); TV.fit(TW.view); renderT3D(); break;
-      case 'tCutM': TV.setCutMode(a.dataset.v); renderT3D(); break;
-      case 'tZoom': TV.zoomBy(+a.dataset.v); break;
-      case 'tFocus': if (TSEL) { const b = tBlocks().find(x => x.code === TSEL); TW.len = TW.len && TW.len <= 150 ? TW.len : 60; TW.at = (b.s + b.e) / 2; TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2); renderT3D(); } break;
-      case 'tGo': { TSEL = a.dataset.code; const b = tBlocks().find(x => x.code === TSEL); if (b) { TW.len = 60; TW.at = (b.s + b.e) / 2; } setTab('t3d'); if (b) TV.setRange(TW.at - 30, TW.at + 30); TV.update(TST, TSEL); renderT3D(); break; }
+      case 'tWin': TW.len = +a.dataset.v; if (TW.len) { TW.at = TW.at ?? (CF.ch0 + TW.len / 2); TV?.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2); } else TV?.setRange(null); renderT3D(); break;
+      case 'tView': TW.view = a.dataset.v; if (TW.view === 'section') TV?.setCutMode('none'); else if (TV?.cutMode === 'none' && (TW.view === 'iso' || TW.view === 'portal' || TW.view === 'gate')) TV?.setCutMode('work'); TV?.fit(TW.view); renderT3D(); break;
+      case 'tCutM': TV?.setCutMode(a.dataset.v); renderT3D(); break;
+      case 'tZoom': TV?.zoomBy(+a.dataset.v); break;
+      case 'tFocus': if (TSEL) { const b = tBlocks().find(x => x.code === TSEL); TW.len = TW.len && TW.len <= 150 ? TW.len : 60; TW.at = (b.s + b.e) / 2; TV?.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2); renderT3D(); } break;
+      case 'tGo': { TSEL = a.dataset.code; const b = tBlocks().find(x => x.code === TSEL); if (b) { TW.len = 60; TW.at = (b.s + b.e) / 2; } setTab('t3d'); if (b) TV?.setRange(TW.at - 30, TW.at + 30); TV?.update(TST, TSEL); renderT3D(); break; }
       case 'tSub': TF.sub = a.dataset.k; TF.seg = null; renderTInput(); break;
       case 'tSeg': { const n = +a.dataset.v; if (n >= 0 && n < tSegs().length) { TF.seg = n; renderTInput(); } break; }
       case 'tSegGo': { const i = tIdxBlocks().findIndex(b => b.code === a.dataset.code); if (i >= 0) { TF.seg = Math.floor(i / TSEG); renderTInput(); } break; }
@@ -2655,7 +2693,7 @@ function bind() {
         L.forEach((b, i) => { if (i >= a1 && i <= a2) { if (!store[b.code]?.done) { store[b.code] = { done: true, date: d, note: '' }; n++; } } else if ($('#tRx')?.checked) delete store[b.code]; });
         changed(); toast(`${k === 'wp' ? 'Lớp phòng nước' : 'Vỏ hầm'}: ${L[a1].name} → ${L[a2].name} · ghi mới ${n} block`, 4000); break;
       }
-      case 'tGoKm': { TW.len = 150; TW.at = +a.dataset.v; setTab('t3d'); TV.setRange(TW.at - 75, TW.at + 75); renderT3D(); break; }
+      case 'tGoKm': { TW.len = 150; TW.at = +a.dataset.v; setTab('t3d'); TV?.setRange(TW.at - 75, TW.at + 75); renderT3D(); break; }
       case 'tBulk': {
         if (!guard()) break;
         const k = $('#tBk').value, bl = tBlocks().filter(x => !x.pre), i1 = bl.findIndex(x => x.code === $('#tB1').value), i2 = bl.findIndex(x => x.code === $('#tB2').value), d = $('#tBd').value;
@@ -2742,6 +2780,8 @@ function bind() {
       }
       case 'memOff': { const m = MB.list.find(x => x.id === a.dataset.id); if (m && confirm(`Thu hồi quyền của ${m.name || m.id} trong dự án này?`)) memberSave(m.id, { role: '', sc: [] }).then(ok => { if (ok) renderSettings(); }); break; }
       case 'pastToday': $('#btnToday').click(); break;
+      case 'updReload': location.reload(); break;
+      case 'updLater': $('#updBar').hidden = true; break;
       case 'tourStart': startTour(); break;
       case 'projFav': { const f = projFav(), id = a.dataset.id; LSJ('cau-proj-fav', f.includes(id) ? f.filter(x => x !== id) : [...f, id]); fillProjSel(); renderSettings(); break; }
       case 'uOn': if (isAdmin() && confirm('Bật lại tài khoản này?')) userUpdate(a.dataset.id, { active: true, disabledReason: null, updatedAt: new Date().toISOString() }); break;
@@ -2788,11 +2828,12 @@ function bind() {
   });
   document.addEventListener('input', e => {
     const t = e.target;
+    if (quick_M && quick_M.quickInput(t)) return;
     if (PT && (staffInput(t) || equipInput(t) || tasksInput(t) || samplesInput(t) || paymentsInput(t) || PT.catalogInput(t))) return;
     if (t.id === 'fQ') { T.q = t.value; renderTable(); }
     if (t.id === 'sumQ') { filterSum(); return; }
     if (t.id === 'tQ') { TF.q = t.value; renderTInput(); const q = $('#tQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
-    if (t.id === 'tPos') { TW.at = +t.value; $('#tPosT').textContent = fmtKm(TW.at, 0); clearTimeout(TW.tm); TW.tm = setTimeout(() => TV.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2), 60); }
+    if (t.id === 'tPos') { TW.at = +t.value; $('#tPosT').textContent = fmtKm(TW.at, 0); clearTimeout(TW.tm); TW.tm = setTimeout(() => TV?.setRange(TW.at - TW.len / 2, TW.at + TW.len / 2), 60); }
     if (t.dataset.t) { const x = S.tests.find(z => z.id === t.dataset.t); if (x && guard(x.bridge)) { x[t.dataset.k] = t.value; persist(); } }
   });
   document.addEventListener('change', e => {
@@ -2841,11 +2882,11 @@ function bind() {
       else { const v = parseKm(t.value); if (v == null || v < CF.ch0 - 0.5 || v > CF.ch1 + 0.5) { toast(`Lý trình không hợp lệ (trong ${CF.km})`, 4000); render(); return; } const lo = Math.min(e.from, e.to), hi = Math.max(e.from, e.to); if (f === 'from') { e.from = v; e.to = hi; } else { e.from = lo; e.to = v; } if (e.to < e.from) [e.from, e.to] = [e.to, e.from]; }
       changed(); return;
     }
-    if (t.dataset.tlayer) { TV.setLayer(t.dataset.tlayer, t.checked); return; }
-    if (t.id === 'tCut') { TV.setCut(t.checked); return; }
-    if (t.id === 'tViewSel') { TW.view = t.value; if (TW.view === 'section') TV.setCutMode('none'); else if (TV.cutMode === 'none' && (TW.view === 'iso' || TW.view === 'portal' || TW.view === 'gate')) TV.setCutMode('work'); TV.fit(TW.view); renderT3D(); return; }
-    if (t.id === 'tCutSel') { TV.setCutMode(t.value); return; }
-    if (t.id === 'tBlockSel') { TSEL = t.value || null; TV.update(TST, TSEL); renderT3DSide(); return; }
+    if (t.dataset.tlayer) { TV?.setLayer(t.dataset.tlayer, t.checked); return; }
+    if (t.id === 'tCut') { TV?.setCut(t.checked); return; }
+    if (t.id === 'tViewSel') { TW.view = t.value; if (TW.view === 'section') TV?.setCutMode('none'); else if (TV?.cutMode === 'none' && (TW.view === 'iso' || TW.view === 'portal' || TW.view === 'gate')) TV?.setCutMode('work'); TV?.fit(TW.view); renderT3D(); return; }
+    if (t.id === 'tCutSel') { TV?.setCutMode(t.value); return; }
+    if (t.id === 'tBlockSel') { TSEL = t.value || null; TV?.update(TST, TSEL); renderT3DSide(); return; }
     if (t.id === 'tSt') { TF.st = t.value; renderTInput(); return; }
     if (t.id === 'tK') { TF.k = t.value; renderTInput(); return; }
     if (t.dataset.tcfg) { if (!isPM() && ONLINE) return; CF[t.dataset.tcfg] = t.value.trim() || CF[t.dataset.tcfg]; fillBridgeSel(); changed(); return; }
@@ -3889,7 +3930,7 @@ function bootUI() {
   $('#viewDate').value = D;
   setTimeout(() => checkNewWarnings(0), 2500);
   initShell({ openFind: () => openFind(), user: () => ME ? { name: ME.name, email: ME.email, role: ME.role, photo: ME.photo || ME.photoURL || '' } : null, online: () => !!ONLINE, setTab: t => setTab(t), tab: () => tab, redCount: () => { try { return can('tasks.r') ? openRedCount() : 0; } catch (e) { return 0; } }, canTasks: () => can('tasks.r') });
-  viewer = lazyBridgeViewer(onPick, LAYERS); prefetch3d();
+  viewer = lazyBridgeViewer(onPick, LAYERS);   // 6.9.1: không tải trước 3D – tải khi mở trang có mô hình
   initDataTables();
   apply3D();
   UNDO.snap = progSnap(); undoBtn();
@@ -3913,6 +3954,7 @@ function bootUI() {
   let t0 = 'home'; try { t0 = localStorage.getItem('cau-tab') || 'home'; } catch (e) { }
   if (ROUTE0.tab && (!ROUTE0.pid || ROUTE0.pid === PID)) t0 = ROUTE0.tab;
   if (ROUTE0.item && ROUTE0.pid === PID && S.bridges[ROUTE0.item]) S.active = ROUTE0.item;
+  if (ROUTE0.tab === 'quick' && ROUTE0.code) QUICK_GO = [ROUTE0.item || '', ROUTE0.code];      // tem QR → mở đúng cấu kiện
   tab = $('#tab-' + t0) && !(t0 === 'logs' && !ONLINE) ? t0 : 'summary';
   ROUTING = true; useBridge(S.active, false); setTab(tab); ROUTING = false;
   syncHash(false); pastBar();
@@ -3922,11 +3964,17 @@ function bootUI() {
 init();
 
 // ================================================================ v5.33 – CÀI NHƯ ỨNG DỤNG (PWA), DÙNG KHI MẤT MẠNG (GĐ9)
+// 6.9.1: dải "Có phiên bản mới – Tải lại" (thay thông báo nhỏ dễ lỡ); số liệu đang nhập dở vẫn còn – hàng đợi ghi của Firestore
+function updBar() {
+  let el = $('#updBar'); if (!el) return;
+  el.hidden = false;
+  setHTML(el, '<span>🔄 <b>Có phiên bản mới</b> của ứng dụng.</span><button class="btn xs" data-act="updReload">Tải lại</button><button class="btn xs ghost" data-act="updLater">Để sau</button>');
+}
 (function initPWA() {
   // service worker: lưu sẵn giao diện để mở được khi mất mạng (chỉ khi chạy trên https / localhost, có tệp sw.js cạnh index.html)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/[?&]nosw=1/.test(location.search))
     navigator.serviceWorker.register('sw.js').then(reg => {
-      reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Đã có bản cập nhật – tải lại trang (F5) để dùng bản mới.', 6000); }); });
+      reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) updBar(); }); });
     }).catch(() => { });
   // chip trạng thái mạng + số thay đổi chờ gửi
   const chip = document.createElement('div'); chip.id = 'netChip'; chip.hidden = true; document.body.appendChild(chip);

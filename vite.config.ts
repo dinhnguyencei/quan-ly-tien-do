@@ -10,7 +10,9 @@ function serviceWorker(): Plugin {
   return {
     name: 'qltd-sw', apply: 'build',
     generateBundle(_o, bundle) {
-      const assets = Object.keys(bundle).filter(f => !f.endsWith('.map') && f !== 'index.html');
+      // 6.9.1: không tải sẵn Three.js và mô-đun 3D (≈ 170 KB gzip) – tải khi mở trang 3D, service worker lưu lại sau lần dùng đầu
+      const LAZY = /^assets\/(three|model3d|tunnel3d|road3d|ctpay)-/;
+      const assets = Object.keys(bundle).filter(f => !f.endsWith('.map') && f !== 'index.html' && !LAZY.test(f));
       const src = readFileSync(resolve(__dirname, 'pwa/sw.js'), 'utf8')
         .replace('__VERSION__', APP_VERSION).replace("'__ASSETS__'", assets.map(a => JSON.stringify(a)).join(', '));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: src });

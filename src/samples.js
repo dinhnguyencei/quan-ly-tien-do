@@ -5,7 +5,7 @@ import { can } from './perms.ts';
 //   projectId, hangMuc (mã cầu / hầm / đường hiện có), maCK (mã cấu kiện C15, T3-BE, B12 hoặc lý trình), viTri, loaiMau, chiTieu [STT danh mục],
 //   ngayLay, tuoi [3,7,28] (mẫu bê tông) → lịch thử tự tính, tnv (maNV), thietBi [maTB],
 //   status: received → testing → review → issued; kq {tuổi|'_': {giaTri, dat}}, ketLuan 'dat' | 'kd', xuLy (biện pháp khi không đạt)
-import qrcode from 'qrcode-generator';
+import { qrSvgAsync } from './ui/qr.js';
 import { staffData, certStatus, staffEnsure } from './staff.js';
 import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
 import { setHTML, insertHTML } from './ui/html';
@@ -187,13 +187,13 @@ async function fromPour() {
   C.toast(`Đã tạo ${n} mẫu`, 3500); C.rerender('samples'); C.badge();
 }
 // phiếu kết quả (mẫu chung theo ISO/IEC 17025 – thay bằng mẫu công ty khi có)
-function printResult(id) {
+async function printResult(id) {
   const s = SM.list.find(x => x.id === id); if (!s) return;
-  const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '?mau=' + encodeURIComponent(s.id)); q.make();
+  const w = window.open('', '_blank'); if (!w) { C.toast('Trình duyệt chặn cửa sổ in.'); return; }   // mở trước khi chờ (tránh bị chặn cửa sổ)
+  const qrTag = await qrSvgAsync(location.origin + location.pathname + '?mau=' + encodeURIComponent(s.id), 3, 1).catch(() => '');
   const tnv = staffData().list.find(x => x.id === s.tnv), eqs = (s.thietBi || []).map(i => equipData().list.find(e => e.id === i)).filter(Boolean);
-  const w = window.open('', '_blank'); if (!w) { C.toast('Trình duyệt chặn cửa sổ in.'); return; }
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu kết quả ${esc(s.id)}</title><style>body{font-family:'Times New Roman',serif;margin:15mm;font-size:12.5pt}h2{text-align:center;margin:8px 0 2px}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #000;padding:4px 6px}.hd{display:flex;justify-content:space-between;align-items:flex-start}.qr svg{width:28mm;height:28mm}.sg{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:20px}.sg div{min-height:85px}.kv td:first-child{width:32%;font-weight:bold}@page{size:A4}</style></head><body>
-  <div class="hd"><div><b>CÔNG TY CP TVXD HOÀNG LONG</b><br><b>PHÒNG THÍ NGHIỆM LAS-XD 58.042</b></div><div class="qr">${q.createSvgTag({ cellSize: 3, margin: 1, scalable: true })}</div></div>
+  <div class="hd"><div><b>CÔNG TY CP TVXD HOÀNG LONG</b><br><b>PHÒNG THÍ NGHIỆM LAS-XD 58.042</b></div><div class="qr">${qrTag}</div></div>
   <h2>PHIẾU KẾT QUẢ THÍ NGHIỆM</h2><p style="text-align:center">Số: <b>${esc(s.soPhieu || s.id)}</b> · ${s.ngayPhatHanh ? 'Ngày phát hành: ' + C.fmtDate(s.ngayPhatHanh) : '<i>(bản nháp – chưa phát hành)</i>'}</p>
   <table class="kv"><tr><td>Dự án</td><td>${esc(C.projName(s.projectId))}</td></tr><tr><td>Hạng mục / cấu kiện</td><td>${esc([C.bname(s.hangMuc), s.maCK, s.viTri].filter(Boolean).join(' · '))}</td></tr><tr><td>Mã mẫu · loại mẫu</td><td>${esc(s.id)} · ${esc(s.loaiMau)}</td></tr><tr><td>Ngày lấy mẫu</td><td>${C.fmtDate(s.ngayLay)}</td></tr><tr><td>Thí nghiệm viên</td><td>${esc(tnv?.hoTen || '')}</td></tr><tr><td>Thiết bị</td><td>${esc(eqs.map(e => e.id + ' ' + e.ten + (e.ngayHetHan ? ' (HC đến ' + C.fmtDate(e.ngayHetHan) + ')' : '')).join('; '))}</td></tr></table>
   <table><tr><th>Chỉ tiêu</th><th>Tiêu chuẩn</th><th>Lần thử</th><th>Ngày thử</th><th>Kết quả</th><th>Đánh giá</th></tr>${(s.chiTieu || []).map(i => catOf(i)).filter(Boolean).flatMap(c => planOf(s).map(([a, d], k) => `<tr>${k ? '' : `<td rowspan="${planOf(s).length}">${esc(c.chiTieu)}</td><td rowspan="${planOf(s).length}">${esc(c.tieuChuan.split(';')[0])}</td>`}<td>${a === '_' ? '' : a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td>${esc(s.kq?.[a]?.giaTri || '')}</td><td>${s.kq?.[a]?.dat === true ? 'Đạt' : s.kq?.[a]?.dat === false ? 'Không đạt' : ''}</td></tr>`)).join('')}</table>

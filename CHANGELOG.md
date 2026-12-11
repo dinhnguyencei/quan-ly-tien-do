@@ -1,5 +1,25 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12/2026)
+
+- **Hiệu năng**
+  - Three.js và mô-đun 3D (≈ 170 KB gzip) **không tải lúc mở ứng dụng**: chỉ tải khi mở trang có mô hình (Mô hình 3D, Nhập tiến độ cầu, 3D hầm / tuyến). Service worker không tải sẵn các tệp này (lưu lại sau lần dùng đầu để dùng khi mất mạng).
+  - Thư viện mã QR tải khi cần; trang Việc của tôi lấy % dự án từ tóm tắt công ty, không tải mô-đun Báo cáo.
+  - **Lần tải đầu 334 KB gzip** kể cả phần Phòng thí nghiệm (mục tiêu ≤ 350 KB; trước ≈ 520 KB).
+  - Lighthouse (máy chủ thử có nén, điện thoại giả lập): Hiệu năng 84–85, Trợ năng 96, Thực hành tốt 96 (lỗi duy nhất: tệp cấu hình riêng của máy chủ thật không có trên máy chủ thử).
+  - 3D: máy yếu (≤ 4 nhân / ≤ 4 GB RAM) tự giảm tỉ lệ điểm ảnh; không vẽ khi tab ẩn.
+  - Dải **"Có phiên bản mới – Tải lại"** khi service worker cập nhật (thay thông báo nhỏ dễ lỡ).
+  - Triển khai giữ đúng các tệp mà 2 bản trước tham chiếu (đọc từ tệp mã chính), kể cả tệp 3D không tải sẵn.
+- **Trợ năng**: màu chữ phụ #5a6b7c (tương phản ≥ 4,5), màu "sắp đến hạn" #c2410c, tên đọc cho nút chuông kèm số cảnh báo, tên cho hộp thoại hướng dẫn.
+- **Nhập nhanh tại hiện trường** (`src/quick.js`, menu Dự án → Nhập nhanh, `#/du-an/{dự án}/nhap-nhanh`):
+  - Quét tem QR bằng Camera điện thoại → mở thẳng cấu kiện → **1 chạm "Đã thi công"** (ngày mặc định hôm nay, sửa được, ghi chú). Trong ứng dụng có nút "Quét QR" (Chrome Android).
+  - Hoặc gõ mã (C15, T1-BE, N1-D3 – không phân biệt hoa thường) → Enter chọn cấu kiện khớp nhất; mã có ở nhiều cầu thì chọn cầu.
+  - Dầm: "Đã đúc dầm" / "Đã lắp dầm"; "Chưa thi công" để bỏ. Ghi bằng đúng đường của bảng Nhập tiến độ → Hoàn tác, Nhật ký, đồng bộ và hàng đợi khi mất mạng như cũ. Danh sách "Vừa nhập trên máy này".
+  - **In tem QR A4** (3 × 8 tem / trang) theo cầu và loại cấu kiện.
+- **Điện thoại (≤ 600 px)**: thanh dưới 5 mục **Trang chủ · Nhập nhanh · Cảnh báo · Tìm · Tôi** (menu đầy đủ ở ☰); vùng bấm ≥ 44 px, chữ 15 px; bảng chung hiện thành thẻ (mỗi ô kèm nhãn, sắp xếp bằng nút tròn); không trang nào cuộn ngang (đã kiểm 13 trang ở 390 px).
+- Chỉ báo đồng bộ: "N thay đổi chưa đồng bộ", "Mất mạng · N thay đổi chưa đồng bộ", "Đã đồng bộ lúc HH:MM".
+- Kiểm thử: 21/21 unit (thêm test địa chỉ tem QR); kịch bản điện thoại (link tem → 1 chạm lưu, gõ mã, Enter, đổi ngày, Hoàn tác, in 63 tem, không cuộn ngang, menu Tôi); kiểm tải: Three.js chỉ tải khi mở 3D; hồi quy mọi kịch bản trước.
+
 ## 6.9.0 – Hạng mục C (hoàn tất): bảng chung cho Thiết bị, Nhân sự; trợ giúp theo vai trò; tour lần đầu; thuật ngữ (beta + bản chính 11/12/2026)
 
 > **11/12/2026 21:16**: 6.9.0 (gồm 6.6 → 6.9) lên trang chính; 6.5.1 giữ ở nhánh `backup-6.5.1`. Đã mở mọi trang trên dữ liệu thật – không lỗi. Không đổi luật Firestore.

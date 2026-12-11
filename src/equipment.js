@@ -5,7 +5,7 @@ import { can } from './perms.ts';
 //   calibrations/{id}           – lịch sử hiệu chuẩn / kiểm định / bảo trì / sửa chữa
 //   equipmentTransfers/{id}     – phiếu điều chuyển: Đang vận chuyển → Đã nhận
 //   testCatalog/{stt}           – danh mục 185 chỉ tiêu (liên kết thiết bị ↔ chỉ tiêu)
-import qrcode from 'qrcode-generator';
+import { qrSvg, loadQR } from './ui/qr.js';
 import { staffData } from './staff.js';
 import { setHTML, insertHTML } from './ui/html';
 import { dataTable } from './ui/table.js';
@@ -106,6 +106,7 @@ export function equipWarnings() {
 const canEd = () => can('equip.w');
 export function renderEquip() {
   const host = C.$('#tab-equip'); if (!host) return;
+  loadQR().catch(() => { });   // tem QR trong hồ sơ thiết bị
   if (!can('equip.r')) { setHTML(host, '<div class="card"><p class="muted">Bạn chưa được cấp quyền xem Thiết bị.</p></div>'); return; }
   load();
   if (!EQ.loaded) { setHTML(host, `<div class="card"><p class="muted">${EQ.err ? 'Không đọc được dữ liệu thiết bị: ' + esc(EQ.err) : 'Đang tải dữ liệu thiết bị…'}</p></div>`); return; }
@@ -314,8 +315,9 @@ function printTransfer(t) {
 }
 // ---------------------------------------------------------------- mã QR: mở ứng dụng ở lý lịch thiết bị (?tb=MÃ)
 const qrURL = id => location.origin + location.pathname + '?tb=' + encodeURIComponent(id);
-function qrSVG(id, cell = 4) { const q = qrcode(0, 'M'); q.addData(qrURL(id)); q.make(); return q.createSvgTag({ cellSize: cell, margin: 2, scalable: true }); }
-function printQR(ids) {
+function qrSVG(id, cell = 4) { return qrSvg(qrURL(id), cell); }
+async function printQR(ids) {
+  await loadQR().catch(() => { });
   const L = ids.map(i => EQ.list.find(e => e.id === i)).filter(Boolean);
   printWin('Tem QR thiết bị', `<div class="qrs">${L.map(e => `<div class="qr"><div style="width:32mm;margin:auto">${qrSVG(e.id, 4)}</div><b>${esc(e.id)}</b>${esc(e.ten)}<br>${esc(C.org().lab)}</div>`).join('')}</div>`);
 }

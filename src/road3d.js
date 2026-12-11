@@ -1,5 +1,6 @@
 // Mô hình 3D ĐƯỜNG (mặt cắt nền đắp nhiều lớp, duỗi thẳng theo lý trình) và mô hình TOÀN TUYẾN
 // (mặt bằng tuyến theo bình đồ: đường, hầm, cầu – màu theo tiến độ).
+import { devPR } from './lazy3d.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TunnelViewer, TCOL } from './tunnel3d.js';
@@ -66,7 +67,7 @@ export class RouteViewer extends TunnelViewer {
     // mặc định kéo chuột / 1 ngón = RÊ (như bản đồ); chuột phải / 2 ngón = xoay; lăn chuột / chụm 2 ngón = zoom
     this.setMode('pan');
     // đang thao tác: giảm độ phân giải để mượt, thả tay vẽ lại nét
-    this._hiPR = Math.min(2, window.devicePixelRatio || 1);
+    this._hiPR = devPR();
     const setPR = pr => { if (Math.abs(this.renderer.getPixelRatio() - pr) < 0.01) return; this.renderer.setPixelRatio(pr); this.resize(); };
     this.controls.addEventListener('start', () => { clearTimeout(this._prT); if (!this._fixPR) setPR(Math.min(1, this._hiPR)); });
     this.controls.addEventListener('end', () => { clearTimeout(this._prT); this._prT = setTimeout(() => { setPR(this._hiPR); this.dirty = true; }, 350); });

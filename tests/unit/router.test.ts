@@ -25,6 +25,10 @@ describe('router – địa chỉ trang', () => {
     expect(parseHash('#/du-an/p/3d/SB?ngay=2026-11-30')).toEqual({ pid: 'p', tab: 'model', item: 'SB', d: '2026-11-30' });
     expect(parseHash('#/du-an/p/3d?ngay=hom-qua')).toEqual({ pid: 'p', tab: 'model' });
   });
+  it('tem QR nhập nhanh: hạng mục + mã cấu kiện', () => {
+    expect(parseHash('#/du-an/main/nhap-nhanh/GR1?ma=T1-BE')).toEqual({ pid: 'main', tab: 'quick', item: 'GR1', code: 'T1-BE' });
+    expect(parseHash('#/du-an/main/nhap-nhanh/GR1?ma=C%2015')).toEqual({ pid: 'main', tab: 'quick', item: 'GR1', code: 'C 15' });
+  });
   it('mã có ký tự đặc biệt / tiếng Việt', () => {
     const h = buildHash({ pid: 'du an', tab: 'tover', item: 'Hầm 1' });
     expect(parseHash(h)).toEqual({ pid: 'du an', tab: 'tover', item: 'Hầm 1' });
