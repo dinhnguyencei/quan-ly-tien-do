@@ -2,6 +2,8 @@
 
 ## 6.3.0 – Hạng mục B (phần 3): vai trò theo dự án, Ban giám đốc (beta 11/12/2026)
 
+> **Luật 6.3 đã xuất bản lên tien-do-9-cau ngày 11/12/2026** (bản trong Console khớp mã băm với bản đã qua 149 test). Trang chính 6.2 và beta 6.3 đọc dữ liệu bình thường. Luật 6.0 còn trong lịch sử Console để quay lại.
+
 Không chuyển dữ liệu, không đổi đường dẫn cũ. Người dùng cũ giữ nguyên quyền và không tốn thêm lượt đọc.
 
 - **Thành viên dự án** `projects/{pid}/members/{email}` (dự án gốc dùng `projects/main/members`):
