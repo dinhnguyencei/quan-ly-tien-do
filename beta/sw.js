@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-6.6.0';
+const CACHE = 'qltd-6.7.0';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-BBDUxosV.css", "assets/firebase-DMh_t-Ct.js", "assets/three-BsUiBkQ7.js", "assets/index-DtU26d5T.js", "assets/ptn-688DImTH.js", "assets/ctpay-B2CreFmE.js", "assets/wizard-M01I8i-O.js", "assets/tab-report-BazYsam6.js", "assets/tab-settings-CvcCzyrJ.js", "assets/tab-lin-DtwcqFxV.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-DAxJKxBo.js", "assets/model3d-BmRaWBJc.js", "assets/tunnel3d-BcgLf1j7.js", "assets/cloud-firebase-DebUi--o.js"];
+const ASSETS = ["assets/logo-hl-Dl0-BW4P.png", "assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-DHk_cVft.css", "assets/firebase-DMh_t-Ct.js", "assets/three-BsUiBkQ7.js", "assets/index-BWt7mUfX.js", "assets/ptn-CjNEAbTz.js", "assets/ctpay-Cy9prhU1.js", "assets/wizard-CtXCHW_h.js", "assets/tab-report-CN7Ug13q.js", "assets/home-0NpNPaQ-.js", "assets/tab-settings-DSJw2qnk.js", "assets/tab-lin-D7Bs6L1f.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-BkOClw11.js", "assets/model3d-Cj600XV3.js", "assets/tunnel3d-DzpTL7jS.js", "assets/cloud-firebase-vUlj6mzF.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
