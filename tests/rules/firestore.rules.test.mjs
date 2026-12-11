@@ -92,7 +92,10 @@ describe('Tấn công: ghi sang dự án / cầu không được giao', () => {
   it('ghi cầu không được giao', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C2'), { prog: { x: 1 } })));
   it('ghi dự án khác được giao đúng cầu: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'projects', 'qnhn', 'progress', 'K57'), { prog: { a: 1 }, updatedAt: serverTimestamp() })));
   it('ghi dự án không được giao', () => assertFails(updateDoc(doc(U('ed1'), 'projects', 'khac', 'progress', 'X1'), { prog: { a: 1 } })));
-  it('bản ứng dụng cũ ghi tiến độ không kèm giờ máy chủ: bị từ chối', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 } })));
+  it('bản ứng dụng cũ ghi tiến độ không kèm giờ máy chủ: giai đoạn chuyển tiếp: tạm cho phép', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 } })));
+  it('chuyển tiếp: bản cũ ghi đè (set) xóa updatedAt cũ: tạm cho phép', () => env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'progress', 'C1'), { updatedAt: new Date(2026, 0, 1) })).then(() => assertSucceeds(setDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { y: 1 } }))));
+  it('chuyển tiếp: bản cũ ghi gộp giữ updatedAt cũ: tạm cho phép', () => env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'progress', 'C1'), { updatedAt: new Date(2026, 0, 1) })).then(() => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { z: 1 } }))));
+  it('Tấn công: đặt updatedAt tương lai để giấu thay đổi', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 }, updatedAt: new Date(2030, 0, 1) })));
   it('ghi tiến độ với giờ tự đặt: bị từ chối', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { prog: { x: 1 }, updatedAt: '2026-12-01' })));
   it('quản trị sửa cấu hình cầu kèm giờ máy chủ: được', () => assertSucceeds(setDoc(doc(U('admin1'), 'bridges', 'C1'), { config: { name: 'Cầu C1' }, updatedAt: serverTimestamp() })));
   it('ghi trường lạ vào tiến độ', () => assertFails(updateDoc(doc(U('ed1'), 'progress', 'C1'), { hack: 1 })));

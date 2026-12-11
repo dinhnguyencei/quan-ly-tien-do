@@ -21,10 +21,15 @@ export const MATRIX: Record<PtnRole, Cap[]> = {
   xem: ['staff.r', 'equip.r', 'smp.r', 'tasks.r'],
 };
 export function initPerms(ctx: typeof G): void { G = ctx; }
-export function ptnRole(): PtnRole | 'admin' | 'none' {
+// 6.3: Ban giám đốc (users.role = 'bgd') xem mọi dữ liệu PTN (trừ thông tin cá nhân), không sửa
+export const BGD_CAPS: Cap[] = ['staff.r', 'equip.r', 'smp.r', 'pay.r', 'tasks.r'];
+export const APPROVED = ['admin', 'editor', 'viewer', 'bgd'];
+export function ptnRole(): PtnRole | 'admin' | 'bgd' | 'none' {
   if (!G.ONLINE()) return 'admin';
-  const me = G.ME(); if (!me || !['admin', 'editor', 'viewer'].includes(me.role ?? '')) return 'none';
-  return me.role === 'admin' ? 'admin' : (me.ptn && me.ptn in PTN_ROLES ? me.ptn as PtnRole : 'none');
+  const me = G.ME(); if (!me || !APPROVED.includes(me.role ?? '')) return 'none';
+  if (me.role === 'admin') return 'admin';
+  if (me.role === 'bgd') return 'bgd';
+  return me.ptn && me.ptn in PTN_ROLES ? me.ptn as PtnRole : 'none';
 }
-export function can(cap: Cap): boolean { const r = ptnRole(); return r === 'admin' || (r !== 'none' && MATRIX[r].includes(cap)); }
+export function can(cap: Cap): boolean { const r = ptnRole(); return r === 'admin' || (r === 'bgd' ? BGD_CAPS.includes(cap) : r !== 'none' && MATRIX[r].includes(cap)); }
 export const anyPtn = () => ptnRole() !== 'none';

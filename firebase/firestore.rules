@@ -142,12 +142,17 @@ service cloud.firestore {
     }
 
     // ===================== TIẾN ĐỘ (đường dẫn hiện tại; chuyển cấu trúc ở 6.1) =====================
-    // 6.2: mọi lần ghi phải kèm updatedAt = giờ máy chủ (đồng bộ theo phần thay đổi); bản ứng dụng cũ không gắn → bị từ chối, phải tải lại trang
+    // 6.2: updatedAt = giờ máy chủ (đồng bộ theo phần thay đổi). Giờ tự đặt luôn bị từ chối.
+    // GIAI ĐOẠN CHUYỂN TIẾP: bản 6.1 chưa gắn updatedAt → tạm cho phép thiếu. Khi mọi máy đã lên ≥ 6.2,
+    // đổi STRICT_TS() thành true (thiếu updatedAt → từ chối).
+    function STRICT_TS()      { return false; }
+    // thiếu hẳn updatedAt, hoặc giữ nguyên giá trị cũ (bản cũ ghi gộp) → tạm cho phép; ghi giá trị khác giờ máy chủ → từ chối
+    function tsOK()           { return D().get('updatedAt', null) == request.time || (!STRICT_TS() && (!('updatedAt' in D()) || !('updatedAt' in writing()))); }
     function validProgress() {
       return writing().hasOnly(['prog', 'cast', 'sa', 'pda', 'km', 'wp', 'ctb', 'btmd', 'exc', 'shot', 'hco', 'k90', 'k95', 'k98', 'cpdd', 'btn', 'tests', 'updatedAt'])
-        && D().get('updatedAt', null) == request.time;
+        && tsOK();
     }
-    function validBridge()    { return writing().hasOnly(['config', 'updatedAt']) && D().config is map && D().get('updatedAt', null) == request.time; }
+    function validBridge()    { return writing().hasOnly(['config', 'updatedAt']) && D().config is map && tsOK(); }
     function progWrite(p, b)  { let c = me(); return editPB(c, p, b, b) && seeC(c, p) && validProgress(); }
     function progWriteP(p, b) { let c = me(); return editPB(c, p, p + ':' + b, b) && seeC(c, p) && validProgress(); }
     // thông tin dự án: phụ trách dự án sửa được, không xóa

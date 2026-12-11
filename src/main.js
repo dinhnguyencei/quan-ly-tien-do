@@ -30,7 +30,7 @@ import { loadState, saveState, download, toCSV, toXLSX } from './io.js';
 import { readConfig, createBackend, parseConfigSnippet, AUTH_ERR, DELETE, PENDING } from './cloud.js';
 import { templateXLSX, readXLSX, parseTemplate, PROJ_FIELDS } from './template.js';
 import { TNAME, parseKm, fmtKm, layoutBlocks, tunnelState, tunnelWarnings as tunnelWarnings0, stripSVG, isTunnelWorkbook, parseTunnelWorkbook, tunnelTemplateXLSX, mergeSegs, segLen, itemsOf, isBlockItem, EXT_EXCL, minusSegs, exclOf } from './tunnel.js';
-import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole } from './perms.ts';
+import { initPerms, can, PTN_ROLES, CAPS, MATRIX, ptnRole, APPROVED } from './perms.ts';
 import { ROUTE_CH0, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, bridgeSpan, CTR, CTR_ROAD, CTR_BRIDGE, CTR_TUNNEL, CTR_TVGS, CTR_EXCL_ROAD, ctrTracked, ctrName, UNDERPASSES } from './route.js';
 import { compressImage, removeState } from './io.js';
 import { setHTML, insertHTML } from './ui/html';
@@ -226,7 +226,7 @@ function applyMenuFlags() {
   $$('#tabs button[data-tab]').forEach(b => { if (!userTabOK(b.dataset.tab)) b.hidden = true; });
   const shell = document.body.classList.contains('shell');
   const u = $('#tabUsers'); if (u) u.hidden = !(shell && ONLINE && isAdmin());
-  const st = $('#tabSettings'); if (st) st.hidden = !!ONLINE && !isAdmin();
+  const st = $('#tabSettings'); if (st) st.hidden = !!ONLINE && !isPM();
 }
 function menuFlagsCardHTML() {
   return `<div class="card"><h3>Mục ẩn / hiện trên menu</h3><p class="small muted">Mục bị ẩn chỉ gỡ khỏi menu và giao diện; dữ liệu cũ trên máy chủ vẫn giữ nguyên.</p>
@@ -246,7 +246,7 @@ function setTab(t) {
   if (PTN_TABS[t] && !canTab(PTN_TABS[t])) t = 'summary';
   if (t === 'ctpay' && !ctpOK()) t = 'summary';
   if (menuHidden(t)) t = t === 'yard' ? 'overview' : 'summary';
-  if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isAdmin())) t = 'summary';
+  if ((t === 'users' && !(ONLINE && isAdmin())) || (t === 'settings' && ONLINE && !isPM())) t = 'summary';
   if (!$('#tab-' + t)) t = 'summary';
   t = remapTab(t);
   if (!userTabOK(t)) t = firstTab();
@@ -1079,7 +1079,7 @@ function ctrScope(r) {
 }
 function ctrHTML(edit = true) {
   if (!CTR_ON()) return '';
-  const rows = ctrStats(), nLate = rows.filter(r => r.level === 'late' || r.level === 'due').length, adm = edit && isAdmin();
+  const rows = ctrStats(), nLate = rows.filter(r => r.level === 'late' || r.level === 'due').length, adm = edit && isPM();
   const chip = i => `<span class="ctr-it" ${i.kind === 'bridge' ? `data-act="openBridge" data-id="${i.id}"` : ''} title="${esc([i.code && 'Hạng mục ' + i.code, i.tv && 'TVGS ' + i.tv, i.note].filter(Boolean).join(' · '))}">${i.kind === 'bridge' ? '🌉' : i.kind === 'tunnel' ? '🚇' : '🛣️'} ${esc(i.name.replace(/^Cầu /, ''))}${i.note ? '<sup>*</sup>' : ''} <b>${i.p.toFixed(0)}%</b></span>`;
   const inp = (r, k) => edit ? `<input type="date" data-ctrp="${r.k}" data-k="${k}" value="${r[k]}" ${adm ? '' : 'disabled'}>` : (r[k] ? fmtDate(r[k]) : '–');
   const head = `<thead><tr><th>Nhà thầu</th><th>${edit ? 'Hạng mục phụ trách (% hoàn thành)' : 'Phạm vi phụ trách'}</th><th class="r">Hoàn thành</th><th>Bắt đầu theo kế hoạch</th><th>Hoàn thành theo kế hoạch</th><th class="r">Phải đạt theo kế hoạch</th><th class="r">Chênh lệch</th><th>Đánh giá</th></tr></thead>`;
@@ -1797,7 +1797,7 @@ const PTX = () => ({ day: ' NGÀY', week: ' TUẦN', month: ' THÁNG' })[RP.peri
 
 
 // ================================================================ CÀI ĐẶT
-function importCardHTML() { return `  <div class="card wide imp"><h3>📥 Dự án – tạo mới / cập nhật từ file mẫu Excel</h3>
+function importCardHTML() { if (ONLINE && !isAdmin()) return ''; return `  <div class="card wide imp"><h3>📥 Dự án – tạo mới / cập nhật từ file mẫu Excel</h3>
     <p class="small">Dùng ứng dụng cho <b>dự án khác</b> – dự án <b>cầu</b> (file mẫu cầu: các cầu, mố/trụ, cọc, PDA, khoan mùn) hoặc dự án <b>hầm</b> (file mẫu hầm, hoặc chọn thẳng bảng "KL bê tông vỏ hầm" có cột Mã hiệu Block) → chọn file để nhập. Ứng dụng tự tạo lại danh sách cầu, mô hình 3D, bảng nhập liệu, báo cáo.${ONLINE ? ' Mọi người dùng sẽ tự tải lại theo dự án mới.' : ''}</p>
     <div class="btns"><button class="btn ghost" data-act="tplBlank">⬇ File mẫu CẦU trống</button><button class="btn ghost" data-act="tplBlankT">⬇ File mẫu HẦM trống</button><button class="btn ghost" data-act="tplCur">⬇ File mẫu của dự án đang mở</button></div>
     <div class="btns"><button class="btn" data-act="tplNew">＋ Tạo DỰ ÁN MỚI từ file mẫu</button><button class="btn ghost" data-act="tplImport">🔄 Cập nhật dự án đang mở từ file mẫu</button></div>
@@ -1822,7 +1822,7 @@ const SG_LIST = [['all', 'Tất cả'], ['proj', 'Dự án'], ['struct', 'Cấu 
 const SG = { k: (() => { try { return localStorage.getItem('sgGrp') || 'all'; } catch (e) { return 'all'; } })() };
 function sgOf(card) {
   const h = (card.querySelector('h3')?.textContent || '').trim();
-  if (/Kết nối|Người dùng/.test(h)) return 'users';
+  if (/Kết nối|Người dùng|Thành viên/.test(h)) return 'users';
   if (/Cảnh báo/.test(h)) return 'warn';
   if (/3D/.test(h)) return 'v3d';
   if (/Dữ liệu|file mẫu|Sao lưu|Hạn mức/.test(h)) return 'data';
@@ -2237,7 +2237,9 @@ const settings_ENV = {
   get CF() { return CF; }, set CF(v) { CF = v; },
   get S() { return S; }, set S(v) { S = v; },
   get ONLINE() { return ONLINE; }, set ONLINE(v) { ONLINE = v; },
-  get isAdmin() { return isAdmin; },
+  get isAdmin() { return isPM; },
+  get isSys() { return isAdmin; },
+  get membersCardHTML() { return membersCardHTML; },
   get $() { return $; },
   get onlineSettingsHTML() { return onlineSettingsHTML; },
   get NB() { return NB; },
@@ -2466,12 +2468,12 @@ function bind() {
       case 'tbMin': { const v = $('#viewer'), m = v.classList.toggle('tb-min'); try { localStorage.setItem('v-tbmin', m ? '1' : '0'); } catch (e) { } a.textContent = m ? 'Hiện điều khiển' : 'Ẩn'; a.title = m ? 'Hiện thanh chọn và chú giải' : 'Thu gọn thanh chọn và chú giải'; break; }
       case 'focus': selected = null; viewer.select(null); if (tab !== 'model') setTab('model'); applyFocus(a.dataset.val); break;
       case 'qdone': case 'qcast': case 'qundo': quick(code, act); refreshDialog(); break;
-      case 'pileSave': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } {
+      case 'pileSave': if (ONLINE && !isPM()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } {
         const d = num($('#pvD').value), L = num($('#pvL').value);
         if (d == null || d <= 0 || L == null || L < 0) { toast('Giá trị không hợp lệ'); break; }
         CF.pileOverrides[code] = { d, L }; changed(true); viewer.select(code); break;
       }
-      case 'pileReset': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } delete CF.pileOverrides[code]; changed(true); break;
+      case 'pileReset': if (ONLINE && !isPM()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } delete CF.pileOverrides[code]; changed(true); break;
       case 'clearF': Object.assign(T, { loc: '', st: '', q: '' }); renderTable(); break;
       case 'xlsx': if (TUNP()) tunnelXlsx(); else if (LIN()) tunnelXlsx(TUBES(S.active)); else doExport('xlsx'); break;
       case 'tplBlankT': download('mau-du-an-ham-trong.xlsx', tunnelTemplateXLSX(S, [], PROJ_FIELDS, true), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); break;
@@ -2524,7 +2526,7 @@ function bind() {
       case 'rAddAt': TF.sub = a.dataset.k; TF.at = +a.dataset.v; setTab('tinput'); break;
       case 'routeOpen': { const id = a.dataset.id; if (id === 'route') { setTab('route'); break; } useBridge(id); setTab(KIND() === 'bridge' ? 'model' : 't3d'); break; }
       case 'routeGo': RV?.fit(RW.view, +a.dataset.v, +a.dataset.s || 0); break;
-      case 'pnApply': if (!isAdmin() && ONLINE) { toast('Chỉ quản trị được sửa cài đặt.'); break; } if (confirm(`Đổi tên toàn bộ cọc của ${CF.name} theo ${PN.mode === 'per' ? 'cách 2 (đánh lại từ 1 theo từng mố/trụ)' : 'cách 1 (tịnh tiến liên tục)'}?\n${pileSchemePreview(CF)}\n\nTiến độ, siêu âm, PDA, khoan mùn đã nhập sẽ chuyển theo tên mới.`)) renameAllPiles(S.active, pileSchemeFmts(CF)); break;
+      case 'pnApply': if (!isPM() && ONLINE) { toast('Chỉ quản trị được sửa cài đặt.'); break; } if (confirm(`Đổi tên toàn bộ cọc của ${CF.name} theo ${PN.mode === 'per' ? 'cách 2 (đánh lại từ 1 theo từng mố/trụ)' : 'cách 1 (tịnh tiến liên tục)'}?\n${pileSchemePreview(CF)}\n\nTiến độ, siêu âm, PDA, khoan mùn đã nhập sẽ chuyển theo tên mới.`)) renameAllPiles(S.active, pileSchemeFmts(CF)); break;
       case 'rTbMin': { const h = $('#host-route'), m = h.classList.toggle('tb-min'); a.textContent = m ? 'Hiện điều khiển' : 'Ẩn'; break; }
       case 'rSide': RW.side = !RW.side; try { localStorage.setItem('rSide', RW.side ? 'on' : 'off'); } catch { } renderRoute(); break;
       case 'rLeg': RW.leg = !RW.leg; renderRouteLegend(routeData()); break;
@@ -2578,6 +2580,14 @@ function bind() {
       case 'openBridge': useBridge(a.dataset.id, false); setTab(LIN() ? 'tover' : 'overview'); break;
       case 'uTabs': if (isAdmin()) userTabsDialog(a.dataset.id); break;
       case 'uOff': { if (!isAdmin()) break; const u = USERS.find(x => x.id === a.dataset.id); const why = prompt(`Vô hiệu hóa ${u?.name || u?.email}? Người này sẽ không đọc/ghi được dữ liệu ngay lập tức.\nLý do (bắt buộc):`); if (!why || why.trim().length < 3) { if (why !== null) toast('Cần ghi lý do.'); break; } userUpdate(a.dataset.id, { active: false, disabledReason: why.trim().slice(0, 300), updatedAt: new Date().toISOString() }); break; }
+      case 'memReload': membersLoad(true); break;
+      case 'memAdd': {
+        const em = $('#memEmail').value, role = $('#memRole').value, sc = [...document.querySelectorAll('[data-mscnew]:checked')].map(x => x.value);
+        if (role === 'nhap' && !sc.length) { toast('Tích ít nhất một công trình cho Nhập liệu hiện trường.'); break; }
+        memberSave(em, { role, sc, ...($('#memName').value.trim() ? { name: $('#memName').value.trim().slice(0, 120) } : {}) }, true).then(ok => { if (ok) renderSettings(); });
+        break;
+      }
+      case 'memOff': { const m = MB.list.find(x => x.id === a.dataset.id); if (m && confirm(`Thu hồi quyền của ${m.name || m.id} trong dự án này?`)) memberSave(m.id, { role: '', sc: [] }).then(ok => { if (ok) renderSettings(); }); break; }
       case 'uOn': if (isAdmin() && confirm('Bật lại tài khoản này?')) userUpdate(a.dataset.id, { active: true, disabledReason: null, updatedAt: new Date().toISOString() }); break;
       case 'invTpl': inviteTemplate(); break;
       case 'invXls': inviteFromExcel(); break;
@@ -2595,29 +2605,29 @@ function bind() {
       case 'rpMulti': RP.mode = RP.mode === 'multi' ? '' : 'multi'; if (RP.mode === 'multi') MP.data = null; renderReport(); break;
       case 'mpReload': MP.data = null; renderReport(); break;
       case 'routeInput': { const id = a.dataset.id; useBridge(id); if (KIND() === 'bridge') setTab('table'); else { if (a.dataset.v) { TF.at = +a.dataset.v; TF.lane = a.dataset.lane || ''; } setTab('tinput'); } break; }
-      case 'cwAddCtr': { if (ONLINE && !isAdmin()) break; const k = ($('#cwNewK').value || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, ''); if (!k || CW.list[k]) { toast(k ? 'Mã đã có.' : 'Nhập mã nhà thầu mới.'); break; } CW.list[k] = { n: k, full: k, c: '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0') }; renderSettings(); break; }
+      case 'cwAddCtr': { if (ONLINE && !isPM()) break; const k = ($('#cwNewK').value || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, ''); if (!k || CW.list[k]) { toast(k ? 'Mã đã có.' : 'Nhập mã nhà thầu mới.'); break; } CW.list[k] = { n: k, full: k, c: '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0') }; renderSettings(); break; }
       case 'cwDelCtr': { const k = a.dataset.k, used = CW.road.some(r => r.list.includes(k)) || [CW.bridge, CW.tunnel, CW.hc].some(m => Object.values(m).some(l => l.includes(k))); if (used && !confirm(`${k} đang được giao phân đoạn / công trình – xóa và bỏ khỏi các phân đoạn đó?`)) break; delete CW.list[k]; for (const r of CW.road) r.list = r.list.filter(x => x !== k); for (const m of [CW.bridge, CW.tunnel, CW.hc]) for (const id of Object.keys(m)) { m[id] = m[id].filter(x => x !== k); if (!m[id].length) delete m[id]; } for (const c of Object.values(CW.list)) if (c.partner === k) delete c.partner; renderSettings(); break; }
       case 'cwAddSeg': { const last = CW.road[CW.road.length - 1]; CW.road.push({ from: last ? last.to : ROUTE_CH0, to: last ? last.to + 1000 : ROUTE_CH0 + 1000, list: [], tvgs: '', code: '', lane: '' }); renderSettings(); break; }
       case 'cwDelSeg': CW.road.splice(+a.dataset.i, 1); renderSettings(); break;
-      case 'cwSave': if (ONLINE && !isAdmin()) break; cwSave(); break;
+      case 'cwSave': if (ONLINE && !isPM()) break; cwSave(); break;
       case 'cwUndo': CW = null; renderSettings(); break;
-      case 'cwReset': if (ONLINE && !isAdmin()) break; if (confirm('Khôi phục danh mục và phân đoạn nhà thầu về phân khai mặc định gói XL02? (Kế hoạch ngày bắt đầu / hoàn thành giữ nguyên)')) { delete S.project.ctrCat; S.project.ctrCat = ''; CW = null; changed(); renderSettings(); } break;
+      case 'cwReset': if (ONLINE && !isPM()) break; if (confirm('Khôi phục danh mục và phân đoạn nhà thầu về phân khai mặc định gói XL02? (Kế hoạch ngày bắt đầu / hoàn thành giữ nguyên)')) { delete S.project.ctrCat; S.project.ctrCat = ''; CW = null; changed(); renderSettings(); } break;
       case 'tview': T.view = a.dataset.k; try { localStorage.setItem('tView', T.view); } catch (e) { } renderTable(); break;
       case 'gcell': gridCell(a); break;
       case 'hist': showHistory(a.dataset.code); break;
       case 'sg': SG.k = a.dataset.k; try { localStorage.setItem('sgGrp', SG.k); } catch (e) { } renderSettings(); break;
-      case 'resetRules': if (ONLINE && !isAdmin()) break; for (const k of ['saOn', 'pdaOn', 'kmOn', 'kdOn', 'seqOn', 'ctrOn']) delete S.project.rules[k]; changed(); renderSettings(); break;
-      case 'reset3d': if (ONLINE && !isAdmin()) break; S.project.view3d = { ...V3D_DEF }; apply3D(); persist(); renderSettings(); break;
-      case 'resetWeights': if (ONLINE && !isAdmin()) break; if (confirm('Đưa trọng số tính % về mặc định?')) { S.weights = { ...DEFAULT_WEIGHTS }; changed(); renderSettings(); } break;
-      case 'cpCfg': if (ONLINE && !isAdmin()) break; copyConfig(); break;
+      case 'resetRules': if (ONLINE && !isPM()) break; for (const k of ['saOn', 'pdaOn', 'kmOn', 'kdOn', 'seqOn', 'ctrOn']) delete S.project.rules[k]; changed(); renderSettings(); break;
+      case 'reset3d': if (ONLINE && !isPM()) break; S.project.view3d = { ...V3D_DEF }; apply3D(); persist(); renderSettings(); break;
+      case 'resetWeights': if (ONLINE && !isPM()) break; if (confirm('Đưa trọng số tính % về mặc định?')) { S.weights = { ...DEFAULT_WEIGHTS }; changed(); renderSettings(); } break;
+      case 'cpCfg': if (ONLINE && !isPM()) break; copyConfig(); break;
       case 'backupAll': if (ONLINE && !isAdmin()) break; backupAll(); break;
       case 'restoreServer': if (ONLINE && isAdmin()) restoreServer(); break;
       case 'quotaRefresh': renderSettings(); break;
       case 'syncReset': if (confirm('Xóa bộ đệm dữ liệu PTN trên máy này và tải lại toàn bộ? (tốn khoảng 1.500 lượt đọc)')) import('./data/sync').then(m => m.syncClear()).then(() => location.reload()); break;
-      case 'resetColors': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } S.project.colors = defaultProject().colors; viewer.setColors(S.project.colors); changed(); break;
+      case 'resetColors': if (ONLINE && !isPM()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } S.project.colors = defaultProject().colors; viewer.setColors(S.project.colors); changed(); break;
       case 'loadSample': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm('Thay dữ liệu tiến độ của Cầu Gròi 1, Sông Ba, Cửa Tây 1 bằng dữ liệu mẫu?')) { const smp = sampleData(defaultBridges()); for (const id of ['GR1', 'SB', 'CT1']) for (const kd of ['prog', 'cast', 'sa', 'pda', 'km']) S.bridges[id][kd] = smp[id][kd]; useBridge(S.active); persist(); } break;
-      case 'clearProg': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm(`Xóa TOÀN BỘ dữ liệu thi công của ${CF.name}? Nên sao lưu JSON trước.`)) { for (const kd of ['prog', 'cast', 'sa', 'pda', 'km']) S.bridges[S.active][kd] = {}; useBridge(S.active); persist(); } break;
-      case 'resetBridge': if (ONLINE && !isAdmin()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm(`Khôi phục cấu hình ${CF.name} (kích thước, nhịp, số dầm) theo bảng tổng hợp? Dữ liệu thi công giữ nguyên.`)) { const spec = defaultBridges()[S.active].config; spec.khoanMun = CF.khoanMun; S.bridges[S.active].config = spec; compCache.delete(S.active); useBridge(S.active); persist(); } break;
+      case 'clearProg': if (ONLINE && !isPM()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm(`Xóa TOÀN BỘ dữ liệu thi công của ${CF.name}? Nên sao lưu JSON trước.`)) { for (const kd of ['prog', 'cast', 'sa', 'pda', 'km']) S.bridges[S.active][kd] = {}; useBridge(S.active); persist(); } break;
+      case 'resetBridge': if (ONLINE && !isPM()) { toast('Chỉ quản trị được thực hiện thao tác này.'); break; } if (confirm(`Khôi phục cấu hình ${CF.name} (kích thước, nhịp, số dầm) theo bảng tổng hợp? Dữ liệu thi công giữ nguyên.`)) { const spec = defaultBridges()[S.active].config; spec.khoanMun = CF.khoanMun; S.bridges[S.active].config = spec; compCache.delete(S.active); useBridge(S.active); persist(); } break;
     }
   });
   document.addEventListener('input', e => {
@@ -2635,11 +2645,11 @@ function bind() {
     if (t.classList.contains('cat3d')) { const v = t.value; if (v === 'route') setTab('route'); else { useBridge(v); setTab(KIND() === 'bridge' ? 'model' : 't3d'); } return; }
     if (t.dataset.rlayer) { RV?.setLayer(t.dataset.rlayer, t.checked); return; }
     if (t.id === 'rViewSel') { RW.view = t.value; RV?.fit(RW.view); return; }
-    if (t.dataset.ctrp) { if (!isAdmin()) { toast('Chỉ quản trị được nhập kế hoạch nhà thầu.'); return; } ((S.project.contractors ||= {})[t.dataset.ctrp] ||= {})[t.dataset.k] = t.value; changed(); return; }
+    if (t.dataset.ctrp) { if (!isPM()) { toast('Chỉ quản trị được nhập kế hoạch nhà thầu.'); return; } ((S.project.contractors ||= {})[t.dataset.ctrp] ||= {})[t.dataset.k] = t.value; changed(); return; }
     if (t.id === 'rCtrMode' || t.id === 'rCtrF') { RW[t.id === 'rCtrMode' ? 'cm' : 'cf'] = t.value; if (RV) { RV.ctrMode = RW.cm; RV.ctrFilter = RW.cf; RV.update(); } return; }
     if (t.id === 'rBaseSel') { RW.base = t.value; try { localStorage.setItem('rBase', RW.base); } catch { } RV?.setBase(RW.base); return; }
     if (t.id === 'rExcl') {
-      if (ONLINE && !isAdmin()) return;
+      if (ONLINE && !isPM()) return;
       const out = [], bad = [];
       for (const ln of t.value.split(/\n/).map(x => x.trim()).filter(Boolean)) {
         const m = ln.match(/^((?:km)?\s*\d+\s*\+\s*\d+(?:[.,]\d+)?)\s*[-–]\s*((?:km)?\s*\d+\s*\+\s*\d+(?:[.,]\d+)?)\s*(.*)$/i);
@@ -2652,7 +2662,7 @@ function bind() {
       CF.excl = out.sort((x, y) => x.from - y.from); tunnelBuild(); changed(); toast(`Đã cập nhật ${out.length} đoạn không tính khối lượng`); return;
     }
     if (t.id === 'akBlockL') {
-      if (ONLINE && !isAdmin()) return;
+      if (ONLINE && !isPM()) return;
       const Lb = +t.value; if (!(Lb >= 4 && Lb <= 30)) { toast('Chiều dài block 4 – 30 m'); return; }
       const n = Math.max(1, Math.round((CF.ch1 - CF.ch0 - preLen(CF)) / Lb)), L = +((CF.ch1 - CF.ch0 - preLen(CF)) / n).toFixed(4);
       if (!confirm(`Chia lại ${n} block × ${L.toFixed(2)} m? (tiến độ giữ theo mã B1…B${n})`)) { render(); return; }
@@ -2681,7 +2691,7 @@ function bind() {
     if (t.id === 'tBlockSel') { TSEL = t.value || null; TV.update(TST, TSEL); renderT3DSide(); return; }
     if (t.id === 'tSt') { TF.st = t.value; renderTInput(); return; }
     if (t.id === 'tK') { TF.k = t.value; renderTInput(); return; }
-    if (t.dataset.tcfg) { if (!isAdmin() && ONLINE) return; CF[t.dataset.tcfg] = t.value.trim() || CF[t.dataset.tcfg]; fillBridgeSel(); changed(); return; }
+    if (t.dataset.tcfg) { if (!isPM() && ONLINE) return; CF[t.dataset.tcfg] = t.value.trim() || CF[t.dataset.tcfg]; fillBridgeSel(); changed(); return; }
     // ghi nhận thi công (bảng, bảng bên mô hình, hộp thoại)
     if (t.dataset.kind && t.dataset.code) {
       if (!guard()) { render(); refreshDialog(); return; }
@@ -2703,6 +2713,8 @@ function bind() {
     if (t.id === 'rpBridge') { useBridge(t.value); return; }
     if (t.dataset.t && t.tagName === 'SELECT') { const x = S.tests.find(z => z.id === t.dataset.t); if (x && guard(x.bridge)) { x[t.dataset.k] = t.value; persist(); } return; }
     if (t.dataset.mflag) { (S.project.menuShow ||= {})[t.dataset.mflag] = t.checked; changed(); applyMenuFlags(); shellSync(tab); return; }
+    if (t.dataset.mrole) { const em = t.dataset.mrole; memberSave(em, { role: t.value }).then(() => renderSettings()); return; }
+    if (t.dataset.msc) { const em = t.dataset.msc, sc = [...document.querySelectorAll(`[data-msc="${CSS.escape(em)}"]:checked`)].map(x => x.value); memberSave(em, { sc }); return; }
     if (t.dataset.uptn) { userUpdate(t.dataset.uptn, { ptn: t.value || null }); return; }
     if (t.dataset.urole) { const u = USERS.find(z => z.id === t.dataset.urole); userUpdate(t.dataset.urole, { role: t.value, bridges: t.value === 'editor' ? (u?.bridges || []) : [] }); return; }
     if (t.dataset.uprojall) { const uid = t.dataset.uprojall; userUpdate(uid, { projects: t.checked ? null : regList().map(p => p.id) }); return; }
@@ -2715,7 +2727,7 @@ function bind() {
     if (t.id === 'dyFrom' || t.id === 'dyTo') { if (!t.value) return; DY[t.id === 'dyFrom' ? 'from' : 'to'] = t.value; if (DY.to < DY.from || DY.mode === 'all') { if (t.id === 'dyFrom') DY.to = DY.from; else DY.from = DY.to; } renderDaily(); return; }
     if (t.id === 'dyBridge') { DY.bridge = t.value; renderDaily(); return; }
     if (t.id === 'projSel') { if (t.value === '__new') { t.value = PID; newProjectDialog(); } else if (t.value !== PID) switchProject(t.value); return; }
-    if ((t.closest && t.closest('#tab-settings')) && !isAdmin()) { toast('Chỉ quản trị được sửa cài đặt.'); renderSettings(); return; }
+    if ((t.closest && t.closest('#tab-settings')) && !isPM()) { toast('Chỉ quản trị được sửa cài đặt.'); renderSettings(); return; }
     if (t.dataset.km) { S.bridges[t.dataset.km].config.khoanMun[t.dataset.k] = t.dataset.k === 'done' || t.dataset.k === 'total' ? Math.max(0, Math.round(+t.value || 0)) : t.value; changed(); return; }
     if (t.dataset.pj) { const v = t.value.trim(); if (t.dataset.pj === 'projectName' && !v) return; S.project[t.dataset.pj] = v; applyBranding(); persist(); return; }
     if (t.dataset.rule) { const v = Math.round(+t.value); if (!(v > 0)) return; (S.project.rules ||= {})[t.dataset.rule] = v; changed(); return; }
@@ -2883,7 +2895,10 @@ async function writeProjectCloud(pid, st, oldIds = []) {
   await CLOUD.set(P.proj(pid), clone(projDoc(st.project, st.weights || DEFAULT_WEIGHTS, bids, xids)));
 }
 const KIND_LABEL = { wp: 'Lớp phòng nước', ctb: 'CTB', btmd: 'BT mặt đường', prog: 'Thi công / lắp dầm', cast: 'Đúc dầm', sa: 'Siêu âm', pda: 'PDA', km: 'Khoan mùn', tests: 'Thí nghiệm cọc' };
-const ROLE_LABEL = { admin: 'Quản trị', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
+const ROLE_LABEL = { admin: 'Quản trị', bgd: 'Ban giám đốc', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
+// 6.3 – vai trò theo dự án: projects/{pid}/members/{email}
+const MEM_LABEL = { pda: 'Phụ trách dự án', nhap: 'Nhập liệu hiện trường', xem: 'Chỉ xem' };
+let MEM = {};   // pid → thẻ thành viên của chính mình (chỉ những thẻ còn hiệu lực)
 let CLOUD = null, ME = null, ONLINE = false, READY = false, BASE = null, BOOTED = false;
 let INVITES = [], USERS = [], LOGS = [], logFilter = '', unsubs = [], deferRender = false, logSub = null;
 // 6.1 – chỉ nghe users / invites khi Quản trị mở trang Người dùng / Cài đặt lần đầu trong phiên (giảm ~18+ lượt đọc mỗi phiên của Quản trị)
@@ -2902,13 +2917,83 @@ const encCfg = c => ({ ...c, girders: Object.fromEntries(Object.entries(c.girder
 const decCfg = c => ({ ...c, girders: Object.fromEntries(Object.entries(c.girders || {}).map(([k, v]) => [k === '_' ? '' : k, v])) });
 const stableJ = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => (o[kk] = x[kk], o), {}) : x));
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-function canEdit(id) { return !ONLINE || ME?.role === 'admin' || (ME?.role === 'editor' && (ME.bridges || []).includes(BKEY(id))); }
-// dự án được xem: users.projects = danh sách pid (thiếu / null = tất cả)
-function canSeeProj(pid) { return !ONLINE || ME?.role === 'admin' || !Array.isArray(ME?.projects) || ME.projects.includes(pid); }
+const memRole = (pid = PID) => (ME?.role && ME.role !== 'bgd' && MEM[pid]?.role) || '';
+function canEdit(id) {
+  if (!ONLINE || ME?.role === 'admin') return true;
+  if (ME?.role === 'editor' && (ME.bridges || []).includes(BKEY(id))) return true;
+  const r = memRole(); return r === 'pda' || (r === 'nhap' && (MEM[PID].sc || []).includes(id));
+}
+// dự án được xem: users.projects = danh sách pid (thiếu / null = tất cả); Ban giám đốc xem tất cả; thành viên dự án xem dự án của mình
+function canSeeProj(pid) { return !ONLINE || ME?.role === 'admin' || ME?.role === 'bgd' || !Array.isArray(ME?.projects) || ME.projects.includes(pid) || !!MEM[pid]?.role; }
+// Quản trị hệ thống
 function isAdmin() { return !ONLINE || ME?.role === 'admin'; }
+// Quản trị hoặc Phụ trách dự án đang mở: sửa thông tin dự án, cấu hình công trình, mời thành viên
+function isPM(pid = PID) { return isAdmin() || memRole(pid) === 'pda'; }
+// ---- 6.3: thẻ "Thành viên dự án" (Quản trị + Phụ trách dự án) – đọc khi mở thẻ, 1 lượt / thành viên
+const MB = { pid: null, list: [], busy: false, err: '' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function membersLoad(force) {
+  if (!ONLINE || MB.busy || (!force && MB.pid === PID)) return;
+  MB.busy = true; MB.pid = PID; MB.err = '';
+  CLOUD.getCol(`projects/${PID}/members`).then(L => { MB.list = L; }).catch(e => { MB.list = []; MB.err = AUTH_ERR[e.code] || e.message; })
+    .finally(() => { MB.busy = false; if (tab === 'settings') renderSettings(); });
+}
+function memScChecks(em, sc, dis) {
+  return ALLIDS().filter(id => !isSec(id)).map(id => `<label class="chk sm" title="${esc(S.bridges[id].config.name)}"><input type="checkbox" ${em ? `data-msc="${esc(em)}"` : 'data-mscnew="1"'} value="${esc(id)}" ${(sc || []).includes(id) ? 'checked' : ''} ${dis ? 'disabled' : ''}>${esc(String(S.bridges[id].config.stt ?? id))}</label>`).join('');
+}
+function membersCardHTML() {
+  if (!ONLINE || !isPM()) return '';
+  membersLoad();
+  const adm = isAdmin(), me = (ME.email || '').toLowerCase();
+  const roles = adm ? ['pda', 'nhap', 'xem'] : ['nhap', 'xem'];
+  const act = MB.list.filter(m => m.role).sort((a, b) => ['pda', 'nhap', 'xem'].indexOf(a.role) - ['pda', 'nhap', 'xem'].indexOf(b.role) || (a.name || a.id).localeCompare(b.name || b.id));
+  const off = MB.list.filter(m => !m.role);
+  const row = m => {
+    const lock = !adm && (m.role === 'pda' || m.id === me);
+    return `<tr><td><b>${esc(m.name || '')}</b><br><span class="small">${esc(m.id)}</span></td>
+      <td>${lock ? MEM_LABEL[m.role] : `<select data-mrole="${esc(m.id)}">${roles.map(r => `<option value="${r}" ${m.role === r ? 'selected' : ''}>${MEM_LABEL[r]}</option>`).join('')}</select>`}</td>
+      <td class="brs">${m.role === 'nhap' ? memScChecks(m.id, m.sc, lock) : `<span class="small muted">${m.role === 'pda' ? 'tất cả công trình' : '–'}</span>`}</td>
+      <td class="small muted">${esc(m.by || '')}${m.at ? '<br>' + esc(fmtDate(m.at)) : ''}</td>
+      <td>${lock ? '' : `<button class="btn xs ghost danger" data-act="memOff" data-id="${esc(m.id)}">Thu hồi</button>`}</td></tr>`;
+  };
+  return `<div class="card wide"><h3>🧑‍🤝‍🧑 Thành viên dự án – ${esc(REG?.[PID]?.name || S.project.projectName || PID)}</h3>
+    <p class="small muted"><b>Phụ trách dự án</b>: nhập mọi công trình, sửa cấu hình, mời thành viên · <b>Nhập liệu hiện trường</b>: chỉ nhập các công trình được tích (số = STT) · <b>Chỉ xem</b>: xem dự án này.
+    Người được mời đăng nhập bằng Google đúng email là vào được dự án; quyền có hiệu lực ngay trên máy chủ, giao diện của họ cập nhật khi mở lại ứng dụng.${adm ? '' : ' Bạn chỉ mời được Nhập liệu / Chỉ xem.'}</p>
+    <div class="mem-add">
+      <input id="memEmail" type="email" placeholder="email@gmail.com" autocomplete="off"> <input id="memName" placeholder="Họ tên">
+      <select id="memRole">${roles.map(r => `<option value="${r}" ${r === 'nhap' ? 'selected' : ''}>${MEM_LABEL[r]}</option>`).join('')}</select>
+      <button class="btn sm" data-act="memAdd">＋ Thêm / cập nhật</button>
+      <div class="brs" id="memScNew"><span class="small muted">Công trình được nhập: </span>${memScChecks('', [], false)}</div>
+    </div>
+    ${MB.busy && !MB.list.length ? '<p class="small muted">Đang tải…</p>' : MB.err ? `<p class="small warn-t">Không đọc được danh sách: ${esc(MB.err)}</p>` : act.length ? `<div class="tbl-wrap"><table class="grid compact"><thead><tr><th>Thành viên</th><th>Vai trò</th><th>Công trình được nhập</th><th>Người mời</th><th></th></tr></thead><tbody>${act.map(row).join('')}</tbody></table></div>` : '<p class="small muted">Chưa có thành viên riêng của dự án (người dùng toàn cục vẫn theo phân quyền ở trang Người dùng).</p>'}
+    ${off.length ? `<details><summary class="small">Đã thu hồi (${off.length})</summary><p class="small muted">${off.map(m => esc(m.name ? `${m.name} (${m.id})` : m.id)).join(', ')}</p></details>` : ''}
+    <div class="btns"><button class="btn xs ghost" data-act="memReload">↻ Tải lại danh sách</button></div></div>`;
+}
+async function memberSave(em, patch, isNew) {
+  em = (em || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(em)) { toast('Email không hợp lệ.'); return false; }
+  const cur = MB.list.find(m => m.id === em);
+  if (!isAdmin() && (em === (ME.email || '').toLowerCase() || cur?.role === 'pda' || patch.role === 'pda')) { toast('Phụ trách dự án chỉ mời / sửa Nhập liệu và Chỉ xem.'); return false; }
+  const d = { email: em, name: cur?.name || '', role: cur?.role || 'xem', sc: cur?.sc || [], ...patch, by: (ME.email || '').toLowerCase(), at: todayISO() };
+  if (d.role !== 'nhap') d.sc = [];
+  try {
+    await CLOUD.set(`projects/${PID}/members/${em}`, d);
+    if (cur) Object.assign(cur, d); else MB.list.push({ id: em, ...d });
+    if (em === (ME.email || '').toLowerCase()) { if (d.role) MEM[PID] = d; else delete MEM[PID]; applyRO(); userChip(); }
+    toast(isNew ? `Đã ${cur ? 'cập nhật' : 'mời'} ${em} – ${d.role ? MEM_LABEL[d.role] : 'thu hồi'}` : 'Đã lưu.');
+    return true;
+  } catch (e) { toast('Không lưu được: ' + (AUTH_ERR[e.code] || e.message), 5000); return false; }
+}
+// đọc thẻ thành viên của mình ở mọi dự án (mỗi dự án 1 lượt đọc, chỉ khi mở ứng dụng)
+async function loadMembers(ids) {
+  MEM = {};
+  if (!ONLINE || !ME || ME.role === 'admin') return;
+  const em = (ME.email || '').toLowerCase();
+  await Promise.all(ids.map(pid => CLOUD.get(`projects/${pid}/members/${em}`).then(d => { if (d?.role) MEM[pid] = d; }).catch(() => { })));
+}
 function guard(id = S.active) {
   if (canEdit(id)) return true;
-  toast(ME?.role === 'viewer' ? 'Tài khoản chỉ xem – không được nhập số liệu.' : `Bạn chưa được giao nhập số liệu cho ${S.bridges[id]?.config.name || 'cầu này'}.`, 3500);
+  toast(ME?.role === 'bgd' ? 'Ban giám đốc chỉ xem – không nhập số liệu.' : ME?.role === 'viewer' && !memRole() ? 'Tài khoản chỉ xem – không được nhập số liệu.' : `Bạn chưa được giao nhập số liệu cho ${S.bridges[id]?.config.name || 'cầu này'}.`, 3500);
   return false;
 }
 function applyRO() { document.body.classList.toggle('ro', ONLINE && !canEdit(S.active)); }
@@ -2930,13 +3015,13 @@ const entryTxt = e => e?.from != null ? `${fmtDate(e.date)} ${fmtKm(e.from, 0)}�
 function syncNow() {
   if (!ONLINE || !READY || !BASE) return;
   const cur = snapshotOf(), logs = [], jobs = [];
-  if (isAdmin() && stableJ(cur.project) !== stableJ(BASE.project)) {
+  if (isPM() && stableJ(cur.project) !== stableJ(BASE.project)) {
     jobs.push(CLOUD.set(P.proj(), cur.project));
     if (REG && REG[PID] && REG[PID].name !== S.project.projectName) { REG[PID].name = S.project.projectName; jobs.push(saveRegistry()); }
   }
   for (const id of ALLIDS()) {
     const c = cur.bridges[id], b = BASE.bridges[id] || {};
-    if (isAdmin() && stableJ(c.config) !== stableJ(b.config)) jobs.push(CLOUD.set(P.br(id), { config: c.config }));
+    if (isPM() && stableJ(c.config) !== stableJ(b.config)) jobs.push(CLOUD.set(P.br(id), { config: c.config }));
     const patch = {};
     for (const kd of [...KINDS, 'tests']) {
       const A = b[kd] || {}, B = c[kd] || {};
@@ -3121,6 +3206,14 @@ async function startOnline(cfg) {
       const em = (u.email || '').toLowerCase();
       const inv = await CLOUD.get('invites/' + em).catch(() => null);   // được quản trị mời trước?
       const fromInv = inv ? { role: inv.role, bridges: inv.bridges || [], ...(inv.projects !== undefined ? { projects: inv.projects } : {}), ...(inv.ptn ? { ptn: inv.ptn } : {}) } : null;
+      // 6.3: được Phụ trách dự án mời (thẻ thành viên) → tài khoản Chỉ xem, quyền theo thẻ
+      const viaPid = async () => {
+        if (fromInv || !u.verified) return '';
+        const reg = await CLOUD.get('meta/registry').catch(() => null), ids = Object.keys(reg?.projects || { main: 1 });
+        for (const pid of ids) { const m = await CLOUD.get(`projects/${pid}/members/${em}`).catch(() => null); if (m?.role) return pid; }
+        return '';
+      };
+      const VIA = pid => ({ role: 'viewer', bridges: [], projects: [], via: pid });
       if (!ud) {
         // 6.0: không còn "thử ghi role admin". Quản trị gốc (UID/email khai báo trong luật) tạo hồ sơ quản trị;
         // có lời mời + email đã xác minh → nhận đúng quyền được mời; còn lại → chờ duyệt
@@ -3129,10 +3222,17 @@ async function startOnline(cfg) {
         if (root) await CLOUD.set('users/' + u.uid, { ...base, role: 'admin' });
         else {
           try { if (!fromInv || !u.verified) throw 0; await CLOUD.set('users/' + u.uid, { ...base, ...fromInv }); }
-          catch (e2) { await CLOUD.set('users/' + u.uid, { ...base, role: 'pending' }); }
+          catch (e2) {
+            const v = await viaPid().catch(() => '');
+            let ok = false; if (v) ok = await CLOUD.set('users/' + u.uid, { ...base, ...VIA(v) }).then(() => true).catch(() => false);
+            if (!ok) await CLOUD.set('users/' + u.uid, { ...base, role: 'pending' });
+          }
         }
       } else if (ud.role === 'pending' && fromInv && u.verified) {
         await CLOUD.merge('users/' + u.uid, { ...fromInv, updatedAt: new Date().toISOString() }).catch(() => {});
+      } else if (ud.role === 'pending' && ud.active !== false) {
+        const v = await viaPid().catch(() => '');
+        if (v) await CLOUD.merge('users/' + u.uid, { ...VIA(v), updatedAt: new Date().toISOString() }).catch(() => {});
       }
       ME.invitedNoVerify = !!(inv && !u.verified);
     } catch (e) { showAuth('wait', 'Lỗi tài khoản: ' + (AUTH_ERR[e.code] || e.message)); return; }
@@ -3141,7 +3241,7 @@ async function startOnline(cfg) {
       const prevRole = ME.role;
       ME = { ...ME, ...d, name: d.name || ME.name };
       if (d.active === false) { showAuth('disabled'); return; }
-      if (!['admin', 'editor', 'viewer'].includes(ME.role)) { showAuth('pending'); return; }
+      if (!APPROVED.includes(ME.role)) { showAuth('pending'); return; }
       if (!started) { started = true; startData(); }
       else if (BOOTED && REG && !canSeeProj(PID)) { const v = regList().find(x => canSeeProj(x.id)); toast('Bạn không còn quyền xem dự án này – đang chuyển…'); setTimeout(() => v ? switchProject(v.id) : location.reload(), 1500); }
       else if (prevRole !== ME.role || BOOTED) { userChip(); applyRO(); applyStaffTab(); if (BOOTED) { shellSync(tab); if (!userTabOK(tab)) setTab(firstTab()); else render(); } }
@@ -3158,16 +3258,21 @@ function startData() {
     SETUP_DONE = d?.setupDone || {};
     if (first) {
       first = false;
+      loadMembers(regList().map(p => p.id)).then(() => pickFirst());
+    } else {
+      if (!REG[PID]) { toast('Dự án đang mở đã bị xóa – chuyển sang dự án khác…'); setTimeout(() => switchProject(regList()[0].id), 1200); return; }
+      if (BOOTED) fillProjSel();
+    }
+  };
+  const pickFirst = () => {
+    {
       let want = ''; try { want = localStorage.getItem('cau-proj') || ''; } catch (e) { }
       // người nhập liệu mở lần đầu → vào dự án có cầu được giao
       const vis = regList().filter(p => canSeeProj(p.id));
       if (!vis.length) { showAuth('wait', 'Tài khoản của bạn chưa được giao dự án nào – liên hệ quản trị.'); return; }
-      const mine = ME?.role === 'editor' && vis.find(p => (ME.bridges || []).some(k => OWN(k, p.id)));
+      const mine = (ME?.role === 'editor' && vis.find(p => (ME.bridges || []).some(k => OWN(k, p.id)))) || vis.find(p => ['pda', 'nhap'].includes(memRole(p.id)));
       PID = REG[want] && canSeeProj(want) ? want : (mine || vis[0]).id;
       startProject();
-    } else {
-      if (!REG[PID]) { toast('Dự án đang mở đã bị xóa – chuyển sang dự án khác…'); setTimeout(() => switchProject(regList()[0].id), 1200); return; }
-      if (BOOTED) fillProjSel();
     }
   };
   // quy tắc cũ chưa có meta/registry → coi như chỉ có 1 dự án
@@ -3241,8 +3346,9 @@ function userChip() {
   const el = $('#userChip'); if (!el) return;
   el.hidden = !ONLINE;
   if (!ONLINE || !ME) return;
-  const br = ME.role === 'editor' ? ` · ${(ME.bridges || []).filter(k => OWN(k)).length} cầu` : '';
-  setHTML(el, `<span class="uc-id" title="Đang đăng nhập: ${esc(ME.email)}">👤 <span><b>${esc(ME.name && ME.name !== ME.email ? ME.name : ME.email.split('@')[0])}</b><small>${esc(ME.email)}</small></span></span> <span class="rl r-${ME.role}">${ROLE_LABEL[ME.role] || ME.role}${br}</span> ${GOOGLE_OK() && CLOUD.kind !== 'mock' || CLOUD.kind === 'mock' ? '<button class="btn xs ghost" data-act="qr" title="Mã QR / link để người khác mở trên điện thoại">📱 QR</button>' : ''} <button class="btn xs ghost" data-act="logout">Đăng xuất</button>`);
+  const mr = memRole(), mtx = mr ? MEM_LABEL[mr] + (mr === 'nhap' ? ` (${(MEM[PID].sc || []).length})` : '') : '';
+  const br = mr ? (ME.role === 'viewer' ? '' : ' · ' + mtx) : ME.role === 'editor' ? ` · ${(ME.bridges || []).filter(k => OWN(k)).length} cầu` : '';
+  setHTML(el, `<span class="uc-id" title="Đang đăng nhập: ${esc(ME.email)}">👤 <span><b>${esc(ME.name && ME.name !== ME.email ? ME.name : ME.email.split('@')[0])}</b><small>${esc(ME.email)}</small></span></span> <span class="rl r-${ME.role}">${mr && ME.role === 'viewer' ? mtx : (ROLE_LABEL[ME.role] || ME.role)}${br}</span> ${GOOGLE_OK() && CLOUD.kind !== 'mock' || CLOUD.kind === 'mock' ? '<button class="btn xs ghost" data-act="qr" title="Mã QR / link để người khác mở trên điện thoại">📱 QR</button>' : ''} <button class="btn xs ghost" data-act="logout">Đăng xuất</button>`);
 }
 
 // ---------------------------------------------------------------- nhật ký
@@ -3309,7 +3415,7 @@ function onlineSettingsHTML() {
       <div class="btns"><button class="btn" data-act="fbSave">Kết nối máy chủ trên trình duyệt này</button><button class="btn ghost" data-act="fbFile">⬇ Tải tệp cau-config.js (để phát cho người dùng)</button>
       <a class="btn ghost" href="?mock=1">Thử với máy chủ giả</a></div></div>`;
   }
-  const roleSel = u => `<select data-urole="${u.id}">${['pending', 'viewer', 'editor', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
+  const roleSel = u => `<select data-urole="${u.id}">${['pending', 'viewer', 'editor', 'bgd', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
   return `<div class="card wide"><h3>🌐 Kết nối trực tuyến</h3>
     <p class="small">Máy chủ: <b>${CLOUD.kind === 'mock' ? 'MÁY CHỦ GIẢ (chỉ để chạy thử, dữ liệu nằm trên trình duyệt này)' : 'Firebase – dự án ' + esc(CLOUD.projectId)}</b> · Bạn: <b>${esc(ME.email)}</b> (${ROLE_LABEL[ME.role]})</p>
     ${!STRICT && ME.role === 'admin' && CLOUD.kind !== 'mock' ? `<div class="btns"><button class="btn ghost" data-act="fbFile">⬇ Tải tệp cau-config.js</button>${localStorage.getItem('cau-fb-config') ? '<button class="btn ghost danger" data-act="fbClear">Ngắt kết nối trên trình duyệt này</button>' : ''}</div>` : ''}</div>
@@ -3321,7 +3427,7 @@ function usersCardHTML() {
   const projChecks = u => { const L = regList(); if (L.length < 2) return '<span class="muted small">–</span>'; const all = !Array.isArray(u.projects);
     return u.role === 'admin' ? '<span class="small muted">tất cả</span>' : `<label class="chk sm"><input type="checkbox" data-uprojall="${u.id}" ${all ? 'checked' : ''}> Tất cả</label>${L.map(p => `<label class="chk sm" title="${esc(p.name || p.id)}"><input type="checkbox" data-uproj="${u.id}" value="${esc(p.id)}" ${all || u.projects.includes(p.id) ? 'checked' : ''} ${all ? 'disabled' : ''}>${esc((p.name || p.id).replace(/^Dự án\s*/i, '').slice(0, 22))}</label>`).join('')}`; };
   const ctrSel = u => `<select data-uctr="${u.id}" ${u.role !== 'editor' ? 'disabled' : ''}><option value="">–</option>${ctrMain().map(k => `<option value="${k}" ${u.ctr === k ? 'selected' : ''}>${esc(CTR[k].n || k)}</option>`).join('')}</select>`;
-  const roleSel = u => `<select data-urole="${u.id}">${['pending', 'viewer', 'editor', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
+  const roleSel = u => `<select data-urole="${u.id}">${['pending', 'viewer', 'editor', 'bgd', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE_LABEL[r]}</option>`).join('')}</select>`;
   return `${'<div class="card wide"><h3>👥 Người dùng (' + USERS.length + ')</h3>'}
     <p class="small muted">Người mới tự đăng ký trên trang đăng nhập → hiện ở đây với trạng thái "Chờ duyệt". Chọn vai trò: <b>Nhập liệu</b> (tích các cầu được giao, số = STT cầu), <b>Chỉ xem</b> (xem, không sửa), <b>Quản trị</b> (toàn quyền). <b>Nhà thầu</b>: chọn để tự giao toàn bộ cầu / hầm / đường thuộc phạm vi nhà thầu đó. <b>Dự án được xem</b>: bỏ "Tất cả" rồi tích các dự án người đó được mở (máy chủ chặn đọc dự án khác).</p>
     <div class="invite">
@@ -3554,7 +3660,7 @@ function ptnBoot() {
     compsOf: id => { const b = id && S.bridges[id]; if (!b) return []; if (KIND(b.config) === 'bridge') return modelOf(id).comps.map(c => c.code); if (b.config.type === 'tunnel') return layoutBlocks(b.config).filter(x => !x.pre).map(x => x.name); return []; },
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
   initPtnReport({ esc, toast, todayISO, fmtDate, download, toXLSX, projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '') });
-  initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || ['admin', 'editor', 'viewer'].includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT, PID: () => PID, projSummaries: () => report_load().then(m => m.projSummaries()), switchProject: pid => switchProject(pid) });
+  initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || APPROVED.includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT, PID: () => PID, projSummaries: () => report_load().then(m => m.projSummaries()), switchProject: pid => switchProject(pid) });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag();
   if (can('smp.r') && new URLSearchParams(location.search).get('mau')) setTimeout(() => { setTab('samples'); sampleDeepLink(); }, 700);

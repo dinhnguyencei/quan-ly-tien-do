@@ -46,12 +46,24 @@ class MockBackend {
     // nhiều dự án: projects/{pid} ~ project ; projects/{pid}/bridges|progress|logs/{id}
     const pp = path.split('/');
     if (col === 'projects') { if (pp.length <= 2) col = 'project'; else { col = pp[2]; id = pp[1] + ':' + pp[3]; } }
-    if (col === 'meta') col = 'project';
+    if (col === 'meta') { if (!write && id === 'registry' && u) return; if (write && role !== 'admin') { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; } col = 'project'; }
+    // 6.3 – thành viên dự án (giống luật Firestore)
+    const em = (u?.email || '').toLowerCase(), pidOf = () => pp[0] === 'projects' ? pp[1] : 'main';
+    const mm = pid => (role !== 'bgd' && ['editor', 'viewer'].includes(role) && this._db().docs[`projects/${pid}/members/${em}`]) || {};
+    const deny0 = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
+    if (col === 'members') {
+      if (!u) deny0();
+      if (!write) { if (role === 'admin' || pp[3] === em || ['editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }
+      if (role === 'admin') return;
+      const cur = this._db().docs[path];
+      if (mm(pp[1]).role === 'pda' && pp[3] !== em && ['nhap', 'xem', ''].includes(write?.role) && cur?.role !== 'pda') return;
+      deny0();
+    }
     if (['ptnInfo', 'payments', 'prices', 'samples', 'tasks', 'staff', 'assignments', 'auditLogs', 'equipment', 'calibrations', 'equipmentTransfers', 'testCatalog'].includes(col)) {
       // v5.30 – giống quy tắc Firestore: vai trò PTN users.ptn
       if (role === 'admin') return;
       const deny = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
-      const ok = ['editor', 'viewer'].includes(role), pr = ok ? (db.docs['users/' + u.uid]?.ptn || '') : '', IN = L => ok && L.includes(pr);
+      const ok = ['editor', 'viewer'].includes(role), pr = ok ? (db.docs['users/' + u.uid]?.ptn || '') : '', IN = L => (ok && L.includes(pr)) || (!write && role === 'bgd' && !(col === 'staff' && pp.length > 2));
       const RW = { staff: [['truong', 'tnv', 'xem'], ['truong']], assignments: [['truong', 'tnv', 'xem'], ['truong']], equipment: [['truong', 'tnv', 'xem'], ['truong']], calibrations: [['truong', 'tnv', 'xem'], ['truong']], equipmentTransfers: [['truong', 'tnv', 'xem'], ['truong']],
         testCatalog: [null, ['truong']], tasks: [['truong', 'tnv', 'ketoan', 'xem'], ['truong', 'tnv']], payments: [['ketoan', 'truong'], ['ketoan']], prices: [['ketoan', 'truong'], ['ketoan']] };
       if (col === 'ptnInfo') { if (!write ? ok : false) return; deny(); }
@@ -68,19 +80,20 @@ class MockBackend {
       if (IN(w)) return; deny();
     }
     if (col === 'ctpay') { if (role === 'admin' || role === 'editor') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
-    if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; } else if (['admin', 'editor'].includes(role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
+    if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; } else if (['admin', 'editor'].includes(role) || ['pda', 'nhap'].includes(mm(pidOf()).role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };
     if (!u) err();
     const inv = db.docs['invites/' + (u.email || '').toLowerCase()];
     if (col === 'invites') { if (role === 'admin' || (!write && id === (u.email || '').toLowerCase())) return; err(); }
     if (col === 'users') {
+      if (id === u.uid && write && write.role === 'viewer' && write.via && Array.isArray(write.projects) && !write.projects.length && db.docs[`projects/${write.via}/members/${em}`]?.role) return;
       if (role === 'admin' || (id === u.uid && (!write || ['pending'].includes(write.role) || /^admin/.test(u.email)
         || (inv && u.verified && write.role === inv.role && JSON.stringify(write.bridges || []) === JSON.stringify(inv.bridges || []))))) return;
       err();
     }
-    if (!write) { if (['admin', 'editor', 'viewer'].includes(role)) return; err(); }
-    if (col === 'project' || col === 'bridges') { if (role === 'admin') return; err(); }
-    if (col === 'progress') { if (role === 'admin' || (role === 'editor' && (db.docs['users/' + u.uid]?.bridges || []).includes(id))) return; err(); }
+    if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; err(); }
+    if (col === 'project' || col === 'bridges') { if (role === 'admin' || (!write?.__del && mm(pidOf()).role === 'pda')) return; err(); }
+    if (col === 'progress') { const m = mm(pidOf()), bid = pp[0] === 'projects' ? pp[3] : id; if (role === 'admin' || (role === 'editor' && (db.docs['users/' + u.uid]?.bridges || []).includes(id)) || (!write?.__del && (m.role === 'pda' || (m.role === 'nhap' && (m.sc || []).includes(bid))))) return; err(); }
     err();
   }
   _fire(path) {
@@ -123,7 +136,7 @@ class MockBackend {
     this._check(path, data); const db = this._db();
     db.docs[path] = deepMerge(db.docs[path] || {}, data); this._save(db, path);
   }
-  async del(path) { this._check(path, {}); const db = this._db(); delete db.docs[path]; this._save(db, path); }
+  async del(path) { this._check(path, { __del: true }); const db = this._db(); delete db.docs[path]; this._save(db, path); }
   async addLogs(list, col = 'logs') {
     this._check(col + '/x', {}); const db = this._db();
     const arr = col === 'logs' ? db.logs : ((db.logsBy ||= {})[col] ||= []);

@@ -229,7 +229,7 @@ function settingsExtras() {
   if (!grid) return;
   if (!E.ONLINE || E.isAdmin()) {
     const extra = document.createElement('div');
-    setHTML(extra, quotaCardHTML() + uiCardHTML() + E.menuFlagsCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
+    setHTML(extra, E.membersCardHTML() + quotaCardHTML() + uiCardHTML() + (E.isSys() ? E.menuFlagsCardHTML() : '') + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
     if (dataCard) {
@@ -240,7 +240,7 @@ function settingsExtras() {
       const dd = lb ? Math.floor((Date.now() - Date.parse(lb.at)) / 864e5) : null;
       insertHTML(dataCard, 'beforeend', `<p class="small ${dd == null || dd > 7 ? 'warn-t' : 'muted'}">🔐 ${lb ? `Sao lưu gần nhất trên máy này: ${new Date(lb.at).toLocaleString('vi-VN')} (${dd} ngày trước, ${lb.enc ? 'có mã hóa' : 'không mã hóa'}).` : 'Chưa sao lưu trên máy này.'} Nên sao lưu ít nhất mỗi tuần và đặt mật khẩu cho file.</p>`);
     }
-    if (dataCard && E.ONLINE && E.isAdmin()) insertHTML(dataCard.querySelector('.btns'), 'beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button><button class="btn ghost" data-act="restoreServer">♻️ Khôi phục từ bản sao lưu tự động</button>`);
+    if (dataCard && E.ONLINE && E.isSys()) insertHTML(dataCard.querySelector('.btns'), 'beforeend', `<button class="btn ghost" data-act="backupAll">💾 Sao lưu TẤT CẢ dữ liệu (JSON)</button><button class="btn ghost" data-act="restoreServer">♻️ Khôi phục từ bản sao lưu tự động</button>`);
   }
   const cards = [...grid.children].filter(c => c.classList.contains('card'));
   cards.forEach(c => {
@@ -268,7 +268,7 @@ function settingsExtras() {
 // ================================================================ 6.1 – HẠN MỨC SỬ DỤNG FIRESTORE (chỉ Quản trị)
 // Gói Spark: 50.000 lượt đọc, 20.000 lượt ghi mỗi ngày cho cả dự án Firebase. Số liệu ở đây là ƯỚC TÍNH của phiên trên máy này.
 function quotaCardHTML() {
-  if (!E.ONLINE || !E.isAdmin() || !E.CLOUD?.usage) return '';
+  if (!E.ONLINE || !E.isSys() || !E.CLOUD?.usage) return '';
   const U = E.CLOUD.usage, mins = Math.max(1, (Date.now() - U.since) / 60000);
   const rows = Object.entries(U.byCol).sort((a, b) => b[1].r - a[1].r).slice(0, 12);
   const st = (window).__syncStats || {};
@@ -286,7 +286,7 @@ function quotaCardHTML() {
 // Chỉ Quản trị; chọn tập cần khôi phục; gõ KHÔI PHỤC để xác nhận. Nhật ký (logs, auditLogs) không ghi đè.
 const NO_RESTORE = /^(logs|auditLogs)$|\/logs$/;
 async function restoreServer() {
-  if (!E.ONLINE || !E.isAdmin()) return;
+  if (!E.ONLINE || !E.isSys()) return;
   const f = await new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = () => r(i.files[0]); i.click(); });
   if (!f) return;
   let env; try { env = JSON.parse(await f.text()); } catch (e) { E.toast('Tệp không phải JSON.'); return; }
