@@ -11,6 +11,7 @@
 - **Menu 5 nhóm theo prompt**: Bảng điều khiển · Dự án (kèm tên ngắn dự án đang mở) · Phòng thí nghiệm · Báo cáo · Quản trị; trong nhóm Dự án xếp theo luồng việc (Tổng quan dự án → Tổng quan cầu/hầm → Nhập tiến độ → 3D → Thí nghiệm cọc → Bãi đúc dầm → Thí nghiệm hằng ngày → Công việc và cảnh báo). Bấm tên nhóm để thu gọn / mở (lưu trên máy); nhóm chứa trang đang mở luôn mở.
 - Thanh dưới trên điện thoại: "Việc của tôi" thay "Cảnh báo" (chuông trên thanh đầu vẫn mở Cảnh báo).
 - Tên ngắn dự án dùng **mã dự án** nếu đã nhập (trình tạo dự án).
+- 6.7.1: Việc của tôi tính cả thiết bị **chưa nhập ngày hiệu chuẩn** (mức "cần bổ sung hồ sơ") – khớp với ô "quá hạn" ở Tổng quan phòng thí nghiệm.
 - Kiểm thử: 13/13 unit, kịch bản Việc của tôi (có cảnh báo cọc quá hạn → bấm → đúng trang), thu gọn nhóm, hồi quy mọi tab, Ctrl+K, địa chỉ trang.
 
 ## 6.6.0 – Hạng mục C (đợt 1): địa chỉ trang, tìm nhanh Ctrl+K, dự án yêu thích, dải ngày cũ (beta 11/12/2026)

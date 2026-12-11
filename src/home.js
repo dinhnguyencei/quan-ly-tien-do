@@ -32,7 +32,13 @@ function collect() {
   }
   if (PT) {
     if (can('smp.r')) { PT.samplesEnsure?.(); for (const w of PT.sampleWarnings?.() || []) out.push({ src: 'flask', level: w.level, due: w.due || '', text: w.text, where: 'Phép thử · ' + E.projShort(w.proj), go: { k: 'sample', id: w.id } }); }
-    if (can('equip.r')) { PT.equipEnsure?.(); for (const w of PT.equipWarnings?.() || []) out.push({ src: 'gauge', level: w.level, due: w.due || '', text: w.text, where: 'Thiết bị', go: { k: 'equip', id: w.id } }); }
+    if (can('equip.r')) {
+      PT.equipEnsure?.();
+      for (const w of PT.equipWarnings?.() || []) out.push({ src: 'gauge', level: w.level, due: w.due || '', text: w.text, where: 'Thiết bị', go: { k: 'equip', id: w.id } });
+      // chưa nhập ngày hiệu chuẩn (Tổng quan PTN tính vào "quá hạn") → cần bổ sung hồ sơ
+      for (const e of PT.equipData?.().list || []) if (e.tinhTrang !== 'Thanh lý' && PT.calStatus?.(e) === 'unknown')
+        out.push({ src: 'gauge', level: 'soon', due: '', text: `${e.id} ${e.ten}: chưa nhập ngày hiệu chuẩn`, where: 'Thiết bị · cần bổ sung hồ sơ', go: { k: 'equip', id: e.id } });
+    }
     if (can('staff.r')) { PT.staffEnsure?.(); for (const w of PT.staffWarnings?.() || []) out.push({ src: 'badge', level: w.level === 'late' ? 'late' : 'soon', due: w.due || '', text: w.text, where: 'Chứng chỉ nhân sự', go: { k: 'staff', id: w.maNV } }); }
     const me = myStaff();
     if (me && can('tasks.r')) for (const x of PT.collectTasks?.() || []) if (x.state === 'open' && x.rec?.assignee === me)
