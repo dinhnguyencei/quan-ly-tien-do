@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-6.10.0';
+const CACHE = 'qltd-6.11.0';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/index-i3pjq35Q.css", "assets/firebase-DMh_t-Ct.js", "assets/index-nID4CPir.js", "assets/ptn-BVDAwY0S.js", "assets/wizard-eVkBIES9.js", "assets/tab-report-7y0KxlQx.js", "assets/quick-B2qR1Xhi.js", "assets/qr-CwtjVr7f.js", "assets/home-XarRcLrQ.js", "assets/tab-settings-C8CMtBqe.js", "assets/tab-lin-BXOuf8Sx.js", "assets/qrcode-TX7ZlNo8.js", "assets/cloud-firebase-CW628EWo.js"];
+const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-Bryae19Z.css", "assets/firebase-DMh_t-Ct.js", "assets/index-C6OVbvbK.js", "assets/ptn-CyVy1_42.js", "assets/wizard-CGJN_7Cu.js", "assets/tab-report-BAJ37sWG.js", "assets/quick-DqbM86ID.js", "assets/qr-jR6FTn8l.js", "assets/attach-Cd0UEVjY.js", "assets/attach-panel-CXQUuAUu.js", "assets/home-DDDeSpaK.js", "assets/tab-settings-D9ebuyal.js", "assets/tab-lin-CmJldlZ1.js", "assets/qrcode-TX7ZlNo8.js", "assets/cloud-firebase-BHB6OZMX.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
