@@ -15,7 +15,7 @@ const anon = () => env.unauthenticatedContext().firestore();
 
 const USERS = {
   admin1: { email: 'admin1@x.vn', role: 'admin', bridges: [] },
-  ed1: { email: 'ed1@x.vn', role: 'editor', bridges: ['C1', 'qnhn:K57'] },
+  ed1: { email: 'ed1@x.vn', role: 'editor', bridges: ['C1', 'C3', 'qnhn:K57'] },
   view1: { email: 'view1@x.vn', role: 'viewer', bridges: [], projects: ['main'] },
   tnv1: { email: 'tnv1@x.vn', role: 'viewer', bridges: [], ptn: 'tnv' },
   kt1: { email: 'kt1@x.vn', role: 'viewer', bridges: [], ptn: 'ketoan' },
@@ -24,7 +24,7 @@ const USERS = {
   pend1: { email: 'pend1@x.vn', role: 'pending', bridges: [] },
 };
 const U = id => as(id, USERS[id].email);
-const ROOT = () => as('rootUid', 'xl3qnhn@gmail.com');
+const ROOT = () => as('RbdysFeLNvYegr9ofR9XHCnkbD63', 'lasxd1229xl3qnhn@gmail.com');
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({ projectId: PROJECT, firestore: { rules: readFileSync('firebase/firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
@@ -38,6 +38,8 @@ beforeEach(async () => {
     await setDoc(doc(db, 'invites', 'new@x.vn'), { role: 'editor', bridges: ['C1'], name: 'Người mới' });
     await setDoc(doc(db, 'progress', 'C1'), { prog: {} });
     await setDoc(doc(db, 'progress', 'C2'), { prog: {} });
+    await setDoc(doc(db, 'progress', 'C3'), { prog: {}, cuKieu: 1 });
+    await setDoc(doc(db, 'users', 'leg1'), { email: 'leg@x.vn', role: 'viewer', bridges: [], uid: 'leg1', photoURL: 'x' });
     await setDoc(doc(db, 'projects', 'qnhn'), { name: 'QN–HN' });
     await setDoc(doc(db, 'projects', 'qnhn', 'progress', 'K57'), { prog: {} });
     await setDoc(doc(db, 'projects', 'khac', 'progress', 'X1'), { prog: {} });
@@ -73,7 +75,11 @@ describe('Tấn công: tự nâng quyền', () => {
   it('có lời mời: nhận đúng quyền được mời', () => assertSucceeds(setDoc(doc(as('n3', 'new@x.vn'), 'users', 'n3'), { email: 'new@x.vn', role: 'editor', bridges: ['C1'] })));
   it('có lời mời nhưng tự thêm cầu', () => assertFails(setDoc(doc(as('n3', 'new@x.vn'), 'users', 'n3'), { email: 'new@x.vn', role: 'editor', bridges: ['C1', 'C2'] })));
   it('tự sửa tên của mình: được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'users', 'ed1'), { name: 'Nguyễn Văn A' })));
-  it('quản trị gốc tạo hồ sơ quản trị: được', () => assertSucceeds(setDoc(doc(ROOT(), 'users', 'rootUid'), { email: 'xl3qnhn@gmail.com', role: 'admin', bridges: [] })));
+  it('quản trị gốc (UID) tạo hồ sơ quản trị: được', () => assertSucceeds(setDoc(doc(ROOT(), 'users', 'RbdysFeLNvYegr9ofR9XHCnkbD63'), { email: 'lasxd1229xl3qnhn@gmail.com', role: 'admin', bridges: [] })));
+  it('email quản trị nhưng sai UID không tự lên quản trị', () => assertFails(setDoc(doc(as('khac', 'lasxd1229xl3qnhn@gmail.com'), 'users', 'khac'), { email: 'lasxd1229xl3qnhn@gmail.com', role: 'admin', bridges: [] })));
+  it('hồ sơ cũ có trường lạ sẵn: quản trị vẫn sửa được quyền', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'leg1'), { role: 'editor' })));
+  it('hồ sơ cũ có trường lạ sẵn: không thêm trường lạ mới', () => assertFails(updateDoc(doc(U('admin1'), 'users', 'leg1'), { khac: 2 })));
+  it('tiến độ cũ có trường lạ sẵn: vẫn nhập được', () => assertSucceeds(updateDoc(doc(U('ed1'), 'progress', 'C3'), { prog: { a: 1 } })));
   it('quản trị ghi trường lạ vào hồ sơ', () => assertFails(updateDoc(doc(U('admin1'), 'users', 'ed1'), { hack: 1 })));
   it('quản trị vô hiệu hóa người dùng: được', () => assertSucceeds(updateDoc(doc(U('admin1'), 'users', 'ed1'), { active: false, disabledReason: 'Nghỉ việc' })));
   it('không ai xóa cứng hồ sơ', () => assertFails(deleteDoc(doc(U('admin1'), 'users', 'ed1'))));

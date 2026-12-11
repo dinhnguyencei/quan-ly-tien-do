@@ -3,8 +3,7 @@ rules_version = '2';
 //  QUY TẮC BẢO MẬT 6.0 – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 //  Nguyên tắc: TỪ CHỐI MẶC ĐỊNH. Chỉ đường dẫn khai báo dưới đây mới đọc/ghi được.
 //  - Chỉ đăng nhập Google, email đã xác minh, phiên đăng nhập ≤ 30 ngày.
-//  - Quản trị gốc cố định theo UID (adminUids). Email trong adminEmails chỉ là dự phòng
-//    cho tới khi điền UID – xem docs/quan-tri-6.0.md, mục 3.
+//  - Quản trị gốc cố định theo UID (adminUids). Quản trị khác do quản trị gốc cấp (users.role = 'admin').
 //  - Người dùng không tự sửa vai trò / quyền / trạng thái; users/{uid}.active = false → chặn ngay.
 //  - Tài liệu ghi được đều kiểm tra danh sách trường cho phép, kiểu dữ liệu và độ dài.
 //  - Nhật ký chỉ thêm mới. Không xóa cứng dữ liệu nghiệp vụ (xóa mềm deleted = true).
@@ -16,8 +15,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- Quản trị gốc ----------
-    function adminUids()   { return []; }                                   // điền UID quản trị gốc
-    function adminEmails() { return ['lasxd1229xl3qnhn@gmail.com', 'xl3qnhn@gmail.com']; }
+    // lasxd1229xl3qnhn@gmail.com – UID lấy từ Firebase Authentication ngày 11/12/2026
+    function adminUids()   { return ['RbdysFeLNvYegr9ofR9XHCnkbD63']; }
 
     // ---------- Phiên đăng nhập + quyền (tính một lần) ----------
     function uref(u)  { return /databases/$(database)/documents/users/$(u); }
@@ -34,7 +33,7 @@ service cloud.firestore {
       let s = session();
       let has = s && exists(uref(request.auth.uid));
       let m = has ? get(uref(request.auth.uid)).data : {};
-      let root = s && (request.auth.uid in adminUids() || myEmail() in adminEmails());
+      let root = s && request.auth.uid in adminUids();
       let act = has && m.get('active', true) == true;
       let role = has ? m.get('role', 'none') : 'none';
       let adm = root || (act && role == 'admin');
@@ -61,16 +60,24 @@ service cloud.firestore {
     function optList(k, n) { return !(k in D()) || D()[k] == null || (D()[k] is list && D()[k].size() <= n); }
     function optIn(k, L)   { return !(k in D()) || D()[k] == null || D()[k] in L; }
     function changed()     { return D().diff(resource.data).affectedKeys(); }
+    // các trường ĐANG GHI: tạo mới = mọi trường; sửa = trường thay đổi.
+    // Trường lạ không ghi thêm được; trường cũ có sẵn trong dữ liệu không làm hỏng việc sửa.
+    function writing()     { return request.method == 'create' ? D().keys().toSet() : changed(); }
+    function wStr(ks, k, n)  { return !(k in ks) || D().get(k, null) == null || str(D()[k], n); }
+    function wList(ks, k, n) { return !(k in ks) || D().get(k, null) == null || (D()[k] is list && D()[k].size() <= n); }
+    function wBool(ks, k)    { return !(k in ks) || D()[k] is bool; }
+    function wIn(ks, k, L)   { return !(k in ks) || D().get(k, null) == null || D()[k] in L; }
     function PTNS()        { return ['', 'truong', 'tnv', 'ketoan', 'xem']; }
 
     // ===================== NGƯỜI DÙNG =====================
     function validUser() {
-      return only(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'tabs', 'active', 'phone', 'station',
-                   'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr'])
-        && str(D().email, 200) && D().role in ['pending', 'viewer', 'editor', 'admin']
-        && optStr('name', 120) && optList('bridges', 600) && optList('projects', 100) && optIn('ptn', PTNS()) && optList('tabs', 60)
-        && optBool('active') && optStr('phone', 30) && optStr('station', 40) && optStr('createdAt', 40) && optStr('updatedAt', 40)
-        && optStr('lastSeen', 40) && optStr('invitedBy', 200) && optStr('disabledReason', 300) && optStr('ctr', 80);
+      let ks = writing();
+      return ks.hasOnly(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'tabs', 'active', 'phone', 'station',
+                         'createdAt', 'updatedAt', 'lastSeen', 'invitedBy', 'disabledReason', 'ctr'])
+        && D().email is string && D().role in ['pending', 'viewer', 'editor', 'admin']
+        && wStr(ks, 'email', 200) && wStr(ks, 'name', 120) && wList(ks, 'bridges', 600) && wList(ks, 'projects', 100) && wIn(ks, 'ptn', PTNS())
+        && wList(ks, 'tabs', 60) && wBool(ks, 'active') && wStr(ks, 'phone', 30) && wStr(ks, 'station', 40) && wStr(ks, 'createdAt', 40)
+        && wStr(ks, 'updatedAt', 40) && wStr(ks, 'lastSeen', 40) && wStr(ks, 'invitedBy', 200) && wStr(ks, 'disabledReason', 300) && wStr(ks, 'ctr', 80);
     }
     // nhận đúng quyền theo lời mời (chỉ email đã xác minh qua Google)
     function matchesInvite() {
@@ -103,10 +110,11 @@ service cloud.firestore {
       allow delete: if false;   // vô hiệu hóa bằng active = false
     }
     function validInvite(email) {
+      let ks = writing();
       return email == email.lower()
-        && only(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'station', 'phone', 'invitedBy', 'at'])
-        && D().role in ['viewer', 'editor', 'admin'] && optStr('name', 120) && optList('bridges', 600) && optList('projects', 100)
-        && optIn('ptn', PTNS()) && optStr('station', 40) && optStr('phone', 30) && optStr('invitedBy', 200) && optStr('at', 40) && optStr('email', 200);
+        && ks.hasOnly(['email', 'name', 'role', 'bridges', 'projects', 'ptn', 'station', 'phone', 'invitedBy', 'at'])
+        && D().role in ['viewer', 'editor', 'admin'] && wStr(ks, 'name', 120) && wList(ks, 'bridges', 600) && wList(ks, 'projects', 100)
+        && wIn(ks, 'ptn', PTNS()) && wStr(ks, 'station', 40) && wStr(ks, 'phone', 30) && wStr(ks, 'invitedBy', 200) && wStr(ks, 'at', 40) && wStr(ks, 'email', 200);
     }
     match /invites/{email} {
       allow read: if isAdmin() || (session() && email == myEmail());
@@ -116,9 +124,9 @@ service cloud.firestore {
 
     // ===================== TIẾN ĐỘ (đường dẫn hiện tại; chuyển cấu trúc ở 6.1) =====================
     function validProgress() {
-      return only(['prog', 'cast', 'sa', 'pda', 'km', 'wp', 'ctb', 'btmd', 'exc', 'shot', 'hco', 'k90', 'k95', 'k98', 'cpdd', 'btn', 'tests', 'updatedAt']);
+      return writing().hasOnly(['prog', 'cast', 'sa', 'pda', 'km', 'wp', 'ctb', 'btmd', 'exc', 'shot', 'hco', 'k90', 'k95', 'k98', 'cpdd', 'btn', 'tests', 'updatedAt']);
     }
-    function validBridge()    { return only(['config', 'updatedAt']) && D().config is map; }
+    function validBridge()    { return writing().hasOnly(['config', 'updatedAt']) && D().config is map; }
     function progWrite(p, b)  { let c = me(); return editC(c, b) && seeC(c, p) && validProgress(); }
     function progWriteP(p, b) { let c = me(); return editC(c, p + ':' + b) && seeC(c, p) && validProgress(); }
     match /project/{doc} {

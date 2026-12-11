@@ -27,6 +27,6 @@ export const BETA_SHARES_PROD: boolean = IS_BETA && !STAGING;
 export const FIREBASE: FbConfig | null = MODE === 'staging' ? (STAGING || PROD) : MODE === 'production' ? PROD : null;
 export const APP_CHECK_SITE_KEY: string = APP_CHECK_KEY[MODE] || '';
 /** Email quản trị gốc – chỉ để giao diện biết có nên thử tạo hồ sơ quản trị; quyền thật do firestore.rules quyết định theo UID */
-export const ROOT_ADMIN_EMAILS: string[] = ['lasxd1229xl3qnhn@gmail.com', 'xl3qnhn@gmail.com'];
+export const ROOT_ADMIN_EMAILS: string[] = ['lasxd1229xl3qnhn@gmail.com'];
 /** Tự đăng xuất khi lần đăng nhập gần nhất quá số ngày này (luật Firestore chặn cùng mốc) */
 export const SESSION_DAYS = 30;
