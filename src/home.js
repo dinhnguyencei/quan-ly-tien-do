@@ -14,7 +14,7 @@ export function initHome(env) { E = env; }
 const esc = s => E.esc(s);
 const LS_ME = 'cau-me-staff';
 const myStaff = () => { try { return localStorage.getItem(LS_ME) || ''; } catch (e) { return ''; } };
-const LV = { late: ['bad', 'Quá hạn'], soon: ['warn', 'Sắp đến hạn'], due: ['warn', 'Đến hạn'], info: ['info', ''] };
+const LV = { late: ['bad', 'Quá hạn'], soon: ['warn', 'Sắp đến hạn'], due: ['warn', 'Đến hạn'], info: ['info', 'Cần bổ sung'] };
 const ICON = {
   pile: '<path d="M12 2v20M8 6h8M8 18h8"/>', flask: '<path d="M9 3h6M10 3v6L4 20h16L14 9V3"/>', gauge: '<circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/>',
   badge: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -37,14 +37,14 @@ function collect() {
       for (const w of PT.equipWarnings?.() || []) out.push({ src: 'gauge', level: w.level, due: w.due || '', text: w.text, where: 'Thiết bị', go: { k: 'equip', id: w.id } });
       // chưa nhập ngày hiệu chuẩn (Tổng quan PTN tính vào "quá hạn") → cần bổ sung hồ sơ
       for (const e of PT.equipData?.().list || []) if (e.tinhTrang !== 'Thanh lý' && PT.calStatus?.(e) === 'unknown')
-        out.push({ src: 'gauge', level: 'soon', due: '', text: `${e.id} ${e.ten}: chưa nhập ngày hiệu chuẩn`, where: 'Thiết bị · cần bổ sung hồ sơ', go: { k: 'equip', id: e.id } });
+        out.push({ src: 'gauge', level: 'info', due: '', text: `${e.id} ${e.ten}: chưa nhập ngày hiệu chuẩn`, where: 'Thiết bị · cần bổ sung hồ sơ', go: { k: 'equip', id: e.id } });
     }
     if (can('staff.r')) { PT.staffEnsure?.(); for (const w of PT.staffWarnings?.() || []) out.push({ src: 'badge', level: w.level === 'late' ? 'late' : 'soon', due: w.due || '', text: w.text, where: 'Chứng chỉ nhân sự', go: { k: 'staff', id: w.maNV } }); }
     const me = myStaff();
     if (me && can('tasks.r')) for (const x of PT.collectTasks?.() || []) if (x.state === 'open' && x.rec?.assignee === me)
       out.push({ src: 'user', level: x.level === 'red' ? 'late' : 'soon', due: x.due || '', text: x.title, where: 'Được giao cho tôi · ' + (x.projN || ''), mine: true, go: { k: 'tab', id: 'tasks' } });
   }
-  const R = { late: 0, due: 1, soon: 2 };
+  const R = { late: 0, due: 1, soon: 2, info: 3 };
   return out.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || R[a.level] - R[b.level] || (a.due || '9').localeCompare(b.due || '9'));
 }
 
@@ -52,7 +52,7 @@ function collect() {
 export function renderHome() {
   const host = E.$('#tab-home'); if (!host) return;
   const ME = E.ME(), PT = E.PT(), L = collect(), now = new Date();
-  const late = L.filter(x => x.level === 'late').length, soon = L.length - late;
+  const late = L.filter(x => x.level === 'late').length, soon = L.filter(x => x.level === 'soon' || x.level === 'due').length;
   if (!H.proj && !H.busy) { H.busy = true; E.projSummaries().then(x => { H.proj = x; }).catch(() => { H.proj = []; }).finally(() => { H.busy = false; if (E.tab() === 'home') renderHome(); }); }
   const day = now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
   const roles = E.roleChips();

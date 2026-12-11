@@ -899,6 +899,7 @@ body.gs-open > .gsearch .g-res { display: block; position: static; width: 100%; 
 .hm-row .hm-lv { font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .hm-bad { border-left-color: #7c3aed; } .hm-bad .hm-lv { color: #6d28d9; } .hm-bad .hm-ic { background: #ede9fe; color: #6d28d9; }
 .hm-warn { border-left-color: #f97316; } .hm-warn .hm-lv { color: #c2410c; } .hm-warn .hm-ic { background: #ffedd5; color: #c2410c; }
+.hm-info { border-left-color: #94a3b8; } .hm-info .hm-lv { color: #475569; }
 .hm-empty { display: flex; gap: 12px; align-items: center; padding: 18px 8px; color: #15803d; } .hm-empty p { margin: 0; color: var(--text, #1e293b); }
 .hm-proj { display: grid; grid-template-columns: minmax(0, 1fr) 90px 52px; gap: 8px; align-items: center; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line, #eef0f3); padding: 8px 2px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
 .hm-proj.cur .hm-pn { color: #2E3192; } .hm-proj:hover { background: var(--hover, #f5f7fb); }
