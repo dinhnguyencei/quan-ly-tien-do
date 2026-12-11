@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-6.2.0';
+const CACHE = 'qltd-6.5.1';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-BYfKpAnd.css", "assets/firebase-DMh_t-Ct.js", "assets/three-BsUiBkQ7.js", "assets/index-CDUBjFhu.js", "assets/ptn-KfOiWSrb.js", "assets/ctpay-CWPLRq2Q.js", "assets/tab-report-BRrHMvs2.js", "assets/tab-settings-BjL4l4Te.js", "assets/tab-lin-qpoaZl8a.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-BvAyPE4E.js", "assets/model3d-DHix-i80.js", "assets/tunnel3d-OIGqfoPj.js", "assets/cloud-firebase-CWv05bA9.js"];
+const ASSETS = ["assets/logo-hl-Dl0-BW4P.png", "assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-Dk-RdK54.css", "assets/firebase-DMh_t-Ct.js", "assets/three-BsUiBkQ7.js", "assets/index-BBJ_8SWY.js", "assets/ptn-ERvefxKJ.js", "assets/ctpay-D627lGRd.js", "assets/wizard-nV0Iix9U.js", "assets/tab-report-DOEuoBwx.js", "assets/tab-settings-B9T-Ydso.js", "assets/tab-lin-EJeobSuW.js", "assets/qrcode-CYJuKUXm.js", "assets/road3d-CZIR7TzP.js", "assets/model3d-DgsEXCjg.js", "assets/tunnel3d-D3OyqgcF.js", "assets/cloud-firebase-C3V9rpG_.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
