@@ -35,6 +35,15 @@ import { ROUTE_CH0, ROUTE_CH1, ctrLoad, ctrDefaultCat, ctrCheck, qnplkExtras, br
 import { compressImage, removeState } from './io.js';
 import { setHTML, insertHTML } from './ui/html';
 
+// 6.5.1: bản mới đã thay tệp mã trên máy chủ → phần tải sau (Cài đặt, Báo cáo, 3D…) của bản cũ đang mở không tải được.
+//        Vite báo 'vite:preloadError' → tải lại trang 1 lần để nhận bản mới (chặn lặp: tối đa 1 lần / 2 phút).
+window.addEventListener('vite:preloadError', ev => {
+  let last = 0; try { last = +sessionStorage.getItem('qltd-reload') || 0; } catch (e) { }
+  if (Date.now() - last < 120000) return;
+  try { sessionStorage.setItem('qltd-reload', String(Date.now())); } catch (e) { }
+  location.reload();
+});
+
 // ----------------------------------------------------------------- tiện ích
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

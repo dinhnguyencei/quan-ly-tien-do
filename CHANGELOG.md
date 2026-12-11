@@ -1,5 +1,10 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.5.1 – sửa lỗi triển khai (beta 11/12/2026)
+
+- Lỗi: tab đang mở bản cũ không tải được phần tải sau (Cài đặt, Báo cáo, 3D…) vì bản mới đã xóa tệp mã cũ trên máy chủ → trang trống, báo "Không tải được phần này".
+- Sửa: (1) triển khai giữ tệp mã của 2 bản gần nhất (`scripts/deploy.py`), (2) ứng dụng bắt sự kiện `vite:preloadError` → tự tải lại trang 1 lần để nhận bản mới (tối đa 1 lần / 2 phút).
+
 ## 6.5.0 – Hạng mục B (phần 5): tóm tắt công ty 1 lượt đọc (beta 11/12/2026)
 
 - `dashboards/company`: mỗi dự án một mục (tên, loại, % hoàn thành, số hạng mục, số cảnh báo quá hạn, người cập nhật, giờ máy chủ).
