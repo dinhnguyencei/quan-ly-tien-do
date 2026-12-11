@@ -1,6 +1,8 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.9.0 – Hạng mục C (hoàn tất): bảng chung cho Thiết bị, Nhân sự; trợ giúp theo vai trò; tour lần đầu; thuật ngữ (beta 11/12/2026)
+## 6.9.0 – Hạng mục C (hoàn tất): bảng chung cho Thiết bị, Nhân sự; trợ giúp theo vai trò; tour lần đầu; thuật ngữ (beta + bản chính 11/12/2026)
+
+> **11/12/2026 21:16**: 6.9.0 (gồm 6.6 → 6.9) lên trang chính; 6.5.1 giữ ở nhánh `backup-6.5.1`. Đã mở mọi trang trên dữ liệu thật – không lỗi. Không đổi luật Firestore.
 
 - **Thiết bị**, **Nhân sự** dùng bảng chung: giữ nguyên bộ lọc, ô tìm, chế độ Thẻ / Bảng phân công, ô tích chọn – thêm sắp xếp theo cột, chọn cột (Model, Số serial, Hãng ẩn mặc định), phân trang 100 dòng, xuất Excel phần đang lọc. Thiết bị: ô "chọn tất cả" chọn **mọi dòng đang lọc** (mọi trang) để điều chuyển / in QR hàng loạt.
 - Bảng chung thêm: tiêu đề cột tùy biến, cột không sắp xếp / không xuất Excel, ẩn dòng lọc khi trang đã có bộ lọc riêng.
