@@ -2886,10 +2886,10 @@ const KIND_LABEL = { wp: 'Lớp phòng nước', ctb: 'CTB', btmd: 'BT mặt đ�
 const ROLE_LABEL = { admin: 'Quản trị', editor: 'Nhập liệu', viewer: 'Chỉ xem', pending: 'Chờ duyệt' };
 let CLOUD = null, ME = null, ONLINE = false, READY = false, BASE = null, BOOTED = false;
 let INVITES = [], USERS = [], LOGS = [], logFilter = '', unsubs = [], deferRender = false, logSub = null;
-// 6.1 – chỉ nghe users / invites khi cần, hủy khi rời trang (giảm ~18+ lượt đọc mỗi phiên của Quản trị)
+// 6.1 – chỉ nghe users / invites khi Quản trị mở trang Người dùng / Cài đặt lần đầu trong phiên (giảm ~18+ lượt đọc mỗi phiên của Quản trị)
 let userSub = null;
 function watchUsers(on) {
-  if (!on) { if (userSub) { userSub.forEach(f => f()); userSub = null; } return; }
+  if (!on) return;   // đã mở thì giữ trong cả phiên (mở lại trang không đọc lại)
   if (userSub || !ONLINE || ME?.role !== 'admin') return;
   const re = () => { if (!BOOTED) return; if (tab === 'settings') renderSettings(); if (tab === 'users') renderUsers(); };
   userSub = [CLOUD.watchCol('invites', l => { INVITES = l; re(); }, () => { }), CLOUD.watchCol('users', l => { USERS = l; re(); }, () => { })];

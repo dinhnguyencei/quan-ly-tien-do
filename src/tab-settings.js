@@ -275,9 +275,9 @@ function quotaCardHTML() {
   const n = v => Math.round(v).toLocaleString('vi-VN');
   return `<div class="card"><h3>Hạn mức sử dụng Firestore</h3>
     <p class="small">Phiên này (${n(mins)} phút): <b>${n(U.reads)}</b> lượt đọc · <b>${n(U.writes)}</b> lượt ghi. Hạn mức gói miễn phí cho <b>cả hệ thống</b>: 50.000 đọc / 20.000 ghi mỗi ngày.
-    Mục tiêu 6.1: ≤ 160 lượt đọc / người / ngày.</p>
+    Mục tiêu: ≤ 160 lượt đọc / người / ngày.</p>
     ${rows.length ? `<table class="grid compact"><thead><tr><th>Tập dữ liệu</th><th class="num">Đọc</th><th class="num">Ghi</th><th class="num">Bộ đệm trên máy</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td>${E.esc(k)}</td><td class="num">${n(v.r)}</td><td class="num">${n(v.w)}</td><td class="num">${st[k] ? n(st[k].cached || 0) + (st[k].full ? ' · tải đủ ' + n(st[k].full) : '') : ''}</td></tr>`).join('')}</tbody></table>` : ''}
-    <p class="tiny muted">Số thật của cả hệ thống: Firebase Console → Firestore → tab <b>Sử dụng (Usage)</b>. Bộ đệm PTN tự tải lại đầy đủ mỗi 7 ngày; đăng xuất sẽ xóa bộ đệm.</p>
+    <p class="tiny muted">Số thật của cả hệ thống: Firebase Console → Firestore → tab <b>Sử dụng (Usage)</b>. Bộ đệm trên máy tự tải lại đầy đủ: dữ liệu PTN mỗi 7 ngày, công trình mỗi 12 giờ; đăng xuất sẽ xóa bộ đệm.</p>
     <div class="btns"><button class="btn ghost sm" data-act="quotaRefresh">Cập nhật số liệu</button><button class="btn ghost sm" data-act="syncReset">Tải lại toàn bộ dữ liệu PTN trên máy này</button></div></div>`;
 }
 

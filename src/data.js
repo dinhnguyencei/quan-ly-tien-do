@@ -7,7 +7,7 @@
 //  Kích thước hình học (chiều dài nhịp, chiều cao, bề rộng…) là MINH HỌA – cần cập nhật,
 //  trừ khi có ghi nguồn. src: bang | banve | minhhoa | nguoidung
 // ============================================================================
-export const APP_VERSION = '6.1.0';
+export const APP_VERSION = '6.2.0';
 
 export const CATS = [
   { key: 'pile',    name: 'Cọc khoan nhồi' },

@@ -1,5 +1,25 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.2.0 – Hạng mục B (phần 2): giảm lượt đọc trang tiến độ (beta 11/12/2026)
+
+### Đã làm
+- Cấu hình + tiến độ công trình (bridges, progress; dự án gốc và projects/{p}/…) đồng bộ theo phần thay đổi: mọi lần ghi tự gắn `updatedAt` = giờ máy chủ; bộ đệm trên máy, tải lại đầy đủ mỗi 12 giờ.
+- Danh sách người dùng / lời mời chỉ tải khi Quản trị mở trang Người dùng hoặc Cài đặt lần đầu trong phiên.
+- Luật chuẩn bị (CHƯA triển khai – chờ duyệt): ghi tiến độ / cấu hình công trình bắt buộc `updatedAt == giờ máy chủ` → máy còn chạy bản cũ bị từ chối ghi và phải tải lại trang.
+
+### Đo trên dữ liệu thật (beta, dự án Quy Nhơn – Pleiku, 12 công trình)
+| | Lượt đọc cấu hình + tiến độ / phiên |
+| --- | --- |
+| 6.1 (mỗi phiên) | 24–26 |
+| 6.2 lần đầu / mỗi 12 giờ | 26 |
+| 6.2 các phiên khác | 2 |
+
+### Quyết định
+- **Không tách tiến độ thành nhiều tài liệu theo nhóm cấu kiện**: đo thực tế tiến độ lớn nhất 5 KB / công trình, cấu hình 12 KB; ước tính cầu đầy đủ ~60 KB – xa giới hạn 1 MB. Tách nhóm chỉ thêm rủi ro chuyển đổi mà không giảm lượt đọc.
+
+### Kiểm thử
+- Vitest 6/6; Emulator 98/98 (thêm: ghi không kèm giờ máy chủ / giờ tự đặt bị từ chối, đồng bộ progress theo updatedAt); Playwright mọi tab không lỗi.
+
 ## 6.1.0 – Hạng mục B (phần 1): giảm lượt đọc trang Phòng thí nghiệm (beta 11/12/2026)
 
 ### Đã làm
