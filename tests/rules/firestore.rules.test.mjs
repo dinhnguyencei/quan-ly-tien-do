@@ -371,7 +371,7 @@ describe('6.16 – ops (hạn mức, lỗi)', () => {
   it('Tấn công: đặt số lần tùy ý', () => assertFails(ER(U('ed1'), 'k2', { n: 999 })));
   it('Tấn công: nội dung lỗi quá dài', () => assertFails(ER(U('ed1'), 'k3', { msg: 'x'.repeat(400) })));
   it('Tấn công: người chưa duyệt ghi', () => assertFails(U1(as('n9', 'la@x.vn'))));
-  it('Tấn công: mã lỗi lạ', () => assertFails(ER(U('ed1'), '../x')));
+  it('Tấn công: mã lỗi lạ', () => assertFails(ER(U('ed1'), 'KHAC_LA')));
   it('Tấn công: người thường đọc lỗi', () => assertFails(getDoc(doc(U('ed1'), 'ops', 'errors-2026-12-12', 'e', 'k1'))));
   it('chỉ Quản trị đọc', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'ops', 'usage-2026-12-12'), { r: 5, w: 1 })); await assertSucceeds(getDoc(doc(U('admin1'), 'ops', 'usage-2026-12-12'))); await assertFails(getDoc(doc(U('ed1'), 'ops', 'usage-2026-12-12'))); });
 });
