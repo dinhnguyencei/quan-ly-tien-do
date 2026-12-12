@@ -1,4 +1,4 @@
-import{h as b,j as X,t as K,B as y,k as I,l as z,C as L,m as O,n as Y,o as Z,D as J,q as tt,r as H,s as M,u as et,v as S,w as nt,x as at,y as ot,z as st}from"./index-CzE-QU6w.js";let t=null;function ut(n){t=n}function Q(){const n=(t.S.project.signers||"").split(";").map(s=>s.trim()).filter(Boolean);return n.length?n:[`NGƯỜI LẬP
+import{h as b,j as X,t as K,B as y,k as I,l as z,C as L,m as O,n as Y,o as Z,D as J,q as tt,r as H,s as M,u as et,v as S,w as nt,x as at,y as ot,z as st}from"./index-CpPXIsLz.js";let t=null;function ut(n){t=n}function Q(){const n=(t.S.project.signers||"").split(";").map(s=>s.trim()).filter(Boolean);return n.length?n:[`NGƯỜI LẬP
 
 
 
