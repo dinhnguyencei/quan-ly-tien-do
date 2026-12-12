@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.13.0 – Hạng mục E (đợt 2): nhật ký lọc, xem trước / sau, giữ 12 tháng (beta 12/12/2026)
+## 6.13.0 – Hạng mục E (đợt 2): nhật ký lọc, xem trước / sau, giữ 12 tháng (beta và trang chính 12/12/2026)
 
 - **Quản trị → Nhật ký thay đổi** (mô-đun riêng, chỉ tải khi mở):
   - **Nguồn**: Tiến độ dự án (chọn dự án bất kỳ mình xem được) hoặc **Phòng thí nghiệm & quản trị** (nhật ký PTN – chỉ Quản trị).
