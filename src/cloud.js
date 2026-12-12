@@ -160,7 +160,7 @@ class MockBackend {
     this._save(db, col + '/x');
   }
 }
-function strip(o) { if (o === DELETE) return undefined; if (Array.isArray(o) || o === null || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) if (v !== DELETE) r[k] = strip(v); return r; }
+function strip(o) { if (o === DELETE) return undefined; if (o instanceof Date) return o.toISOString(); if (Array.isArray(o) || o === null || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) if (v !== DELETE) r[k] = strip(v); return r; }
 function deepMerge(a, b) {
   const r = { ...a };
   for (const [k, v] of Object.entries(b)) {

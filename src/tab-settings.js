@@ -364,8 +364,9 @@ function quotaCardHTML() {
 
 // ================================================================ 6.0 – KHÔI PHỤC TỪ BẢN SAO LƯU TỰ ĐỘNG (Google Drive)
 // Tệp do scripts/backup.mjs tạo: { kind: 'firestore-full', docs: { 'đường/dẫn': dữ liệu } } – mã hóa AES-GCM.
-// Chỉ Quản trị; chọn tập cần khôi phục; gõ KHÔI PHỤC để xác nhận. Nhật ký (logs, auditLogs) không ghi đè.
-const NO_RESTORE = /^(logs|auditLogs)$|\/logs$/;
+// Chỉ Quản trị; chọn tập cần khôi phục; gõ KHÔI PHỤC để xác nhận. Nhật ký (logs, auditLogs) và số liệu hệ thống (ops) không ghi đè.
+// 6.17 – khôi phục lần lượt TỪNG TẬP: tập nào bị máy chủ từ chối thì báo riêng, các tập khác vẫn chạy tiếp.
+const NO_RESTORE = /^(logs|auditLogs|ops)$|\/logs$|^ops\//;
 async function restoreServer() {
   if (!E.ONLINE || !E.isSys()) return;
   const f = await new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json'; i.onchange = () => r(i.files[0]); i.click(); });
@@ -396,14 +397,19 @@ async function restoreServer() {
     const pick = [...dlg.querySelectorAll('[data-rg]:checked')].map(x => x.dataset.rg);
     if (!pick.length) { E.toast('Chọn ít nhất một tập.'); return; }
     if (E.$('#rsOk').value.trim().toUpperCase() !== 'KHÔI PHỤC') { E.toast('Gõ đúng chữ KHÔI PHỤC để xác nhận.'); return; }
-    const list = pick.flatMap(g => groups[g]).map(p => [p, revive(data.docs[p])]);
-    if (list.length > 15000 && !confirm(`${list.length} tài liệu – gần hạn mức ghi trong ngày. Vẫn tiếp tục?`)) return;
-    E.$('#rsGo').disabled = true; E.toast(`Đang khôi phục ${list.length} tài liệu…`, 8000);
-    try {
-      await E.CLOUD.setMany(list);
-      try { await E.CLOUD.addLogs([{ uid: E.ME.uid, email: E.ME.email || '', name: E.ME.name || '', col: '*', docId: 'restore', before: '', after: `Khôi phục ${list.length} tài liệu (${pick.join(', ')}) từ bản ${data.exportedAt}`.slice(0, 4000) }], 'auditLogs'); } catch (e) { }
-      E.toast(`Đã khôi phục ${list.length} tài liệu. Tải lại trang để xem.`, 6000); dlg.close();
-    } catch (e) { E.$('#rsGo').disabled = false; E.toast('Lỗi khôi phục: ' + e.message, 6000); }
+    const total = pick.reduce((n, g) => n + groups[g].length, 0);
+    if (total > 15000 && !confirm(`${total} tài liệu – gần hạn mức ghi trong ngày. Vẫn tiếp tục?`)) return;
+    E.$('#rsGo').disabled = true; E.toast(`Đang khôi phục ${total} tài liệu…`, 8000);
+    const ok = [], bad = [];
+    for (const g of pick) {
+      try { await E.CLOUD.setMany(groups[g].map(p => [p, revive(data.docs[p])])); ok.push(`${g} (${groups[g].length})`); }
+      catch (e) { bad.push(`${g}: ${/permission|insufficient|quyền/i.test(e.message || e.code || '') ? 'máy chủ không cho ghi' : (e.message || e)}`); }
+    }
+    const nOk = pick.filter(g => ok.some(x => x.startsWith(g + ' ('))).reduce((n, g) => n + groups[g].length, 0);
+    try { await E.CLOUD.addLogs([{ uid: E.ME.uid, email: E.ME.email || '', name: E.ME.name || '', col: '*', docId: 'restore', before: '', after: `Khôi phục ${nOk}/${total} tài liệu từ bản ${data.exportedAt}. Xong: ${ok.join(', ') || '–'}${bad.length ? '. Lỗi: ' + bad.join('; ') : ''}`.slice(0, 4000) }], 'auditLogs'); } catch (e) { }
+    if (!bad.length) { E.toast(`Đã khôi phục ${nOk} tài liệu. Tải lại trang để xem.`, 6000); dlg.close(); return; }
+    insertHTML(dlg.querySelector('.imp-prev'), 'beforeend', `<div class="rs-res"><p class="small"><b>Đã khôi phục ${nOk}/${total} tài liệu.</b> ${ok.length ? 'Xong: ' + E.esc(ok.join(', ')) + '.' : ''}</p><p class="small" style="color:var(--bad,#b42318)">Chưa khôi phục được: ${bad.map(E.esc).join('; ')}.</p><p class="tiny muted">Tập trên 400 tài liệu có thể đã ghi được một phần trước khi lỗi. Có thể bỏ chọn tập lỗi rồi chạy lại các tập còn lại, hoặc báo người phát triển.</p></div>`);
+    E.toast(`Khôi phục xong ${nOk}/${total} tài liệu, ${bad.length} tập lỗi.`, 6000);
   };
   dlg.showModal();
 }
