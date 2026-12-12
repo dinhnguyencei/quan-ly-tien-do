@@ -23,6 +23,7 @@ Làm theo thứ tự. Mỗi bước ghi rõ nơi bấm. Không gửi khóa bí m
 3. **KHÔNG** bấm Enforce. Sau 1 tuần xem **App Check → APIs → Cloud Firestore**: nếu > 95% yêu cầu "Verified" và lượt đánh giá reCAPTCHA < 5.000/tháng thì mới bấm **Enforce**.
 
 ## 5. Giới hạn khóa API theo tên miền
+> **Đã làm 12/12/2026**: Browser key có giới hạn Websites (4 địa chỉ dưới) + 25 API. Đã kiểm tra trang chính đăng nhập, tải dữ liệu bình thường. Google từng ghi nhận khóa bị gọi tới dịch vụ geocoding (ứng dụng không dùng) – nay bị chặn.
 1. console.cloud.google.com → chọn dự án `tien-do-9-cau` → **APIs & Services → Credentials**.
 2. Mở khóa **Browser key (auto created by Firebase)** → **Application restrictions → Websites** → thêm:
    `https://quan-ly-tien-do.pages.dev/*`, `https://*.quan-ly-tien-do.pages.dev/*`, `https://tien-do-9-cau.firebaseapp.com/*`, `http://localhost:5173/*`.
@@ -39,6 +40,7 @@ Làm theo thứ tự. Mỗi bước ghi rõ nơi bấm. Không gửi khóa bí m
 7. Khôi phục: tải tệp từ Drive → ứng dụng → **Cài đặt → Dữ liệu → Khôi phục từ bản sao lưu tự động**.
 
 ## 7. Cloudflare triển khai từ CI
+> **Không cần (12/12/2026)**: Cloudflare Pages đang tự lấy nhánh `main` của kho `quan-ly-tien-do` mỗi lần đẩy mã (beta nằm ở thư mục `/beta`). Chỉ cần làm mục này nếu sau này chuyển sang triển khai bằng `wrangler` từ CI.
 1. dash.cloudflare.com → **My Profile → API Tokens → Create Token → Edit Cloudflare Workers** (hoặc Custom: *Account → Cloudflare Pages → Edit*).
 2. Lưu vào Secrets của kho: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (trang chủ tài khoản Cloudflare, cột phải).
 
