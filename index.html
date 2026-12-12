@@ -27,8 +27,8 @@
 .cover.out{opacity:0;pointer-events:none}
 @media (max-aspect-ratio:1/1){.cover img{height:auto;max-height:60%;object-fit:contain}.cover-bar{height:auto;padding:18px;flex-direction:column}}
 </style>
-  <script type="module" crossorigin src="./assets/index-Ce0BPUgy.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DaBLd5mL.css">
+  <script type="module" crossorigin src="./assets/index-DcH5Hu_5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Bryae19Z.css">
 </head>
 <body>
 <div id="cover" class="cover" role="img" aria-label="Công ty CP TVXD Hoàng Long – Phòng thí nghiệm LAS-XD 58.042"><img src="./assets/cover-hl-YeOeMRiN.webp" alt="Hoàng Long – Phòng thí nghiệm vật liệu và kiểm định xây dựng LAS-XD 58.042"><div class="cover-bar"><b>QUẢN LÝ TIẾN ĐỘ</b><span>Phòng thí nghiệm LAS-XD 58.042 · Công ty CP TVXD Hoàng Long</span><i class="cover-load"><i></i></i><button type="button" id="coverGo">Vào ứng dụng</button></div></div>
@@ -61,6 +61,7 @@
   <button data-tab="overview">Tổng quan cầu</button>
   <button data-tab="table">Nhập tiến độ</button>
   <button data-tab="tinput" hidden>Nhập tiến độ hầm</button>
+  <button data-tab="quick" id="tabQuick">Nhập nhanh (quét QR)</button>
   <button data-tab="model">Mô hình 3D</button>
   <button data-tab="t3d" hidden>Mô hình 3D hầm</button>
   <button data-tab="route" hidden>Mô hình 3D toàn tuyến</button>
@@ -83,8 +84,10 @@
   <button data-tab="settings" id="tabSettings">Cài đặt</button>
 </nav>
 <main>
+  <div class="past-bar upd-bar" id="updBar" hidden role="status"></div>
   <div class="past-bar" id="pastBar" hidden role="status"></div>
   <section class="tab" id="tab-home"></section>
+  <section class="tab" id="tab-quick"></section>
   <section class="tab" id="tab-summary"></section>
   <section class="tab" id="tab-tover"></section>
   <section class="tab" id="tab-t3d"><div class="split"><div class="viewer-host" id="host-t3d"><div class="t3d-bar" id="t3dBar"></div></div><aside class="side" id="t3dSide"></aside></div></section>

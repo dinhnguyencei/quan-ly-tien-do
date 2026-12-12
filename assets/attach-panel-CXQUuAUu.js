@@ -1,0 +1,3 @@
+const n=t=>String(t??"").replace(/[&<>"']/g,a=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[a]),i=(t,a,e)=>`${t}|${a}|${e}`;function s(t,a=!0,e="Ảnh / tệp đính kèm"){return queueMicrotask(()=>dispatchEvent(new Event("att-refresh"))),`<div class="att" data-att="${n(i(t.pid,t.kind,t.ref))}" data-ctx="${n(JSON.stringify(t))}">
+    <div class="att-h"><b>📎 ${n(e)}</b>${a?'<label class="btn sm att-add">📷 Chụp / chọn ảnh, PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-att-in></label>':""}</div>
+    <div class="att-l"><span class="small muted">Đang tải…</span></div></div>`}export{s as a,i as b};
