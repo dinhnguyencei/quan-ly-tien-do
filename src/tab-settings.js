@@ -293,7 +293,25 @@ function bindAttachCard() {
     catch (e) { say('Không kết nối được: ' + e.message + ' (kiểm tra Deploy → Who has access: Anyone, và chính sách bảo mật trang).', false); }
   };
 }
+// 6.16 – số liệu cả hệ thống hôm nay / hôm qua (ops/usage-*) + lỗi trình duyệt hôm nay (ops/errors-*): 3 lượt đọc khi mở thẻ
+const LIM = { r: 50000, w: 20000 };
+async function opsFill() {
+  const box = E.$('#opsBox'); if (!box) return;
+  const t = E.todayISO(), y = new Date(Date.parse(t) - 864e5).toISOString().slice(0, 10), n = v => Math.round(v || 0).toLocaleString('vi-VN');
+  try {
+    const [u, uy, er] = await Promise.all([E.CLOUD.get('ops/usage-' + t), E.CLOUD.get('ops/usage-' + y), E.CLOUD.get('ops/errors-' + t)]);
+    const pct = (v, k) => (v || 0) / LIM[k] * 100, warn = u && (pct(u.r, 'r') > 70 || pct(u.w, 'w') > 70);
+    const bar = (v, k) => `<span class="ops-bar"><i style="width:${Math.min(100, pct(v, k)).toFixed(1)}%" class="${pct(v, k) > 70 ? 'hi' : ''}"></i></span> <b>${n(v)}</b> / ${n(LIM[k])} (${pct(v, k).toFixed(1)}%)`;
+    const E_ = Object.values(er?.e || {}).sort((a, b) => (b.n || 0) - (a.n || 0));
+    setHTML(box, `<h4>Cả hệ thống (do các máy tự cộng dồn – sát với số thật, có thể thiếu phần chưa gửi)</h4>
+      <table class="grid compact"><thead><tr><th></th><th>Đọc</th><th>Ghi</th></tr></thead><tbody>
+      <tr><td>Hôm nay</td><td>${bar(u?.r, 'r')}</td><td>${bar(u?.w, 'w')}</td></tr><tr><td>Hôm qua</td><td>${bar(uy?.r, 'r')}</td><td>${bar(uy?.w, 'w')}</td></tr></tbody></table>
+      ${warn ? '<p class="ops-warn">⚠ Đã dùng quá 70% hạn mức ngày – xem tab Sử dụng trong Firebase Console và phương án ở docs/van-hanh.md (mục "Sắp vượt hạn mức").</p>' : ''}
+      <h4>Lỗi trình duyệt hôm nay (${E_.length})</h4>${E_.length ? `<table class="grid compact"><thead><tr><th>Lỗi</th><th>Trang</th><th>Phiên bản</th><th class="num">Số lần</th></tr></thead><tbody>${E_.slice(0, 10).map(x => `<tr><td class="small">${E.esc(x.msg)}<br><span class="muted">${E.esc(x.src || '')}</span></td><td>${E.esc(x.page || '')}</td><td>${E.esc(x.ver || '')}</td><td class="num">${x.n || 0}</td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Không có lỗi nào được ghi nhận.</p>'}`);
+  } catch (e) { setHTML(box, `<p class="small muted">Chưa đọc được số liệu cả hệ thống (${E.esc(/permission/i.test(e.message) ? 'luật máy chủ chưa có mục vận hành – cần xuất bản luật 6.16' : e.message)}).</p>`); }
+}
 function quotaCardHTML() {
+  setTimeout(opsFill, 0);
   if (!E.ONLINE || !E.isSys() || !E.CLOUD?.usage) return '';
   const U = E.CLOUD.usage, mins = Math.max(1, (Date.now() - U.since) / 60000);
   const rows = Object.entries(U.byCol).sort((a, b) => b[1].r - a[1].r).slice(0, 12);
@@ -304,6 +322,7 @@ function quotaCardHTML() {
     Mục tiêu: ≤ 160 lượt đọc / người / ngày.</p>
     ${rows.length ? `<table class="grid compact"><thead><tr><th>Tập dữ liệu</th><th class="num">Đọc</th><th class="num">Ghi</th><th class="num">Bộ đệm trên máy</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td>${E.esc(k)}</td><td class="num">${n(v.r)}</td><td class="num">${n(v.w)}</td><td class="num">${st[k] ? n(st[k].cached || 0) + (st[k].full ? ' · tải đủ ' + n(st[k].full) : '') : ''}</td></tr>`).join('')}</tbody></table>` : ''}
     <p class="tiny muted">Số thật của cả hệ thống: Firebase Console → Firestore → tab <b>Sử dụng (Usage)</b>. Bộ đệm trên máy tự tải lại đầy đủ: dữ liệu PTN mỗi 7 ngày, công trình mỗi 12 giờ; đăng xuất sẽ xóa bộ đệm.</p>
+    <div id="opsBox" class="ops-box"><p class="small muted">Đang đọc số liệu cả hệ thống…</p></div>
     <div class="btns"><button class="btn ghost sm" data-act="quotaRefresh">Cập nhật số liệu</button><button class="btn ghost sm" data-act="syncReset">Tải lại toàn bộ dữ liệu PTN trên máy này</button></div></div>`;
 }
 

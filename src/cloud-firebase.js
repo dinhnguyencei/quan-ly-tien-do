@@ -6,7 +6,7 @@ import {
 } from 'firebase/auth';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache,
-  doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, deleteField, serverTimestamp, writeBatch, query, orderBy, limit, getDocs, where, Timestamp,
+  doc, collection, onSnapshot, setDoc, getDoc, deleteDoc, deleteField, serverTimestamp, writeBatch, query, orderBy, limit, getDocs, where, Timestamp, increment,
 } from 'firebase/firestore';
 import { DELETE, trackW } from './cloud.js';
 import { APP_CHECK_SITE_KEY } from './config';
@@ -71,6 +71,15 @@ export class FirebaseBackend {
   // đọc 1 lần cả collection (sao lưu, module PTN)
   async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   get usage() { return USAGE; }
+  // 6.16 – vận hành: cộng dồn lượt đọc / ghi của máy này vào ops/usage-{ngày} (≤ 1 lần / 2 giờ + khi ẩn trang) → Cài đặt thấy số cả hệ thống
+  async flushUsage(day) {
+    const r = USAGE.reads - USAGE.sentR, w = USAGE.writes - USAGE.sentW; if (r < 1 && w < 1) return;
+    USAGE.sentR = USAGE.reads; USAGE.sentW = USAGE.writes;
+    try { await setDoc(this.ref('ops/usage-' + day), { r: increment(r), w: increment(w + 1), at: serverTimestamp() }, { merge: true }); }
+    catch (e) { USAGE.sentR -= r; USAGE.sentW -= w; }
+  }
+  // 6.16 – lỗi trình duyệt gộp theo ngày: ops/errors-{ngày}.e.{mã lỗi} = { msg, src, page, ver, n (cộng dồn), at }
+  logError(day, key, o) { return setDoc(this.ref('ops/errors-' + day), { e: { [key]: { ...o, n: increment(1), at: serverTimestamp() } } }, { merge: true }).catch(() => { }); }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   set(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }
@@ -91,7 +100,7 @@ export class FirebaseBackend {
 }
 
 // 6.1 – bộ đếm lượt đọc / ghi Firestore phía trình duyệt (ước tính, phiên hiện tại) – xem Cài đặt → Hạn mức sử dụng
-const USAGE = { since: Date.now(), reads: 0, writes: 0, byCol: {} };
+const USAGE = { since: Date.now(), reads: 0, writes: 0, byCol: {}, sentR: 0, sentW: 0 };
 const top = p => p.split('/').filter((_, i) => i % 2 === 0).slice(0, 2).join('/') || p;
 function R(path, n) { if (!n) return; USAGE.reads += n; const k = top(path); (USAGE.byCol[k] ||= { r: 0, w: 0 }).r += n; }
 function W(path, n) { if (!n) return; USAGE.writes += n; const k = top(path); (USAGE.byCol[k] ||= { r: 0, w: 0 }).w += n; }

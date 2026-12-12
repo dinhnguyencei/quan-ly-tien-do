@@ -235,7 +235,22 @@ function staleChunk(e) {
   toast('Ứng dụng vừa có bản mới – đang tải lại…', 3000); setTimeout(() => location.reload(), 600); return true;
 }
 addEventListener('vite:preloadError', e => { if (staleChunk(e.payload || { message: 'dynamically imported module' })) e.preventDefault(); });
-addEventListener('unhandledrejection', e => { if (staleChunk(e.reason)) e.preventDefault(); });
+addEventListener('unhandledrejection', e => { if (staleChunk(e.reason)) e.preventDefault(); else opsError(e.reason, 'promise'); });
+// 6.16 – vận hành: ghi lỗi trình duyệt gộp theo ngày (tối đa 5 lỗi khác nhau / phiên, mỗi lỗi 1 lần) + cộng dồn lượt đọc / ghi theo ngày
+const OPS_SEEN = new Set();
+function opsError(err, src) {
+  try {
+    if (!ONLINE || !ME || ME.role === 'pending' || !CLOUD?.logError || OPS_SEEN.size >= 5) return;
+    const msg = String(err?.message || err || '').slice(0, 300); if (!msg || /ResizeObserver|Script error|permission-denied|Failed to fetch|NetworkError|Load failed/i.test(msg)) return;
+    const s = (err?.stack || '').split('\n').find(l => /assets\//.test(l)) || src || '', key = 'k' + [...msg + s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+    if (OPS_SEEN.has(key)) return; OPS_SEEN.add(key);
+    CLOUD.logError(todayISO(), key, { msg, src: s.trim().replace(/https?:\/\/[^/]+/, '').slice(0, 200), page: String(tab || '').slice(0, 60), ver: APP_VERSION });
+  } catch (x) { }
+}
+addEventListener('error', e => { if (e.error || e.message) opsError(e.error || e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
+const opsFlush = () => { try { if (ONLINE && ME && ME.role !== 'pending') CLOUD?.flushUsage?.(todayISO()); } catch (e) { } };
+setInterval(opsFlush, 2 * 3600e3);
+document.addEventListener('visibilitychange', () => { if (document.hidden) opsFlush(); });
 function loadPtn() {
   return PTP ||= import('./ptn.js').then(m => {
     ({ initStaff, renderStaff, staffClick, staffInput, staffChange, staffBindDrag, staffReset, staffWarnings, staffData, openStaff, initEquip, renderEquip, equipClick, equipInput, equipChange, equipWarnings, equipData, equipDeepLink, openEquip, equipShowTransfers, initSamples, renderSamples, samplesClick, samplesChange, samplesInput, sampledCodes, sampleDeepLink, openSample, samplesData, initPayments, renderPayments, paymentsClick, paymentsChange, paymentsInput, openPay, paymentsData, initPtnReport, initPtnHome, renderPtnHome, ptnHomeClick, initTasks, renderTasks, tasksClick, tasksChange, tasksInput, openRedCount } = m); eqLocName = m.locName; PT = m;

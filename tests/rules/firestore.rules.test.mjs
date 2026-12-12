@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, addDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp, collection, addDoc, increment } from 'firebase/firestore';
 
 const PROJECT = 'demo-tien-do-rules';
 let env;
@@ -356,4 +356,20 @@ describe('6.13 – xóa nhật ký cũ hơn 12 tháng', () => {
   it('Tấn công: xóa nhật ký PTN chưa đủ 12 tháng', () => assertFails(deleteDoc(doc(U('admin1'), 'auditLogs', 'new'))));
   it('Tấn công: người nhập liệu xóa nhật ký cũ', () => assertFails(deleteDoc(doc(U('ed1'), 'logs', 'old'))));
   it('Tấn công: sửa nhật ký cũ', () => assertFails(updateDoc(doc(U('admin1'), 'logs', 'old'), { code: 'y' })));
+});
+
+// ---------------------------------------------------------------- 6.16 vận hành: lượt đọc / ghi theo ngày, lỗi trình duyệt
+describe('6.16 – ops (hạn mức, lỗi)', () => {
+  const U1 = db => setDoc(doc(db, 'ops', 'usage-2026-12-12'), { r: increment(120), w: increment(5), at: serverTimestamp() }, { merge: true });
+  const ER = (db, k, o = {}) => setDoc(doc(db, 'ops', 'errors-2026-12-12'), { e: { [k]: { msg: 'x is undefined', src: '/assets/a.js:1', page: 'home', ver: '6.16.0', n: increment(1), at: serverTimestamp(), ...o } } }, { merge: true });
+  it('người đã duyệt cộng dồn lượt đọc / ghi', async () => { await assertSucceeds(U1(U('view1'))); await assertSucceeds(U1(U('ed1'))); });
+  it('Tấn công: giảm số đếm', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'ops', 'usage-2026-12-12'), { r: 500, w: 10 })); await assertFails(setDoc(doc(U('ed1'), 'ops', 'usage-2026-12-12'), { r: 1, w: 10, at: serverTimestamp() }, { merge: true })); });
+  it('Tấn công: cộng quá 20.000 một lần', () => assertFails(setDoc(doc(U('ed1'), 'ops', 'usage-2026-12-12'), { r: increment(50000), w: increment(1), at: serverTimestamp() }, { merge: true })));
+  it('Tấn công: trường lạ', () => assertFails(setDoc(doc(U('ed1'), 'ops', 'usage-2026-12-12'), { r: increment(1), w: increment(1), x: 1, at: serverTimestamp() }, { merge: true })));
+  it('Tấn công: tên tài liệu lạ', () => assertFails(setDoc(doc(U('ed1'), 'ops', 'khac'), { r: increment(1), w: increment(1), at: serverTimestamp() }, { merge: true })));
+  it('ghi lỗi trình duyệt (cộng 1)', async () => { await assertSucceeds(ER(U('ed1'), 'k1')); await assertSucceeds(ER(U('view1'), 'k1')); });
+  it('Tấn công: đặt số lần tùy ý', () => assertFails(ER(U('ed1'), 'k2', { n: 999 })));
+  it('Tấn công: nội dung lỗi quá dài', () => assertFails(ER(U('ed1'), 'k3', { msg: 'x'.repeat(400) })));
+  it('Tấn công: người chưa duyệt ghi', () => assertFails(U1(as('n9', 'la@x.vn'))));
+  it('chỉ Quản trị đọc', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'ops', 'usage-2026-12-12'), { r: 5, w: 1 })); await assertSucceeds(getDoc(doc(U('admin1'), 'ops', 'usage-2026-12-12'))); await assertFails(getDoc(doc(U('ed1'), 'ops', 'usage-2026-12-12'))); });
 });

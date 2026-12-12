@@ -204,6 +204,28 @@ service cloud.firestore {
         && (c.adm || (c.ok && c.role == 'editor' && c.br.size() > 0 && seeC(c, p)) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap']))
         && !archived(p);
     }
+    // 6.16 – vận hành: số lượt đọc / ghi cả hệ thống theo ngày + lỗi trình duyệt gộp theo ngày (chỉ Quản trị đọc)
+    //   usage-{yyyy-mm-dd}: { r, w, at } chỉ được tăng, mỗi lần ≤ 20.000 · errors-{yyyy-mm-dd}: { e: { <mã>: { msg, src, page, ver, n, at } } } ≤ 200 mã
+    function opsUsage() {
+      let o = resource == null ? { 'r': 0, 'w': 0 } : resource.data;
+      return writing().hasOnly(['r', 'w', 'at']) && D().keys().hasOnly(['r', 'w', 'at']) && D().at == request.time
+        && D().r is int && D().w is int && D().r >= o.get('r', 0) && D().w >= o.get('w', 0)
+        && D().r - o.get('r', 0) <= 20000 && D().w - o.get('w', 0) <= 20000;
+    }
+    function opsErrors() {
+      let old = resource == null ? {} : resource.data.get('e', {});
+      let ks = D().e.diff(old).affectedKeys();
+      return D().keys().hasOnly(['e']) && D().e is map && D().e.size() <= 200 && ks.size() == 1
+        && D().e[ks.toList()[0]].keys().hasOnly(['msg', 'src', 'page', 'ver', 'n', 'at']) && D().e[ks.toList()[0]].at == request.time
+        && str(D().e[ks.toList()[0]].get('msg', ''), 300) && str(D().e[ks.toList()[0]].get('src', ''), 200)
+        && str(D().e[ks.toList()[0]].get('page', ''), 60) && str(D().e[ks.toList()[0]].get('ver', ''), 20)
+        && D().e[ks.toList()[0]].n is int && D().e[ks.toList()[0]].n == old.get(ks.toList()[0], {}).get('n', 0) + 1;
+    }
+    match /ops/{d} {
+      allow read: if isAdmin();
+      allow create, update: if approved() && ((d.matches('usage-[0-9]{4}-[0-9]{2}-[0-9]{2}') && opsUsage()) || (d.matches('errors-[0-9]{4}-[0-9]{2}-[0-9]{2}') && opsErrors()));
+      allow delete: if isAdmin();
+    }
     match /dashboards/{d} {
       allow read: if approved();
       allow create, update: if d == 'company' && dashWrite();

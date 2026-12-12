@@ -126,6 +126,8 @@ class MockBackend {
   async getCol(name) { this._check(name + '/x'); const n = name.split('/').length + 1; if (name === 'logs' || /(\/logs|Logs)$/.test(name)) return structuredClone(name === 'logs' ? this._db().logs : (this._db().logsBy?.[name] || [])).map((l, i) => ({ id: l.id || 'L' + i + '-' + l.t, ...l })); return Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })); }
   async queryCol(name, field, val) { this._check(name + '/x'); const db = this._db(); if (/(^|\/)(ptnA|staffA|a)ttachments$/.test(name)) return (await this.getCol(name)).filter(l => l[field] === val); const L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); return structuredClone(L.filter(l => l[field] === val)); }
   async idToken() { return 'mock-token'; }
+  async flushUsage() { }
+  logError() { return Promise.resolve(); }
   watchCol(name, cb, err) {
     const f = () => {
       try {

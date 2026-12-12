@@ -1026,3 +1026,8 @@ body.dark .sm-ret { background: #3a1d1d; } body.dark .sm-steps li.cur, body.dark
 .lg-q { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .lg-diff td { vertical-align: top; word-break: break-word; max-width: 420px; font-size: 13px; }
 .lg-ret .btns { flex-wrap: wrap; align-items: center; }
+/* 6.16 – vận hành */
+.ops-box h4 { margin: 10px 0 4px; font-size: 14px; }
+.ops-bar { display: inline-block; width: 80px; height: 6px; background: var(--bg2, #eef2f6); border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.ops-bar i { display: block; height: 100%; background: #2E3192; } .ops-bar i.hi { background: #b91c1c; }
+.ops-warn { color: #b91c1c; font-weight: 600; font-size: 13px; }
