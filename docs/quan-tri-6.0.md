@@ -21,7 +21,7 @@ Làm theo thứ tự. Mỗi bước ghi rõ nơi bấm. Không gửi khóa bí m
 > **Đã làm 12/12/2026**: Firebase đã khóa cách đăng ký reCAPTCHA v3 cổ điển (ô Secret key bị vô hiệu), nên dùng **Fraud Defense**. Khóa "Quan ly tien do" (tên miền `quan-ly-tien-do.pages.dev`, dự án `tien-do-9-cau`) đã đăng ký cho ứng dụng web `tien-do-cau`, TTL 7 ngày, **chưa Enforce**. Site key nằm trong `src/config.ts` (`APP_CHECK_KEY`). Không có khóa bí mật nào.
 1. console.cloud.google.com → Security → **Fraud Defense → Keys** → tạo khóa Website, kiểu score, tên miền `quan-ly-tien-do.pages.dev` (bao gồm cả `/beta`). Chép **ID khóa** (site key, công khai).
 2. Firebase Console → **App Check → Applications → tien-do-cau → Fraud Defense** → dán site key → TTL **7 ngày** → Save.
-3. **KHÔNG** bấm Enforce. Sau 1 tuần xem **App Check → API → Cloud Firestore**: nếu > 95% yêu cầu "Verified" và lượt đánh giá < 5.000/tháng thì mới bấm **Enforce** (Firestore, rồi Authentication).
+3. 12/12/2026: đã bật **Enforce cho Cloud Firestore** (1,5 k / 1,5 k yêu cầu hợp lệ). Tắt lại: App Check → API → Cloud Firestore → ⋮ → Unenforce. Authentication (bản thử) chưa áp dụng. Nếu bật chức năng đính kèm ảnh (apps-script/attach-drive.gs) thì script phải gửi kèm token App Check (header X-Firebase-AppCheck) khi đọc Firestore, nếu không sẽ bị từ chối. Ghi chú cũ: Sau 1 tuần xem **App Check → API → Cloud Firestore**: nếu > 95% yêu cầu "Verified" và lượt đánh giá < 5.000/tháng thì mới bấm **Enforce** (Firestore, rồi Authentication).
 
 ## 5. Giới hạn khóa API theo tên miền
 > **Đã làm 12/12/2026**: Browser key có giới hạn Websites (4 địa chỉ dưới) + 25 API. Đã kiểm tra trang chính đăng nhập, tải dữ liệu bình thường. Google từng ghi nhận khóa bị gọi tới dịch vụ geocoding (ứng dụng không dùng) – nay bị chặn.
