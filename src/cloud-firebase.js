@@ -78,8 +78,8 @@ export class FirebaseBackend {
     try { await setDoc(this.ref('ops/usage-' + day), { r: increment(r), w: increment(w + 1), at: serverTimestamp() }, { merge: true }); }
     catch (e) { USAGE.sentR -= r; USAGE.sentW -= w; }
   }
-  // 6.16 – lỗi trình duyệt gộp theo ngày: ops/errors-{ngày}.e.{mã lỗi} = { msg, src, page, ver, n (cộng dồn), at }
-  logError(day, key, o) { return setDoc(this.ref('ops/errors-' + day), { e: { [key]: { ...o, n: increment(1), at: serverTimestamp() } } }, { merge: true }).catch(() => { }); }
+  // 6.16 – lỗi trình duyệt gộp theo ngày: ops/errors-{ngày}/e/{mã lỗi} = { msg, src, page, ver, n (cộng dồn), at }
+  logError(day, key, o) { return setDoc(this.ref(`ops/errors-${day}/e/${key}`), { ...o, n: increment(1), at: serverTimestamp() }, { merge: true }).catch(() => { }); }
   // truy vấn 1 lần theo 1 trường (chỉ điều kiện bằng – không cần chỉ mục ghép)
   async queryCol(name, field, val, n = 200) { const s = await getDocs(query(collection(this.db, ...name.split('/')), where(field, '==', val), limit(n))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   set(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }

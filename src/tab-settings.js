@@ -299,10 +299,10 @@ async function opsFill() {
   const box = E.$('#opsBox'); if (!box) return;
   const t = E.todayISO(), y = new Date(Date.parse(t) - 864e5).toISOString().slice(0, 10), n = v => Math.round(v || 0).toLocaleString('vi-VN');
   try {
-    const [u, uy, er] = await Promise.all([E.CLOUD.get('ops/usage-' + t), E.CLOUD.get('ops/usage-' + y), E.CLOUD.get('ops/errors-' + t)]);
+    const [u, uy, er] = await Promise.all([E.CLOUD.get('ops/usage-' + t), E.CLOUD.get('ops/usage-' + y), E.CLOUD.getCol('ops/errors-' + t + '/e').catch(() => [])]);
     const pct = (v, k) => (v || 0) / LIM[k] * 100, warn = u && (pct(u.r, 'r') > 70 || pct(u.w, 'w') > 70);
     const bar = (v, k) => `<span class="ops-bar"><i style="width:${Math.min(100, pct(v, k)).toFixed(1)}%" class="${pct(v, k) > 70 ? 'hi' : ''}"></i></span> <b>${n(v)}</b> / ${n(LIM[k])} (${pct(v, k).toFixed(1)}%)`;
-    const E_ = Object.values(er?.e || {}).sort((a, b) => (b.n || 0) - (a.n || 0));
+    const E_ = (er || []).slice().sort((a, b) => (b.n || 0) - (a.n || 0));
     setHTML(box, `<h4>Cả hệ thống (do các máy tự cộng dồn – sát với số thật, có thể thiếu phần chưa gửi)</h4>
       <table class="grid compact"><thead><tr><th></th><th>Đọc</th><th>Ghi</th></tr></thead><tbody>
       <tr><td>Hôm nay</td><td>${bar(u?.r, 'r')}</td><td>${bar(u?.w, 'w')}</td></tr><tr><td>Hôm qua</td><td>${bar(uy?.r, 'r')}</td><td>${bar(uy?.w, 'w')}</td></tr></tbody></table>
