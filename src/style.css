@@ -1021,3 +1021,8 @@ th.has-term, .kpi span.has-term { text-decoration: underline dotted rgba(100, 11
 .sm-ret { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #b91c1c; background: #fef2f2; font-size: 13px; }
 .sm-flow .btns { flex-wrap: wrap; align-items: center; } .sm-flow #smRet { flex: 1; min-width: 180px; }
 body.dark .sm-ret { background: #3a1d1d; } body.dark .sm-steps li.cur, body.dark .sm-steps li.done { border-color: #8b8ff0; } body.dark .sm-steps li.cur { color: #8b8ff0; }
+/* 6.13 – nhật ký */
+.lg-f { flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.lg-q { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.lg-diff td { vertical-align: top; word-break: break-word; max-width: 420px; font-size: 13px; }
+.lg-ret .btns { flex-wrap: wrap; align-items: center; }

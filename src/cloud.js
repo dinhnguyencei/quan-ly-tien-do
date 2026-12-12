@@ -123,7 +123,7 @@ class MockBackend {
     const f = () => { try { this._check(path); cb(structuredClone(this._db().docs[path] ?? null), { fromCache: false, pending: false }); } catch (e) { err && err(e); } };
     this._sub(path, f); setTimeout(f, 0); return () => this._unsub(path, f);
   }
-  async getCol(name) { this._check(name + '/x'); const n = name.split('/').length + 1; if (name === 'logs' || name.endsWith('Logs')) return structuredClone(name === 'logs' ? this._db().logs : (this._db().logsBy?.[name] || [])); return Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })); }
+  async getCol(name) { this._check(name + '/x'); const n = name.split('/').length + 1; if (name === 'logs' || /(\/logs|Logs)$/.test(name)) return structuredClone(name === 'logs' ? this._db().logs : (this._db().logsBy?.[name] || [])).map((l, i) => ({ id: l.id || 'L' + i + '-' + l.t, ...l })); return Object.entries(this._db().docs).filter(([k]) => k.startsWith(name + '/') && k.split('/').length === n).map(([k, v]) => ({ id: k.split('/').pop(), ...structuredClone(v) })); }
   async queryCol(name, field, val) { this._check(name + '/x'); const db = this._db(); if (/(^|\/)(ptnA|staffA|a)ttachments$/.test(name)) return (await this.getCol(name)).filter(l => l[field] === val); const L = name === 'logs' ? db.logs : (db.logsBy?.[name] || []); return structuredClone(L.filter(l => l[field] === val)); }
   async idToken() { return 'mock-token'; }
   watchCol(name, cb, err) {
@@ -145,6 +145,8 @@ class MockBackend {
     this._check(path, data); const db = this._db();
     db.docs[path] = deepMerge(db.docs[path] || {}, data); this._save(db, path);
   }
+  async queryRange(name, field, from, to, lim = 1000) { const ms = v => v ? +new Date(v) : null, f = ms(from), t = ms(to); return (await this.getCol(name)).filter(l => { const x = +new Date(l[field]?.toDate ? l[field].toDate() : l[field]); return (f == null || x >= f) && (t == null || x < t); }).sort((a, b) => +new Date(b[field]) - +new Date(a[field])).slice(0, lim); }
+  async delMany(paths) { const db = this._db(); for (const p of paths) { const [col, id] = [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)]; const key = col === 'logs' ? 'logs' : null; if (key) db.logs = db.logs.filter((l, i) => (l.id || 'L' + i + '-' + l.t) !== id); else if (db.logsBy?.[col]) db.logsBy[col] = db.logsBy[col].filter((l, i) => (l.id || 'L' + i + '-' + l.t) !== id); } this._save(db, paths[0] || 'logs/x'); }
   async del(path) { this._check(path, { __del: true }); const db = this._db(); delete db.docs[path]; this._save(db, path); }
   async addLogs(list, col = 'logs') {
     this._check(col + '/x', {}); const db = this._db();

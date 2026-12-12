@@ -248,7 +248,8 @@ service cloud.firestore {
       match /logs/{id} {
         allow read: if seeP(p);
         allow create: if logWrite(p);
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if oldLog();
       }
       match /attachments/{id} {
         allow read: if seeP(p);
@@ -263,6 +264,8 @@ service cloud.firestore {
       }
     }
     // nhật ký tiến độ: chỉ thêm mới, đúng người ghi, thời gian máy chủ
+    // 6.13 – giữ nhật ký 12 tháng: chỉ Quản trị xóa, chỉ dòng cũ hơn 365 ngày (giao diện bắt tải tệp sao lưu trước)
+    function oldLog() { return isAdmin() && resource.data.get('t', null) is timestamp && resource.data.t < request.time - duration.value(365, 'd'); }
     function validLog() {
       return session() && only(['bridge', 'kind', 'code', 'before', 'after', 'uid', 'email', 'name', 't'])
         && D().uid == request.auth.uid && D().t == request.time
@@ -273,7 +276,8 @@ service cloud.firestore {
     match /logs/{id} {
       allow read: if seeP('main');
       allow create: if logWrite('main');
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if oldLog();
     }
 
     // ===================== PHÒNG THÍ NGHIỆM =====================
@@ -376,7 +380,8 @@ service cloud.firestore {
       allow create: if ptnIn(['truong', 'tnv', 'ketoan', 'xem']) && D().uid == request.auth.uid && D().t == request.time
                     && only(['uid', 'email', 'name', 'col', 'docId', 'before', 'after', 't', 'reason'])
                     && str(D().get('before', ''), 5000) && str(D().get('after', ''), 5000) && str(D().get('col', ''), 60);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if oldLog();
     }
   }
 }

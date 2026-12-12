@@ -60,6 +60,14 @@ export class FirebaseBackend {
     if (opts.orderBy) q = query(q, orderBy(opts.orderBy, 'desc'), limit(opts.limit || 300));
     return onSnapshot(q, s => { if (!s.metadata.fromCache) R(name, Math.max(1, s.docChanges().length)); cb(s.docs.map(d => ({ id: d.id, ...d.data() }))); }, err);
   }
+  // 6.13 – nhật ký theo khoảng thời gian (field ≥ from, < to; mới nhất trước) – đọc 1 lần, không nghe liên tục
+  async queryRange(name, field, from, to, lim = 1000) {
+    const cs = [orderBy(field, 'desc'), limit(lim)];
+    if (from) cs.unshift(where(field, '>=', from)); if (to) cs.unshift(where(field, '<', to));
+    const s = await getDocs(query(collection(this.db, ...name.split('/')), ...cs)); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  // 6.13 – xóa nhiều tài liệu (≤ 400 / lô) – chỉ dùng cho dọn nhật ký đã sao lưu (luật chỉ cho Quản trị xóa nhật ký > 12 tháng)
+  async delMany(paths) { W(paths[0] || '', paths.length); for (let i = 0; i < paths.length; i += 400) { const b = writeBatch(this.db); for (const p of paths.slice(i, i + 400)) b.delete(this.ref(p)); await trackW(b.commit()); } }
   // đọc 1 lần cả collection (sao lưu, module PTN)
   async getCol(name) { const s = await getDocs(collection(this.db, ...name.split('/'))); R(name, Math.max(1, s.size)); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
   get usage() { return USAGE; }

@@ -337,3 +337,23 @@ describe('6.12 – quy trình duyệt mẫu thí nghiệm', () => {
   it('Tấn công: trả lại mạo danh', async () => { await seed({ status: 'checked', checkBy: 'tnv2@x.vn' }); await assertFails(upd(U('tr1'), { ...base, status: 'testing', traLai: { lyDo: 'Sai đơn vị kết quả', by: 'tnv2@x.vn' } })); });
   it('Tấn công: tạo mẫu ở trạng thái đã phát hành', () => assertFails(setDoc(doc(U('tr1'), 'samples', 'S9'), { ...base, kqBy: 'tr1@x.vn', status: 'issued' })));
 });
+
+// ---------------------------------------------------------------- 6.13 giữ nhật ký 12 tháng
+describe('6.13 – xóa nhật ký cũ hơn 12 tháng', () => {
+  const old = new Date(Date.now() - 400 * 864e5), recent = new Date(Date.now() - 100 * 864e5);
+  beforeEach(() => env.withSecurityRulesDisabled(async c => {
+    const db = c.firestore();
+    await setDoc(doc(db, 'logs', 'old'), { bridge: 'C1', kind: 'prog', code: 'x', t: old });
+    await setDoc(doc(db, 'logs', 'new'), { bridge: 'C1', kind: 'prog', code: 'x', t: recent });
+    await setDoc(doc(db, 'projects', 'qnhn', 'logs', 'old'), { bridge: 'K57', kind: 'prog', code: 'x', t: old });
+    await setDoc(doc(db, 'auditLogs', 'old'), { col: 'samples', t: old });
+    await setDoc(doc(db, 'auditLogs', 'new'), { col: 'samples', t: recent });
+  }));
+  it('Quản trị xóa nhật ký tiến độ cũ hơn 12 tháng', () => assertSucceeds(deleteDoc(doc(U('admin1'), 'logs', 'old'))));
+  it('Quản trị xóa nhật ký dự án cũ hơn 12 tháng', () => assertSucceeds(deleteDoc(doc(U('admin1'), 'projects', 'qnhn', 'logs', 'old'))));
+  it('Quản trị xóa nhật ký PTN cũ hơn 12 tháng', () => assertSucceeds(deleteDoc(doc(U('admin1'), 'auditLogs', 'old'))));
+  it('Tấn công: xóa nhật ký chưa đủ 12 tháng', () => assertFails(deleteDoc(doc(U('admin1'), 'logs', 'new'))));
+  it('Tấn công: xóa nhật ký PTN chưa đủ 12 tháng', () => assertFails(deleteDoc(doc(U('admin1'), 'auditLogs', 'new'))));
+  it('Tấn công: người nhập liệu xóa nhật ký cũ', () => assertFails(deleteDoc(doc(U('ed1'), 'logs', 'old'))));
+  it('Tấn công: sửa nhật ký cũ', () => assertFails(updateDoc(doc(U('admin1'), 'logs', 'old'), { code: 'y' })));
+});
