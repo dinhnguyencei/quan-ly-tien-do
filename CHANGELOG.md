@@ -1,8 +1,20 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## (6.12.0 – đã gỡ) Bảng điều khiển công ty
+## 6.12.0 – Hạng mục E (đợt 1): quy trình duyệt kết quả thí nghiệm (beta 12/12/2026)
 
-- Đã làm thử trên beta 12/12/2026 rồi gỡ theo yêu cầu: nội dung trùng với Tổng quan phòng thí nghiệm. Mã nguồn, luật và kiểm thử trở về 6.11.0; luật 6.12 không xuất bản. Bản thử còn trong lịch sử nhánh `ma-nguon` (commit fcbf08c) nếu cần dùng lại.
+- **Phép thử (sổ nhận mẫu)** có quy trình 4 bước hiện ngay trong hồ sơ mẫu: **Nháp** (đã nhận mẫu / đang thí nghiệm) → **Đã gửi** → **Đã kiểm tra** → **Đã duyệt – phát hành**.
+  - Nút: 📤 Gửi kiểm tra · ✔ Đã kiểm tra (thí nghiệm viên / Trưởng PTN) · ✔ Duyệt – phát hành (Trưởng PTN) · ↩ Trả lại (bắt buộc lý do ≥ 5 ký tự).
+  - **Người kiểm tra và người duyệt phải khác người nhập kết quả** (ứng dụng tự ghi người nhập kết quả mỗi lần kết quả thay đổi).
+  - Sửa kết quả của mẫu đã kiểm tra / đã phát hành → tự chuyển về "Đã gửi" để kiểm tra, duyệt lại.
+  - Mẫu bị trả lại hiện lý do, người trả lại, ngày trong hồ sơ và trong Công việc cần xử lý (30 ngày); "chờ kiểm tra", "chờ duyệt" cũng hiện ở đó.
+  - Phiếu kết quả in tên người kiểm tra.
+- **Luật Firestore** kiểm toàn bộ quy trình (cả khi gọi thẳng máy chủ): đúng thứ tự bước, đúng người ghi tên, người duyệt ≠ người nhập kết quả, trả lại phải có lý do, không tạo mẫu ở trạng thái đã kiểm tra / đã phát hành. 14 ca kiểm thử mới (tổng 210 ca đạt).
+- Thanh toán PTN giữ nguyên các bước Đang lập → Đã trình → Đã duyệt → Đã thanh toán: đây là các mốc với chủ đầu tư do Kế toán ghi nhận, không phải duyệt nội bộ.
+- Khóa kỳ (đã có từ trước): sau khi khóa tháng, số liệu mẫu và thanh toán của tháng đó bị khóa trong luật; chỉ quản trị mở, bắt buộc lý do, có nhật ký.
+
+## (Đã gỡ) Bảng điều khiển công ty
+
+- Làm thử trên beta 12/12/2026 rồi gỡ theo yêu cầu: nội dung trùng với Tổng quan phòng thí nghiệm. Luật của bản thử không xuất bản. Mã còn trong lịch sử nhánh `ma-nguon` (commit fcbf08c).
 
 ## 6.11.0 – Hạng mục D (đợt 2): ảnh / tệp đính kèm lưu Google Drive công ty (beta 11/12/2026, trang chính 12/12/2026)
 
