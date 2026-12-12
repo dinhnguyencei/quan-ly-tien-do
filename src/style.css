@@ -1026,3 +1026,11 @@ body.dark .sm-ret { background: #3a1d1d; } body.dark .sm-steps li.cur, body.dark
 .lg-q { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .lg-diff td { vertical-align: top; word-break: break-word; max-width: 420px; font-size: 13px; }
 .lg-ret .btns { flex-wrap: wrap; align-items: center; }
+/* 6.14 – gửi tóm tắt qua Zalo, bật / tắt loại thông báo */
+.hm-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.hm-share .btn.hm-zalo { background: #0068ff; border-color: #0068ff; color: #fff; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hm-share .btn.hm-zalo:hover { background: #0055d4; border-color: #0055d4; }
+.hm-nt { margin-left: auto; } .hm-nt summary { cursor: pointer; color: var(--muted); }
+.hm-nt[open] { flex-basis: 100%; margin-left: 0; padding: 8px 10px; border: 1px solid var(--line, #e3e8ee); border-radius: 8px; }
+.hm-nt .chk { display: flex; margin: 4px 0; }
+@media (max-width: 600px) { .hm-share .btn { min-height: 44px; } .hm-share .btn.hm-zalo { flex: 1; justify-content: center; } .hm-nt { flex-basis: 100%; margin-left: 0; } }
