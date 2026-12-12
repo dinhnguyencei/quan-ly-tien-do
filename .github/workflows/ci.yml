@@ -16,6 +16,7 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit -p .
       - run: npm test
+      - run: npm run coverage   # độ phủ phần tính toán ≥ 60% (logic, quyền, địa chỉ trang, bảng, đồng bộ, nhật ký)
       - run: npm run test:rules
       - run: npm run build
       - run: npm run build:beta

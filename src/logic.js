@@ -25,3 +25,22 @@ export function evaluate(comps, prog, cast, D) {
   }
   return { st, yard, yardDone, compMap: new Map(comps.map(c => [c.code, c])) };
 }
+
+// ---------------------------------------------------------------- 6.16 – quy tắc hạn thí nghiệm cọc (tách ra để kiểm thử)
+// Siêu âm: hạn = ngày hoàn thiện cọc cuối của mố / trụ + saDays; đến ngày hạn trở đi là quá hạn ('late'), trước đó 'due'.
+export function saDue(lastPile, D, saDays) {
+  const days = daysBetween(lastPile, D), due = addDays(lastPile, saDays);
+  return { days, due, level: days >= saDays ? 'late' : 'due', left: saDays - days, over: days - saDays };
+}
+// PDA: hạn = ngày thi công cọc đầu tiên + pdaDays; 'late' từ ngày hạn, 'due' trong 7 ngày trước hạn, 'ok' sớm hơn; 'wait' chưa có cọc; 'done' đã thí nghiệm.
+export function pdaDue(firstPile, done, D, pdaDays) {
+  const due = firstPile ? addDays(firstPile, pdaDays) : '', days = firstPile ? daysBetween(firstPile, D) : 0;
+  const status = done ? 'done' : !firstPile ? 'wait' : days >= pdaDays ? 'late' : days >= pdaDays - 7 ? 'due' : 'ok';
+  return { due, days, status };
+}
+// % hoàn thành một tập cấu kiện tại ngày D theo trọng số (mặc định 1): dầm đã đúc chưa gác tính castW (0 = không tính)
+export function pctDone(comps, prog, cast, D, weight = () => 1, castW = 0) {
+  let tot = 0, got = 0;
+  for (const c of comps) { const w = weight(c) || 0; tot += w; if (doneAt(prog[c.code], D)) got += w; else if (c.type === 'girder' && castW && doneAt(cast?.[c.code], D)) got += w * castW; }
+  return tot ? got / tot * 100 : 0;
+}

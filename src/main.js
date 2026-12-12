@@ -22,7 +22,7 @@ import {
   defaultBridge, defaultBridges, defaultProject, defaultPileTests, sampleData, buildComponents, uid, pileNames, pileRangeText, saSecOf, pileFmtNames, bodySegs,
   setBridgeIds, DEFAULT_IDS, pileTestsFor,
 } from './data.js';
-import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num } from './logic.js';
+import { evaluate, doneAt, todayISO, fmtDate, daysBetween, addDays, num, saDue, pdaDue } from './logic.js';
 import { LAYERS, TCOL, RCOL, STATE_COL } from './viz-consts.js';
 import { initDataTables } from './datatable.ts';
 import { initShell, shellSync, shellBell, uiCardHTML, shellUser } from './shell.ts';
@@ -985,9 +985,7 @@ function pdaInfo(id, sid) {
   else if (first) { pile = first.p; src = 'mặc định – cọc thi công đầu tiên'; }
   const testDate = (tr?.testDate && tr.testDate <= D ? tr.testDate : '') || (entered ? b.pda[entered].date || '' : '');
   const done = !!testDate || !!entered;
-  const due = first ? addDays(first.d, CHECK_RULES.pdaDays) : '';
-  const days = first ? daysBetween(first.d, D) : 0;
-  const status = done ? 'done' : !first ? 'wait' : days >= CHECK_RULES.pdaDays ? 'late' : days >= CHECK_RULES.pdaDays - 7 ? 'due' : 'ok';
+  const { due, days, status } = pdaDue(first?.d || '', done, D, CHECK_RULES.pdaDays);
   return { sid, sup: s, pile, src, first: first?.d || '', due, days, testDate, done, status, tr };
 }
 function pdaDoneAt(id, sid) { return pdaInfo(id, sid).done; }
@@ -1005,8 +1003,8 @@ function warningsFor(id) {
       const last = doneDates[doneDates.length - 1];
       const miss = names.filter(p => !doneAt(b.sa?.[p], D));
       if (miss.length) {
-        const days = daysBetween(last, D), due = addDays(last, CHECK_RULES.saDays);
-        out.push({ bridge: id, type: 'sa', loc: s.id, level: days >= CHECK_RULES.saDays ? 'late' : 'due', days, due,
+        const { days, due, level } = saDue(last, D, CHECK_RULES.saDays);
+        out.push({ bridge: id, type: 'sa', loc: s.id, level, days, due,
           text: `${kind} ${s.id}: đã hoàn thiện ${names.length} cọc (cọc cuối ${fmtDate(last)}) – còn ${miss.length} cọc / ${miss.length * saSecOf(id, s)} mặt cắt chưa siêu âm`,
           sub: days >= CHECK_RULES.saDays ? `quá hạn ${days - CHECK_RULES.saDays} ngày (hạn ${fmtDate(due)})` : `hạn siêu âm ${fmtDate(due)} (còn ${CHECK_RULES.saDays - days} ngày)` });
       }

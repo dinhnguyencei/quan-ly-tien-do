@@ -13,6 +13,7 @@
     "build:beta": "vite build --mode staging",
     "build:test": "vite build --mode test",
     "test": "vitest run --root . tests/unit --passWithNoTests",
+    "coverage": "vitest run --root . tests/unit --coverage --coverage.include=src/logic.js --coverage.include=src/router.js --coverage.include=src/perms.ts --coverage.include=src/logs.js --coverage.include=src/ui/table.js --coverage.include=src/data/sync.ts --coverage.thresholds.lines=60 --coverage.thresholds.statements=60",
     "test:rules": "firebase emulators:exec --only firestore --project demo-tien-do-rules \"vitest run --root . --no-file-parallelism tests/rules\"",
     "lint": "eslint src"
   },
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@firebase/rules-unit-testing": "^5.0.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "fake-indexeddb": "^6.2.9",
