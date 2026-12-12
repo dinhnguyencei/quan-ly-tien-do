@@ -1,6 +1,6 @@
 {
   "name": "cau-tien-do",
-  "version": "6.17.0",
+  "version": "6.17.1",
   "description": "Ứng dụng web theo dõi tiến độ thi công cầu – mô hình sơ đồ 3D",
   "private": true,
   "type": "module",

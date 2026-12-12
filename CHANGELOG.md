@@ -1,5 +1,12 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.17.1 – Sao lưu tự động hằng tuần chạy thật; khôi phục an toàn hơn (beta 12/12/2026)
+
+- **Sao lưu tự động đã chạy**: workflow **Sao lưu Firestore** chuyển sang nhánh `main` (trước đây nằm ở nhánh phụ nên GitHub không bao giờ tự chạy). 2:00 sáng Chủ nhật hằng tuần; tệp mã hóa lưu vào Drive `SAO LUU QUAN LY TIEN DO` (Apps Script **QLTD – Sao lưu Firestore**), giữ 8 bản. Lần chạy thử 12/12: 1.677 tài liệu, khoảng 1 MB, khoảng 7 phút.
+- Apps Script có thêm hàm `taoToken` để tự tạo chuỗi bí mật dùng chung với GitHub.
+- **Khôi phục từ bản sao lưu tự động**: khôi phục **lần lượt từng tập**. Tập bị máy chủ từ chối được báo riêng, các tập khác vẫn chạy tiếp. Kết quả (xong / lỗi) hiện ngay trong hộp thoại và ghi vào nhật ký hệ thống. Tập số liệu hệ thống `ops` không được ghi đè (như nhật ký).
+- Máy chủ giả (chế độ thử): ngày giờ trong bản khôi phục lưu đúng dạng ngày thay vì bị mất.
+
 ## 6.17.0 – Hạng mục F: kiểm thử giao diện tự động trong CI (beta và trang chính 12/12/2026)
 
 - **Playwright trong CI** (`npm run e2e`, job `e2e` chạy mỗi lần đẩy mã, song song với kiểm thử luật) với máy chủ giả, trên **1440×900, 820×1180, 390×844, 360×800**:
