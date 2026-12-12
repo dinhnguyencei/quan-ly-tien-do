@@ -2370,7 +2370,7 @@ function renderQuick() { if (quick_M) return quick_M.renderQuick(); setHTML($('#
 // 6.7: "Việc của tôi hôm nay" (src/home.js, tải khi cần)
 let home_M = null, home_P = null;
 const home_ENV = {
-  $, esc, fmtDate, toast, ME: () => ME, PT: () => PT, can: c => can(c), ptnRole: () => ptnRole(), PID: () => PID, tab: () => tab,
+  $, esc, fmtDate, ME: () => ME, PT: () => PT, can: c => can(c), ptnRole: () => ptnRole(), PID: () => PID, tab: () => tab,
   bridgeWarnings: () => TUNP() ? [] : BRIDGE_IDS.flatMap(id => warningsFor(id)), bname: id => S.bridges[id]?.config?.name || id,
   projShort: pid => PSHORT(pid), setTab: t => setTab(t), switchProject: pid => switchProject(pid),
   // 6.9.1: đủ tóm tắt trong dashboards/company (1 lượt đọc) thì không tải mô-đun Báo cáo (nhẹ lần tải đầu)

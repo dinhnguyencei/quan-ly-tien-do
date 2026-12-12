@@ -1,13 +1,8 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.14.0 – Hạng mục E (đợt 3): gửi tóm tắt việc cần làm qua Zalo (beta 12/12/2026)
+## (Tạm dừng) Gửi tóm tắt việc cần làm qua Zalo
 
-- **Việc của tôi hôm nay → "Gửi tóm tắt qua Zalo"**: ứng dụng soạn sẵn tin tóm tắt (quá hạn, sắp đến hạn ≤ 7 ngày, cần bổ sung hồ sơ; tối đa 20 việc, kèm liên kết mở thẳng trang Việc của tôi).
-  - Điện thoại: mở bảng chia sẻ của máy → chọn Zalo → chọn người / nhóm → Gửi.
-  - Máy tính: sao chép tin rồi mở Zalo Web, dán (Ctrl+V) vào người / nhóm cần gửi. Nút "Sao chép" để dán vào nơi khác.
-- **Bật / tắt loại thông báo** (mỗi người, trên thiết bị của mình): cọc cần siêu âm / PDA / khoan mùn, phép thử, thiết bị, chứng chỉ, việc được giao. Loại bị tắt không hiện trong "Cần làm" và không có trong tin Zalo.
-- Lý do chọn cách này (theo yêu cầu "chuyển qua gửi Zalo"): Zalo không có kênh gửi tự động miễn phí – gửi tự động qua Zalo Official Account cần gói OA có quyền dùng API (trả phí) và chỉ miễn phí trong 48 giờ sau lần người nhận nhắn cho OA, trái điều kiện 0 đồng. Nút chia sẻ không tốn chi phí, không cần khóa bí mật, không thêm lượt đọc / ghi Firestore.
-- Kiểm thử: 2 ca soạn tin Zalo (tổng 27 ca tính toán).
+- Làm thử trên beta 12/12/2026 (nút chia sẻ qua Zalo, bật / tắt loại thông báo) rồi tạm dừng theo yêu cầu. Mã trở về 6.13.0; bản thử còn trong lịch sử nhánh `ma-nguon` để dùng lại khi cần.
 
 ## 6.13.0 – Hạng mục E (đợt 2): nhật ký lọc, xem trước / sau, giữ 12 tháng (beta và trang chính 12/12/2026)
 
