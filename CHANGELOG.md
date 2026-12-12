@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.17.0 – Hạng mục F: kiểm thử giao diện tự động trong CI (beta 12/12/2026)
+## 6.17.0 – Hạng mục F: kiểm thử giao diện tự động trong CI (beta và trang chính 12/12/2026)
 
 - **Playwright trong CI** (`npm run e2e`, job `e2e` chạy mỗi lần đẩy mã, song song với kiểm thử luật) với máy chủ giả, trên **1440×900, 820×1180, 390×844, 360×800**:
   - mở mọi trang (việc của tôi, tổng quan, nhập tiến độ, nhập nhanh, thí nghiệm cọc, công việc, PTN, báo cáo, nhật ký, cài đặt) – không lỗi JavaScript, **không cuộn ngang**;
