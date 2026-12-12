@@ -23,3 +23,17 @@ function doPost(e) {
     return out({ ok: true, id: f.getId(), kept: Math.min(keep, list.length), removed: Math.max(0, list.length - keep) });
   } catch (err) { return out({ ok: false, error: String(err).slice(0, 200) }); }
 }
+
+/**
+ * 6.17 – Tạo TOKEN ngẫu nhiên (64 ký tự) và lưu vào Script properties.
+ * Cách dùng: trong trình chỉnh sửa chọn hàm taoToken → Chạy → mở "Nhật ký thực thi", chép chuỗi vào GitHub Secret DRIVE_WEBAPP_TOKEN.
+ * Đã có TOKEN thì không ghi đè (muốn đổi: xóa thuộc tính TOKEN rồi chạy lại, nhớ cập nhật GitHub Secret).
+ */
+function taoToken() {
+  var props = PropertiesService.getScriptProperties();
+  var cu = props.getProperty('TOKEN');
+  if (cu) { Logger.log('Đã có TOKEN (dài ' + cu.length + ' ký tự). Không ghi đè.'); return; }
+  var t = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  props.setProperty('TOKEN', t);
+  Logger.log('TOKEN mới (chép vào GitHub Secret DRIVE_WEBAPP_TOKEN): ' + t);
+}

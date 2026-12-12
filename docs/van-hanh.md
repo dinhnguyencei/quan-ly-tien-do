@@ -20,7 +20,9 @@ git checkout main && git checkout backup-6.12.0 -- . ':!beta' && git commit -m "
 Cloudflare Pages tự đăng lại trong khoảng 1 phút. Luật Firestore: Firebase Console → Rules → **lịch sử** → chọn bản cũ → Publish.
 
 ## 3. Khôi phục dữ liệu
-- **Sao lưu tự động:** GitHub Actions `backup.yml` chạy hằng đêm, cần các Secrets ghi trong `docs/quan-tri-6.0.md` mục 6. Tệp sao lưu được mã hóa và lưu vào thư mục Drive công ty.
+- **Sao lưu tự động:** workflow **"Sao lưu Firestore"** (`.github/workflows/sao-luu.yml` trên nhánh `main` của kho triển khai; mã lấy từ nhánh `ma-nguon`) chạy **2:00 sáng Chủ nhật hằng tuần**, hoặc bấm tay ở Actions → Sao lưu Firestore → Run workflow. Tệp được mã hóa AES-GCM, lưu vào Drive `SAO LUU QUAN LY TIEN DO` (tài khoản lasxd1229xl3qnhn), giữ 8 bản mới nhất. Nhận tệp là Apps Script **QLTD – Sao lưu Firestore** (`apps-script/backup-drive.gs`).
+  - Cần 4 GitHub Secrets: `FIREBASE_SERVICE_ACCOUNT` (khóa tài khoản dịch vụ Firebase, JSON), `BACKUP_PASSWORD` (mật khẩu giải mã, ≥ 12 ký tự, cất riêng — mất là không mở được bản sao lưu), `DRIVE_WEBAPP_URL` (địa chỉ Web app), `DRIVE_WEBAPP_TOKEN` (chuỗi tạo bằng hàm `taoToken` trong Apps Script).
+  - Lịch chạy của GitHub chỉ đọc nhánh mặc định, nên tệp lịch phải nằm ở `main`. Kho không có hoạt động 60 ngày thì GitHub tự tắt lịch: vào Actions bật lại.
 - **Khôi phục:** tải tệp từ Drive → mở ứng dụng → **Cài đặt → Dữ liệu → Khôi phục từ bản sao lưu tự động**. Ứng dụng xem trước số tài liệu, rồi mới ghi.
 - **Sao lưu tay:** **Cài đặt → Dữ liệu → Tải bản sao lưu**, tải một tệp JSON cho từng dự án.
 - **Nhật ký cũ hơn 12 tháng:** **Quản trị → Nhật ký thay đổi → Giữ nhật ký 12 tháng**. Phải tải tệp Excel sao lưu xong thì mới xóa được.
