@@ -1,9 +1,9 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.17.2 – Bật App Check (Fraud Defense) ở bản beta (beta 12/12/2026)
+## 6.17.2 – Bật App Check (Fraud Defense) (beta và trang chính 12/12/2026)
 
 - **App Check**: Firebase đã khóa cách đăng ký reCAPTCHA v3 cổ điển (không nhận Secret key nữa), nên chuyển sang **Fraud Defense (reCAPTCHA Enterprise)**: chỉ cần site key công khai, không có khóa bí mật. Ứng dụng web `tien-do-cau` đã đăng ký trong Firebase App Check, thời hạn token 7 ngày, **chưa bật Enforce**.
-- Mã: `ReCaptchaV3Provider` → `ReCaptchaEnterpriseProvider`; site key mới chỉ khai báo cho bản beta (`staging`), trang chính bật khi Quản trị duyệt.
+- Mã: `ReCaptchaV3Provider` → `ReCaptchaEnterpriseProvider`; cùng một site key cho bản beta (`staging`) và trang chính (`production`).
 - Miễn phí 10.000 lượt đánh giá / tháng; token 7 ngày nên mỗi máy chỉ tốn vài lượt / tuần.
 
 ## 6.17.1 – Sao lưu tự động hằng tuần chạy thật; khôi phục an toàn hơn (beta 12/12/2026)

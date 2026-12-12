@@ -17,8 +17,8 @@ const PROD: FbConfig = {
 const STAGING: FbConfig | null = null;
 
 // Khóa Fraud Defense / reCAPTCHA Enterprise (site key, công khai) cho App Check; để trống = chưa bật App Check
-// 6.17.2: bật ở beta trước; trang chính điền khi Quản trị duyệt
-const APP_CHECK_KEY: Record<string, string> = { production: '', staging: '6LdIzkUuAAAAABF_ug-eD555Dfyg8QXcPDAgtXME' };
+// 6.17.2: bật ở beta và trang chính (12/12/2026)
+const APP_CHECK_KEY: Record<string, string> = { production: '6LdIzkUuAAAAABF_ug-eD555Dfyg8QXcPDAgtXME', staging: '6LdIzkUuAAAAABF_ug-eD555Dfyg8QXcPDAgtXME' };
 
 export const MODE: string = import.meta.env.MODE;
 export const STRICT: boolean = MODE === 'production' || MODE === 'staging';
