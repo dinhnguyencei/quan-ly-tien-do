@@ -1,5 +1,16 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.17.0 – Hạng mục F: kiểm thử giao diện tự động trong CI (beta 12/12/2026)
+
+- **Playwright trong CI** (`npm run e2e`, job `e2e` chạy mỗi lần đẩy mã, song song với kiểm thử luật) với máy chủ giả, trên **1440×900, 820×1180, 390×844, 360×800**:
+  - mở mọi trang (việc của tôi, tổng quan, nhập tiến độ, nhập nhanh, thí nghiệm cọc, công việc, PTN, báo cáo, nhật ký, cài đặt) – không lỗi JavaScript, **không cuộn ngang**;
+  - nhập nhanh → lưu máy chủ → có trong nhật ký;
+  - quy trình duyệt mẫu: kiểm tra → duyệt – phát hành → trả lại (thiếu lý do bị chặn);
+  - báo cáo tiến độ và báo cáo các dự án (cột Trạm);
+  - mất mạng vẫn nhập được; mạng chậm (Slow 4G giả lập) trang đầu mở trong 30 giây.
+  - 24 / 24 ca đạt; lỗi thì CI giữ ảnh chụp, video thao tác (trace) 7 ngày.
+- **Sửa**: trang Cài đặt trên máy tính bảng (820 px) bị cuộn ngang vì bảng rộng đẩy cả trang (bảng nay cuộn trong khung của nó) – lỗi do chính kiểm thử mới phát hiện.
+
 ## 6.16.0 – Hạng mục E (khóa kỳ) + F (kiểm thử, vận hành, tài liệu) (beta và trang chính 12/12/2026)
 
 - **Khóa kỳ** (Cài đặt → 🔒 Khóa kỳ số liệu phòng thí nghiệm, chỉ Quản trị): chọn dự án + tháng + lý do → khóa; danh sách tháng đã khóa, mở khóa phải ghi lý do; cả hai đều ghi nhật ký PTN. Mẫu (theo ngày lấy mẫu) và đợt thanh toán (theo ngày đề nghị) của tháng đã khóa hiện 🔒 "chỉ xem". Luật chặn đã có từ trước – nay có giao diện.

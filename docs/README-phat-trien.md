@@ -29,6 +29,7 @@ npm ci --legacy-peer-deps
 npm run dev            # http://localhost:5173 – thêm ?mock=1 để dùng máy chủ giả
 npm test               # kiểm thử đơn vị
 npm run coverage       # độ phủ phần tính toán (ngưỡng 60%)
+npm run e2e            # kiểm thử giao diện 4 khổ màn hình (Playwright, máy chủ giả)
 npm run test:rules     # cần Java + Firebase CLI (CI tự chạy)
 npm run build          # bản chính → dist/
 npm run build:beta     # bản beta (--mode staging, base /beta/)
@@ -43,11 +44,13 @@ npx tsc --noEmit -p . && npm run lint
 - Mỗi lần đọc / ghi Firestore phải nghĩ đến hạn mức: 50.000 đọc và 20.000 ghi mỗi ngày cho cả hệ thống. Xem `docs/van-hanh.md`.
 
 ## Kiểm thử giao diện
-Kiểm thử Playwright chạy trên máy phát triển với `?mock=1`, ở các khổ màn hình 1440×900 và 390×844:
-- vai trò;
-- nhập nhanh;
-- quy trình duyệt mẫu;
-- nhật ký;
-- báo cáo theo trạm.
-
-Mọi trang phải mở được và không có lỗi JavaScript.
+`npm run e2e` build bản `--mode test`, rồi chạy `tests/e2e/*.spec.mjs` bằng Playwright với máy chủ giả. CI cũng tự chạy lệnh này ở job `e2e`.
+- Khổ màn hình: 1440×900, 820×1180, 390×844, 360×800.
+- Luồng kiểm tra:
+  - mở mọi trang;
+  - nhập nhanh;
+  - quy trình duyệt mẫu;
+  - báo cáo;
+  - mất mạng;
+  - mạng chậm.
+- Trên máy phát triển cần trình duyệt Chromium. Dùng `npx playwright install chromium`, hoặc đặt `PLAYWRIGHT_BROWSERS_PATH` trỏ tới thư mục Chromium có sẵn.

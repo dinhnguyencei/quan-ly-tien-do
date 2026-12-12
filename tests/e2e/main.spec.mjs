@@ -52,9 +52,15 @@ test('quy trình duyệt mẫu: kiểm tra → duyệt → trả lại có lý d
 
 test('báo cáo: in tiến độ dự án và báo cáo các dự án', async ({ page }) => {
   const errs = await login(page);
+  await page.evaluate(() => {   // thêm dự án thứ hai (báo cáo các dự án chỉ hiện khi có ≥ 2 dự án)
+    const db = JSON.parse(localStorage.getItem('cau-mockdb')), r = (db.docs['meta/registry'] ||= {}); r.projects ||= {};
+    r.projects.main ||= { name: 'Dự án đường bộ cao tốc Quy Nhơn – Pleiku – theo dõi tiến độ 9 cầu', order: 0 };
+    r.projects.p2 = { name: 'Dự án thử nghiệm', order: 9, station: 'Gia Lai' }; localStorage.setItem('cau-mockdb', JSON.stringify(db));
+  });
+  await page.reload(); await page.waitForTimeout(3000);
   await go(page, '#/bao-cao', 3500);
   await expect(page.locator('#report .rp-head')).toBeVisible();
-  await page.locator('[data-act=rpMulti]').click(); await page.waitForTimeout(6000);
+  await page.locator('[data-act=rpMulti]').click({ timeout: 30000 }); await page.waitForTimeout(6000);
   await expect(page.locator('#report table.rpt').first()).toContainText('Trạm');
   expect(errs).toEqual([]);
 });
