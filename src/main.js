@@ -3274,7 +3274,12 @@ function dashPush(delay = 15000) {
       const m = report_M || await report_load(), sm = m.summaryNow(), mon = todayISO().slice(0, 7), key = mon + JSON.stringify(sm);
       if (key === dashLast) return;
       // 6.12: hist[YYYY-MM] = % tổng của tháng (trộn sâu – giữ các tháng trước) → biểu đồ tiến độ theo tháng
-      await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...sm, hist: { [mon]: sm.overall }, by: (ME.email || '').toLowerCase() } }, last: PID });
+      const by = (ME.email || '').toLowerCase();
+      try { await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...sm, hist: { [mon]: sm.overall }, by } }, last: PID }); }
+      catch (e) {   // luật cũ (trước 6.12) chưa nhận kinds / hist → ghi phần cũ để tóm tắt vẫn cập nhật
+        if (e.code !== 'permission-denied') throw e;
+        const { kinds, ...old } = sm; await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...old, by } }, last: PID });
+      }
       dashLast = key;
     } catch (e) { /* không chặn việc nhập liệu – lần lưu sau sẽ thử lại */ }
   }, delay);

@@ -28,7 +28,7 @@ async function load(force) {
 // ---------------------------------------------------------------- biểu đồ SVG nhỏ (một trục, nét mảnh, có nhãn và bảng số liệu bên dưới)
 function lineChart(pts, unit = '%') {
   if (pts.length < 2) return '<p class="small muted">Chưa đủ số liệu theo tháng (số liệu được ghi từ tháng có người cập nhật tiến độ).</p>';
-  const W = 560, H = 180, L = 38, R = 12, T = 12, B = 28, max = Math.max(10, Math.ceil(Math.max(...pts.map(p => p.v)) / 10) * 10);
+  const W = 560, H = 180, L = 38, R = 24, T = 22, B = 28, max = Math.max(10, Math.ceil(Math.max(...pts.map(p => p.v)) / 10) * 10);
   const x = i => L + i * (W - L - R) / (pts.length - 1), y = v => T + (H - T - B) * (1 - v / max);
   const grid = [0, max / 2, max].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="cd-grid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="cd-ax">${v}${unit}</text>`).join('');
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
@@ -36,7 +36,7 @@ function lineChart(pts, unit = '%') {
   const dots = pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" class="cd-dot"><title>${p.l}: ${p.v.toFixed(1)}${unit}</title></circle>`).join('');
   const last = pts[pts.length - 1];
   return `<svg viewBox="0 0 ${W} ${H}" class="cd-svg" role="img" aria-label="Tiến độ trung bình theo tháng">${grid}<path d="${path}" class="cd-line"/>${dots}${lab}
-    <text x="${x(pts.length - 1) - 6}" y="${y(last.v) - 10}" text-anchor="end" class="cd-val">${last.v.toFixed(1)}${unit}</text></svg>`;
+    <text x="${x(pts.length - 1) - 8}" y="${Math.max(14, y(last.v) - 10)}" text-anchor="end" class="cd-val">${last.v.toFixed(1)}${unit}</text></svg>`;
 }
 function barChart(rows) {
   if (!rows.length) return '<p class="small muted">Chưa có phép thử trong tháng.</p>';

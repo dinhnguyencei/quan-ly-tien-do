@@ -1033,3 +1033,12 @@ th.has-term, .kpi span.has-term { text-decoration: underline dotted rgba(100, 11
 .cd-pct i { display: block; height: 100%; background: #2E3192; }
 .th-s { border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; padding: 0; }
 body.dark .cd-line { stroke: #8b8ff0; } body.dark .cd-dot, body.dark .cd-bt i, body.dark .cd-pct i { fill: #8b8ff0; background: #8b8ff0; }
+@media (max-width: 600px) {
+  .cd-tbl thead { display: none; }
+  .cd-tbl, .cd-tbl tbody, .cd-tbl tr, .cd-tbl td { display: block; width: 100%; }
+  .cd-tbl tr { border: 1px solid var(--line, #e3e8ee); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .cd-tbl td { border: 0; padding: 3px 0; text-align: left !important; display: flex; justify-content: space-between; gap: 10px; }
+  .cd-tbl td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
+  .cd-tbl td:first-child { display: block; } .cd-tbl td:first-child::before { content: none; }
+  .cd-svg .cd-ax, .cd-svg .cd-val { font-size: 16px; }
+}
