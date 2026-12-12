@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.12.0 – Hạng mục E (đợt 1): quy trình duyệt kết quả thí nghiệm (beta 12/12/2026)
+## 6.12.0 – Hạng mục E (đợt 1): quy trình duyệt kết quả thí nghiệm (beta và trang chính 12/12/2026)
 
 - **Phép thử (sổ nhận mẫu)** có quy trình 4 bước hiện ngay trong hồ sơ mẫu: **Nháp** (đã nhận mẫu / đang thí nghiệm) → **Đã gửi** → **Đã kiểm tra** → **Đã duyệt – phát hành**.
   - Nút: 📤 Gửi kiểm tra · ✔ Đã kiểm tra (thí nghiệm viên / Trưởng PTN) · ✔ Duyệt – phát hành (Trưởng PTN) · ↩ Trả lại (bắt buộc lý do ≥ 5 ký tự).
