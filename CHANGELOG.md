@@ -1,5 +1,15 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.13.0 – Hạng mục E (đợt 2): nhật ký lọc, xem trước / sau, giữ 12 tháng (beta 12/12/2026)
+
+- **Quản trị → Nhật ký thay đổi** (mô-đun riêng, chỉ tải khi mở):
+  - **Nguồn**: Tiến độ dự án (chọn dự án bất kỳ mình xem được) hoặc **Phòng thí nghiệm & quản trị** (nhật ký PTN – chỉ Quản trị).
+  - **Khoảng ngày**: Từ ngày / Đến ngày, nút nhanh 7 ngày · 30 ngày · Tháng này · Gần nhất. Mặc định vẫn là 200 thay đổi gần nhất của dự án đang mở, cập nhật trực tiếp; chọn khoảng ngày / dự án khác thì đọc 1 lần (tối đa 2.000 dòng), không nghe liên tục.
+  - **Lọc theo cột**: người, hạng mục / chức năng, loại / thao tác (tạo mới, sửa, xóa); xuất Excel đúng bộ lọc.
+  - **Trước / sau**: nhật ký PTN hiện danh sách trường thay đổi và nút xem từng trường trước → sau.
+- **Giữ 12 tháng**: Quản trị bấm "Kiểm tra nhật ký cũ hơn 12 tháng" → **tải tệp sao lưu Excel** → mới bật được nút xóa khỏi máy chủ. Luật mới chỉ cho Quản trị xóa dòng nhật ký cũ hơn 365 ngày, không ai sửa được nhật ký.
+- Kiểm thử: 4 ca so sánh trước / sau, 7 ca luật xóa nhật ký (tổng 217 ca luật đạt).
+
 ## 6.12.0 – Hạng mục E (đợt 1): quy trình duyệt kết quả thí nghiệm (beta và trang chính 12/12/2026)
 
 - **Phép thử (sổ nhận mẫu)** có quy trình 4 bước hiện ngay trong hồ sơ mẫu: **Nháp** (đã nhận mẫu / đang thí nghiệm) → **Đã gửi** → **Đã kiểm tra** → **Đã duyệt – phát hành**.
