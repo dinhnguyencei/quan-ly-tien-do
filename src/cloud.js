@@ -54,9 +54,7 @@ class MockBackend {
     // 6.11 – tệp đính kèm (giản lược: người đã duyệt đọc; trừ BGĐ / chỉ xem không ghi)
     if (col === 'attachments' || col === 'ptnAttachments' || col === 'staffAttachments') { if (col === 'staffAttachments' && role !== 'admin' && this._db().docs['users/' + u?.uid]?.ptn !== 'truong' && u?.ptn !== 'truong') deny0(); if (!['admin', 'editor', 'viewer', 'bgd'].includes(role)) deny0(); if (write && (role === 'bgd' || (role === 'viewer' && col === 'attachments' && !mm(pidOf()).role))) deny0(); return; }
     if (col === 'dashboards') {
-      const ptnR = (this._db().docs['users/' + u?.uid]?.ptn || u?.ptn || '');
-      if (!write) { if (id === 'ptn') { if (role === 'admin' || role === 'bgd' || ptnR) return; deny0(); } if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }
-      if (id === 'ptn' && (role === 'admin' || ['truong', 'tnv', 'ketoan', 'xem'].includes(ptnR))) return;
+      if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; deny0(); }
       const lp = write?.last; if (id === 'company' && lp && (role === 'admin' || role === 'editor' || ['pda', 'nhap'].includes(mm(lp).role))) return;
       deny0();
     }
@@ -147,7 +145,6 @@ class MockBackend {
     this._check(path, data); const db = this._db();
     db.docs[path] = deepMerge(db.docs[path] || {}, data); this._save(db, path);
   }
-  async mergeFields(path, data, fields) { this._check(path, data); const db = this._db(); const cur = { ...(db.docs[path] || {}) }; for (const f of fields) { if (f in data) cur[f] = strip(data[f]); else delete cur[f]; } db.docs[path] = cur; this._save(db, path); }
   async del(path) { this._check(path, { __del: true }); const db = this._db(); delete db.docs[path]; this._save(db, path); }
   async addLogs(list, col = 'logs') {
     this._check(col + '/x', {}); const db = this._db();

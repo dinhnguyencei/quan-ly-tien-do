@@ -264,7 +264,7 @@ const menuHidden = t => t in MENU_FLAGS && !S?.project?.menuShow?.[t];
 // v5.43: quản trị chọn từng mục người dùng được xem (users/{uid}.tabs). Chưa chọn (không có danh sách) = theo vai trò như cũ.
 // Chỉ ẩn mục trên menu và giao diện; quyền đọc / ghi dữ liệu vẫn do vai trò và quy tắc Firestore quyết định.
 const ADMIN_TABS = ['users', 'settings'];
-const TAB_PAIR = { tover: 'overview', tinput: 'table', t3d: 'model', company: 'report' }; // mục của hầm / đường đi cùng mục tương ứng của cầu
+const TAB_PAIR = { tover: 'overview', tinput: 'table', t3d: 'model' }; // mục của hầm / đường đi cùng mục tương ứng của cầu
 const TAB_NAME = { overview: 'Tổng quan hạng mục (cầu, hầm, đường)', table: 'Nhập tiến độ (cầu, hầm, đường)', model: 'Mô hình 3D' };
 const userTabOK = t => !ONLINE || !ME || isAdmin() || !Array.isArray(ME.tabs) || ME.tabs.includes(TAB_PAIR[t] || t);
 const firstTab = () => [...$$('#tabs button[data-tab]')].find(b => !b.hidden)?.dataset.tab || 'summary';
@@ -286,7 +286,7 @@ function renderUsers() {
 }
 // huy hiệu số việc quá hạn trên nút "Công việc"
 let TB_T = 0;
-function taskBadge() { ptnDashPush(); clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden || !PT) return; const n = openRedCount(); setHTML(b, 'Công việc và cảnh báo' + (n ? ` <span class="tk-badge">${n}</span>` : '')); shellBell(n); }, 300); }
+function taskBadge() { clearTimeout(TB_T); TB_T = setTimeout(() => { const b = $('#tabTasks'); if (!b || b.hidden || !PT) return; const n = openRedCount(); setHTML(b, 'Công việc và cảnh báo' + (n ? ` <span class="tk-badge">${n}</span>` : '')); shellBell(n); }, 300); }
 const PTN_TABS = { ptnhome: 'any', staff: 'staff.r', equip: 'equip.r', catalog: 'any', tasks: 'tasks.r', samples: 'smp.r', pay: 'pay.r' };
 const canTab = c => c === 'any' ? ptnRole() !== 'none' : can(c);
 function applyStaffTab() { if (BOOTED && ptnRole() !== 'none' && !PTP) loadPtn().catch(() => { }); for (const [t, c] of Object.entries(PTN_TABS)) { const b = $('#tab-' + t) && $(`#tabs button[data-tab=${t}]`); if (b) b.hidden = !canTab(c); } const sp = $('#ptnSep'); if (sp) sp.hidden = ptnRole() === 'none'; applyMenuFlags(); }
@@ -324,7 +324,7 @@ function render() {
   $('#bridgeInfo').textContent = `${CF.name} · ${CF.km}`;
   document.documentElement.style.setProperty('--done', col('done'));
   document.documentElement.style.setProperty('--cast', col('cast'));
-  ({ company: renderCompany, home: renderHome, quick: renderQuick, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
+  ({ home: renderHome, quick: renderQuick, summary: renderSummary, overview: renderOverview, model: renderSide, table: renderTable, yard: renderYard, tests: renderTests, daily: renderDaily, report: renderReport, tover: renderTOver, t3d: renderT3D, tinput: renderTInput, route: renderRoute, settings: renderSettings, users: renderUsers, logs: renderLogs, staff: PT ? renderStaff : ptnWait('staff'), equip: PT ? renderEquip : ptnWait('equip'), tasks: PT ? renderTasks : ptnWait('tasks'), samples: PT ? renderSamples : ptnWait('samples'), pay: PT ? renderPayments : ptnWait('pay'), ptnhome: PT ? renderPtnHome : ptnWait('ptnhome'), catalog: PT ? PT.renderCatalog : ptnWait('catalog'), ctpay: CTP ? CTP.renderCtpay : () => { const h = $('#tab-ctpay'); if (h) setHTML(h, '<div class="card"><p class="muted">Đang tải…</p></div>'); loadCtp().catch(() => { }); } })[tab]?.();
   if (tab === 'report') { const h = $('#ptnRepHost'); if (h && PT?.ptnRepCardHTML && !h.firstChild) setHTML(h, PT.ptnRepCardHTML()); }
   if (BOOTED) taskBadge();
   termTips($('#tab-' + tab));
@@ -2403,31 +2403,6 @@ addEventListener('att-refresh', () => { if (ONLINE) attach_load().then(m => m.re
 addEventListener('att-cfg', () => { attach_M?.resetCfg(); });
 // 6.11 – lấy lại cấu hình khi quay lại ứng dụng (quản trị vừa bật / tắt)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) attach_M?.resetCfg(); });
-// 6.12 – Bảng điều khiển công ty (lazy) + tóm tắt PTN đẩy lên dashboards/ptn
-let company_P = null, company_M = null;
-const company_ENV = { $, esc, fmtDate, todayISO, ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, regList: () => regList(), projShort: pid => PSHORT(pid),
-  setTab: t => setTab(t), switchProject: pid => switchProject(pid), rerender: () => { if (tab === 'company') render(); },
-  canTab: t => !PTN_TABS[t] || canTab(PTN_TABS[t]) };
-function company_load() { return company_P ||= import('./company.js').then(m => { m.initCompany(company_ENV); company_M = m; return m; }).catch(e => { company_P = null; throw e; }); }
-function renderCompany() { if (company_M) return company_M.renderCompany(); setHTML($('#tab-company'), '<div class="card"><p class="muted">Đang tải…</p></div>'); company_load().then(() => { if (tab === 'company') render(); }).catch(() => toast('Không tải được trang – kiểm tra mạng.')); }
-let pdT = 0;
-function ptnDashPush(delay = 20000) {
-  if (!ONLINE || !ME || !PT || ptnRole() === 'none' || ME.role === 'bgd') return;
-  clearTimeout(pdT);
-  pdT = setTimeout(async () => {
-    try {
-      const m = await company_load(), s = m.ptnSummary(PT, can, regList()), r = ptnRole();
-      if (!['truong', 'ketoan'].includes(r) && !isAdmin()) delete s.pay;          // luật: giá trị chờ thanh toán chỉ Trưởng PTN / Kế toán ghi
-      if (r === 'ketoan' && !isAdmin()) { delete s.eq; delete s.cert; }
-      const keys = Object.keys(s); if (!keys.length) return;
-      const key = JSON.stringify(s), LK = 'ptn-dash-last', old = JSON.parse(localStorage.getItem(LK) || '{}');
-      if (old.k === key && Date.now() - (old.t || 0) < 6 * 3600e3) return;       // không đổi và mới ghi trong 6 giờ → bỏ qua
-      const by = (ME.email || '').toLowerCase(), doc = {}; for (const k of keys) doc[k] = { ...s[k], by };
-      await CLOUD.mergeFields('dashboards/ptn', doc, [...keys, 'at']);
-      localStorage.setItem(LK, JSON.stringify({ k: key, t: Date.now() }));
-    } catch (e) { /* không chặn công việc – lần sau thử lại */ }
-  }, delay);
-}
 function home_load() { return home_P ||= import('./home.js').then(m => { m.initHome(home_ENV); home_M = m; if (tab === 'home') render(); return m; }).catch(e => { home_P = null; throw e; }); }
 function renderHome() { if (home_M) return home_M.renderHome(); setHTML($('#tab-home'), '<div class="card"><p class="muted">Đang tải…</p></div>'); home_load().catch(() => toast('Không tải được trang – kiểm tra mạng rồi thử lại.')); }
 function renderReport(...a) { if (report_M) return report_M.renderReport(...a); report_load().then(m => m.renderReport(...a)).catch(() => { }); }
@@ -2678,7 +2653,6 @@ function bind() {
     if (a.tagName === 'A') e.preventDefault();
     if (home_M && home_M.homeClick(a)) return;
     if (quick_M && quick_M.quickClick(a)) return;
-    if (company_M && company_M.companyClick(a)) return;
     if (act === 'attDel') { e.preventDefault(); e.stopPropagation(); attach_load().then(m => m.attDel(a)); return; }
     if (PT && staffClick(a, e) || PT && equipClick(a) || PT && (tasksClick(a) || samplesClick(a) || paymentsClick(a) || ptnHomeClick(a) || PT.catalogClick(a))) return;
     switch (act) {
@@ -3271,15 +3245,9 @@ function dashPush(delay = 15000) {
   clearTimeout(dashT);
   dashT = setTimeout(async () => {
     try {
-      const m = report_M || await report_load(), sm = m.summaryNow(), mon = todayISO().slice(0, 7), key = mon + JSON.stringify(sm);
+      const m = report_M || await report_load(), sm = m.summaryNow(), key = JSON.stringify(sm);
       if (key === dashLast) return;
-      // 6.12: hist[YYYY-MM] = % tổng của tháng (trộn sâu – giữ các tháng trước) → biểu đồ tiến độ theo tháng
-      const by = (ME.email || '').toLowerCase();
-      try { await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...sm, hist: { [mon]: sm.overall }, by } }, last: PID }); }
-      catch (e) {   // luật cũ (trước 6.12) chưa nhận kinds / hist → ghi phần cũ để tóm tắt vẫn cập nhật
-        if (e.code !== 'permission-denied') throw e;
-        const { kinds, ...old } = sm; await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...old, by } }, last: PID });
-      }
+      await CLOUD.merge('dashboards/company', { projects: { [PID]: { ...sm, by: (ME.email || '').toLowerCase() } }, last: PID });
       dashLast = key;
     } catch (e) { /* không chặn việc nhập liệu – lần lưu sau sẽ thử lại */ }
   }, delay);

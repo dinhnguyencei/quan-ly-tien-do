@@ -1,16 +1,8 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.12.0 – Hạng mục E (đợt 1): Bảng điều khiển công ty (beta 12/12/2026)
+## (6.12.0 – đã gỡ) Bảng điều khiển công ty
 
-- **Bảng điều khiển công ty** (Báo cáo → Bảng điều khiển công ty, địa chỉ `#/bao-cao/cong-ty`) – chỉ đọc 2 tài liệu tóm tắt mỗi lần mở:
-  - Chỉ số: dự án đang chạy, tiến độ trung bình, cảnh báo quá hạn, thiết bị cần hiệu chuẩn, chứng chỉ sắp hết hạn, phép thử trong tháng, giá trị chờ thanh toán (bấm để mở trang chi tiết nếu có quyền).
-  - Biểu đồ tiến độ trung bình theo tháng (12 tháng gần nhất) và phép thử theo trạm trong tháng.
-  - Bảng tối đa 20 dự án: mã, trạm phụ trách, % tổng, % theo loại (cầu / hầm / đường), cảnh báo, cập nhật lần cuối; sắp xếp theo cột; điện thoại hiện dạng thẻ.
-- `dashboards/company` thêm `kinds` (% theo loại) và `hist` (% theo tháng) – ghi cùng lần lưu tiến độ, không thêm lượt ghi. Luật cũ chưa nhận hai trường này thì ứng dụng tự ghi phần cũ.
-- `dashboards/ptn` (mới): tóm tắt phòng thí nghiệm do người trong PTN ghi khi dữ liệu trên máy thay đổi (không đổi thì tối đa 1 lần / 6 giờ); mỗi phần chỉ do người xem được phần đó ghi (giá trị chờ thanh toán: Trưởng PTN / Kế toán). Chỉ Ban giám đốc, quản trị và người trong PTN đọc được.
-- Kiểm thử: 6 ca tính tóm tắt PTN, 2 ca địa chỉ trang, 14 ca luật mới.
-- Lý do: tách tóm tắt PTN khỏi `dashboards/company` để giá trị thanh toán không lộ cho người ngoài PTN; giữ 1 tài liệu / 1 lượt đọc cho mỗi nhóm số liệu.
-- Hạng mục E – thanh toán nhà thầu (làm lại) tạm hoãn theo yêu cầu trước đó ("Chức năng này bỏ qua").
+- Đã làm thử trên beta 12/12/2026 rồi gỡ theo yêu cầu: nội dung trùng với Tổng quan phòng thí nghiệm. Mã nguồn, luật và kiểm thử trở về 6.11.0; luật 6.12 không xuất bản. Bản thử còn trong lịch sử nhánh `ma-nguon` (commit fcbf08c) nếu cần dùng lại.
 
 ## 6.11.0 – Hạng mục D (đợt 2): ảnh / tệp đính kèm lưu Google Drive công ty (beta 11/12/2026, trang chính 12/12/2026)
 

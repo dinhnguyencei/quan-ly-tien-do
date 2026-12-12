@@ -1011,34 +1011,3 @@ th.has-term, .kpi span.has-term { text-decoration: underline dotted rgba(100, 11
 @media (max-width: 600px) { .att-add { min-height: 44px; display: inline-flex; align-items: center; } .att-i, .att-i img, .att-pdf { width: 30vw; } .att-i img, .att-pdf { height: 22vw; } }
 .att-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
 .att-x:hover { color: #b91c1c; }
-
-/* 6.12 – Bảng điều khiển công ty */
-.cd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
-.cd-head h2 { margin: 0 0 2px; font-size: 20px; }
-.cd-tiles .ph-tile.warn b { color: var(--c-soon, #c2410c); }
-.cd-svg { width: 100%; height: auto; max-height: 220px; }
-.cd-grid { stroke: var(--line, #e3e8ee); stroke-width: 1; }
-.cd-ax { font-size: 11px; fill: var(--muted); }
-.cd-line { fill: none; stroke: #2E3192; stroke-width: 2; stroke-linejoin: round; }
-.cd-dot { fill: #2E3192; stroke: var(--card, #fff); stroke-width: 2; }
-.cd-val { font-size: 12px; font-weight: 600; fill: var(--text, #1f2937); }
-.cd-bars { display: grid; gap: 8px; }
-.cd-br { display: grid; grid-template-columns: minmax(80px, 30%) 1fr 48px; align-items: center; gap: 8px; }
-.cd-bl { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-bt { height: 12px; background: var(--bg2, #f1f4f8); border-radius: 4px; overflow: hidden; }
-.cd-bt i { display: block; height: 100%; background: #2E3192; border-radius: 0 4px 4px 0; }
-.cd-br b { text-align: right; font-variant-numeric: tabular-nums; }
-.cd-tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cd-pct { display: inline-block; width: 60px; height: 6px; background: var(--bg2, #eef2f6); border-radius: 3px; vertical-align: middle; overflow: hidden; }
-.cd-pct i { display: block; height: 100%; background: #2E3192; }
-.th-s { border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; padding: 0; }
-body.dark .cd-line { stroke: #8b8ff0; } body.dark .cd-dot, body.dark .cd-bt i, body.dark .cd-pct i { fill: #8b8ff0; background: #8b8ff0; }
-@media (max-width: 600px) {
-  .cd-tbl thead { display: none; }
-  .cd-tbl, .cd-tbl tbody, .cd-tbl tr, .cd-tbl td { display: block; width: 100%; }
-  .cd-tbl tr { border: 1px solid var(--line, #e3e8ee); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-  .cd-tbl td { border: 0; padding: 3px 0; text-align: left !important; display: flex; justify-content: space-between; gap: 10px; }
-  .cd-tbl td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 13px; }
-  .cd-tbl td:first-child { display: block; } .cd-tbl td:first-child::before { content: none; }
-  .cd-svg .cd-ax, .cd-svg .cd-val { font-size: 16px; }
-}
