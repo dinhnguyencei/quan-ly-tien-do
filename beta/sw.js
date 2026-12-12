@@ -1,9 +1,9 @@
 // Service worker – Quản lý tiến độ / PTN LAS-XD 58.042 (v5.34 – sinh khi build)
 // Lưu sẵn giao diện để mở được khi mất mạng. Dữ liệu do Firestore tự lưu trong máy (không qua đây).
 // Trang và cấu hình: lấy mạng trước (luôn có bản mới), mất mạng thì dùng bản đã lưu. Không đụng tới yêu cầu sang tên miền khác (Firebase, Google).
-const CACHE = 'qltd-6.17.0';
+const CACHE = 'qltd-6.17.1';
 // tệp đã đóng gói (tên có mã băm – không đổi nội dung) do vite.config.ts chèn khi build
-const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/index-fEt1GlVm.css", "assets/firebase-yKxvyWDP.js", "assets/index-BbcCT9F6.js", "assets/ptn-B_iTkpPD.js", "assets/wizard-DISP31gG.js", "assets/tab-report-Dm76grow.js", "assets/quick-DnJHSPGb.js", "assets/qr-BgyZiOiO.js", "assets/attach-CMHILQe5.js", "assets/attach-panel-CXQUuAUu.js", "assets/home-Dbjividk.js", "assets/tab-settings-Bcti4wS3.js", "assets/ptnlocks-DcvUTMt8.js", "assets/tab-lin-CNd70VGj.js", "assets/qrcode-TX7ZlNo8.js", "assets/logs-Boosd1Ap.js", "assets/table-DkO6ZbC7.js", "assets/cloud-firebase-DJ7gQTyW.js"];
+const ASSETS = ["assets/cover-hl-YeOeMRiN.webp", "assets/logo-hl-Dl0-BW4P.png", "assets/logo-hl-full-zRa4Nyje.png", "assets/logo-hl-sq-uE7CvPyw.png", "assets/index-fEt1GlVm.css", "assets/firebase-yKxvyWDP.js", "assets/index-Dc2hE2Ej.js", "assets/ptn-BtyjIOr2.js", "assets/wizard-64YjbKem.js", "assets/tab-report-D4s2B_m2.js", "assets/quick-Dnk0sX_N.js", "assets/qr-DJoSBoYl.js", "assets/attach-0FWV2s65.js", "assets/attach-panel-CXQUuAUu.js", "assets/home-DhyusAau.js", "assets/tab-settings-_m1dTRxi.js", "assets/ptnlocks-DcvUTMt8.js", "assets/tab-lin-B1N34ra6.js", "assets/qrcode-TX7ZlNo8.js", "assets/logs-BlT962Eq.js", "assets/table-h0A9rdyd.js", "assets/cloud-firebase-IOT3FOsf.js"];
 const CORE = ['./', 'index.html', 'cau-config.js', ...ASSETS];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(K => Promise.all(K.filter(k => k.startsWith('qltd-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
