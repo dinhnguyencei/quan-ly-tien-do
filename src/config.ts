@@ -16,8 +16,9 @@ const PROD: FbConfig = {
 // Điền khi đã tạo dự án Firebase "tien-do-staging" (Firebase Console → Cài đặt dự án → Ứng dụng web → cấu hình)
 const STAGING: FbConfig | null = null;
 
-// Khóa reCAPTCHA v3 (site key, công khai) cho App Check; để trống = chưa bật App Check
-const APP_CHECK_KEY: Record<string, string> = { production: '', staging: '' };
+// Khóa Fraud Defense / reCAPTCHA Enterprise (site key, công khai) cho App Check; để trống = chưa bật App Check
+// 6.17.2: bật ở beta trước; trang chính điền khi Quản trị duyệt
+const APP_CHECK_KEY: Record<string, string> = { production: '', staging: '6LdIzkUuAAAAABF_ug-eD555Dfyg8QXcPDAgtXME' };
 
 export const MODE: string = import.meta.env.MODE;
 export const STRICT: boolean = MODE === 'production' || MODE === 'staging';

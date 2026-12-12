@@ -18,8 +18,8 @@ export class FirebaseBackend {
     this.kind = 'firebase';
     this.projectId = config.projectId;
     this.app = initializeApp(config);
-    // 6.0 – App Check (reCAPTCHA v3): bật khi đã khai báo site key trong src/config.ts; thời hạn token đặt 7 ngày trong Firebase Console
-    if (APP_CHECK_SITE_KEY) import('firebase/app-check').then(m => { try { m.initializeAppCheck(this.app, { provider: new m.ReCaptchaV3Provider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); } });
+    // 6.17.2 – App Check dùng Fraud Defense (reCAPTCHA Enterprise): Firebase đã ngừng cho đăng ký reCAPTCHA v3 cổ điển. Bật khi đã khai báo site key trong src/config.ts; thời hạn token 7 ngày đặt trong Firebase Console
+    if (APP_CHECK_SITE_KEY) import('firebase/app-check').then(m => { try { m.initializeAppCheck(this.app, { provider: new m.ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) { console.warn('App Check', e); } });
     this.auth = getAuth(this.app);
     setPersistence(this.auth, browserLocalPersistence).catch(() => {});
     try {

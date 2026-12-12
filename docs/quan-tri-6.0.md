@@ -17,10 +17,11 @@ Làm theo thứ tự. Mỗi bước ghi rõ nơi bấm. Không gửi khóa bí m
 1. Firebase Console (dự án chính) → **Authentication → Users** → tìm email quản trị → chép cột **User UID**.
 2. Gửi UID cho Claude để điền vào `adminUids()` trong `firebase/firestore.rules`; sau đó bỏ email dự phòng.
 
-## 4. App Check (reCAPTCHA v3)
-1. google.com/recaptcha/admin → **Create** → reCAPTCHA **v3** → tên miền `quan-ly-tien-do.pages.dev`, `beta.quan-ly-tien-do.pages.dev` → Submit. Chép **Site key** (công khai) gửi Claude; **Secret key** giữ lại.
-2. Firebase Console → **App Check → Apps → Web app → reCAPTCHA** → dán **Secret key** → **Token time to live = 7 days** → Save.
-3. **KHÔNG** bấm Enforce. Sau 1 tuần xem **App Check → APIs → Cloud Firestore**: nếu > 95% yêu cầu "Verified" và lượt đánh giá reCAPTCHA < 5.000/tháng thì mới bấm **Enforce**.
+## 4. App Check (Fraud Defense / reCAPTCHA Enterprise)
+> **Đã làm 12/12/2026**: Firebase đã khóa cách đăng ký reCAPTCHA v3 cổ điển (ô Secret key bị vô hiệu), nên dùng **Fraud Defense**. Khóa "Quan ly tien do" (tên miền `quan-ly-tien-do.pages.dev`, dự án `tien-do-9-cau`) đã đăng ký cho ứng dụng web `tien-do-cau`, TTL 7 ngày, **chưa Enforce**. Site key nằm trong `src/config.ts` (`APP_CHECK_KEY`). Không có khóa bí mật nào.
+1. console.cloud.google.com → Security → **Fraud Defense → Keys** → tạo khóa Website, kiểu score, tên miền `quan-ly-tien-do.pages.dev` (bao gồm cả `/beta`). Chép **ID khóa** (site key, công khai).
+2. Firebase Console → **App Check → Applications → tien-do-cau → Fraud Defense** → dán site key → TTL **7 ngày** → Save.
+3. **KHÔNG** bấm Enforce. Sau 1 tuần xem **App Check → API → Cloud Firestore**: nếu > 95% yêu cầu "Verified" và lượt đánh giá < 5.000/tháng thì mới bấm **Enforce** (Firestore, rồi Authentication).
 
 ## 5. Giới hạn khóa API theo tên miền
 > **Đã làm 12/12/2026**: Browser key có giới hạn Websites (4 địa chỉ dưới) + 25 API. Đã kiểm tra trang chính đăng nhập, tải dữ liệu bình thường. Google từng ghi nhận khóa bị gọi tới dịch vụ geocoding (ứng dụng không dùng) – nay bị chặn.
