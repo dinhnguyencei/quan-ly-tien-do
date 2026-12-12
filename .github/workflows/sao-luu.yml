@@ -12,11 +12,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: { ref: ma-nguon }
+        with: { ref: ma-nguon, sparse-checkout: scripts, sparse-checkout-cone-mode: true }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i --no-save firebase-admin@13
-      - run: node scripts/backup.mjs
+      # Chỉ cài firebase-admin trong thư mục riêng (không cài cả bộ công cụ phát triển)
+      - run: mkdir -p /tmp/saoluu && cp scripts/backup.mjs /tmp/saoluu/ && cd /tmp/saoluu && npm init -y >/dev/null && npm i firebase-admin@13
+      - working-directory: /tmp/saoluu
+        run: node backup.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
