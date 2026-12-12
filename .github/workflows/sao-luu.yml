@@ -1,0 +1,24 @@
+# 6.17 – Sao lưu Firestore hằng tuần (2:00 sáng Chủ nhật giờ Việt Nam = 19:00 thứ Bảy UTC).
+# Lịch chạy (schedule) của GitHub chỉ đọc nhánh mặc định (main) nên tệp này nằm ở main; mã sao lưu lấy từ nhánh ma-nguon.
+# Secrets cần có (Settings → Secrets and variables → Actions): FIREBASE_SERVICE_ACCOUNT, BACKUP_PASSWORD, DRIVE_WEBAPP_URL, DRIVE_WEBAPP_TOKEN
+name: Sao lưu Firestore
+on:
+  schedule: [{ cron: '0 19 * * 6' }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ma-nguon }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save firebase-admin@13
+      - run: node scripts/backup.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+          DRIVE_WEBAPP_URL: ${{ secrets.DRIVE_WEBAPP_URL }}
+          DRIVE_WEBAPP_TOKEN: ${{ secrets.DRIVE_WEBAPP_TOKEN }}
