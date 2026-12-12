@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.16.0 – Hạng mục E (khóa kỳ) + F (kiểm thử, vận hành, tài liệu) (beta 12/12/2026)
+## 6.16.0 – Hạng mục E (khóa kỳ) + F (kiểm thử, vận hành, tài liệu) (beta và trang chính 12/12/2026)
 
 - **Khóa kỳ** (Cài đặt → 🔒 Khóa kỳ số liệu phòng thí nghiệm, chỉ Quản trị): chọn dự án + tháng + lý do → khóa; danh sách tháng đã khóa, mở khóa phải ghi lý do; cả hai đều ghi nhật ký PTN. Mẫu (theo ngày lấy mẫu) và đợt thanh toán (theo ngày đề nghị) của tháng đã khóa hiện 🔒 "chỉ xem". Luật chặn đã có từ trước – nay có giao diện.
 - **Vận hành** (Cài đặt → Hạn mức sử dụng Firestore):
@@ -11,7 +11,7 @@
 - **Tài liệu** (`docs/`): `README-phat-trien.md` (cấu trúc, lệnh, quy tắc mã), `so-do-du-lieu.md`, `ma-tran-quyen.md`, `van-hanh.md` (phát hành, quay lại 1 thao tác, khôi phục, hạn mức, **phương án tách PTN sang Firebase project thứ hai** khi sắp vượt hạn mức), `huong-dan-quan-tri.md`, `huong-dan-su-dung-1-trang.md` (6 vai trò). Trợ giúp trong ứng dụng cập nhật quy trình duyệt mẫu, khóa kỳ, nhật ký, báo cáo theo trạm.
 - Sửa: thẻ Cài đặt mở rộng không hiện khi thiếu hàm ngày (môi trường Cài đặt thiếu `todayISO`).
 
-## 6.15.0 – Hạng mục E (đợt 3): báo cáo theo trạm, chữ ký Lập / Kiểm tra / Duyệt (beta 12/12/2026)
+## 6.15.0 – Hạng mục E (đợt 3): báo cáo theo trạm, chữ ký Lập / Kiểm tra / Duyệt (beta 12/12/2026, trang chính cùng 6.16.0)
 
 - **Báo cáo các dự án** (Báo cáo → 🗂 Các dự án): thêm cột **Trạm**, ô chọn **Trạm** (lọc chỉ các dự án của trạm đó, tiêu đề "… – TRẠM …"), bảng **Tổng hợp theo trạm** (số dự án, % trung bình, tăng trong kỳ, cảnh báo). Xuất Excel theo đúng trạm đã chọn. **Ban giám đốc** nay cũng xem được báo cáo các dự án (trước chỉ Quản trị).
 - **Báo cáo tháng phòng thí nghiệm**: chọn phạm vi **Toàn PTN · Theo trạm · Theo dự án**. Toàn PTN có thêm mục "0. Tổng hợp theo trạm" (mẫu nhận, chỉ tiêu, phiếu phát hành). Khung ký 3 ô: **Người lập** (tên người lập) · **Người kiểm tra** · **Duyệt – Trưởng phòng thí nghiệm**.
