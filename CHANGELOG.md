@@ -10,7 +10,7 @@
   - Quản trị bật ở **Cài đặt → 📎 Ảnh / tệp đính kèm** (dán địa chỉ Web App, nút Kiểm tra kết nối). Hướng dẫn: `docs/anh-dinh-kem.md`, mã: `apps-script/attach-drive.gs`.
 - CSP (`_headers`) thêm `script.google.com`, `script.googleusercontent.com` (kết nối) và `drive.google.com` (ảnh) – **chưa áp dụng trên trang chính** (cần duyệt).
 
-## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12, trang chính 12/12/2026)
+## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12/2026; lên trang chính cùng 6.11.0 ngày 12/12/2026)
 
 - **Hiệu năng**
   - Three.js và mô-đun 3D (≈ 170 KB gzip) **không tải lúc mở ứng dụng**: chỉ tải khi mở trang có mô hình (Mô hình 3D, Nhập tiến độ cầu, 3D hầm / tuyến). Service worker không tải sẵn các tệp này (lưu lại sau lần dùng đầu để dùng khi mất mạng).
