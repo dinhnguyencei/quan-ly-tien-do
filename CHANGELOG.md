@@ -1,6 +1,6 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
-## 6.11.0 – Hạng mục D (đợt 2): ảnh / tệp đính kèm lưu Google Drive công ty (beta 11/12/2026)
+## 6.11.0 – Hạng mục D (đợt 2): ảnh / tệp đính kèm lưu Google Drive công ty (beta 11/12, trang chính 12/12/2026)
 
 - **📎 Ảnh / tệp đính kèm** ở: Nhập nhanh (cấu kiện), lý lịch thiết bị (giấy hiệu chuẩn), hồ sơ mẫu (ảnh mẫu, biên bản lấy mẫu), hồ sơ nhân sự (bằng cấp, chứng chỉ – chỉ Trưởng PTN).
   - Nén trên máy: cạnh dài ≤ 1600 px, ≤ 300 KB (ảnh 12 MP 9 MB → 258 KB); giữ ngày giờ chụp (EXIF). Nhận ảnh JPEG/PNG/WebP và PDF ≤ 8 MB.
@@ -10,7 +10,7 @@
   - Quản trị bật ở **Cài đặt → 📎 Ảnh / tệp đính kèm** (dán địa chỉ Web App, nút Kiểm tra kết nối). Hướng dẫn: `docs/anh-dinh-kem.md`, mã: `apps-script/attach-drive.gs`.
 - CSP (`_headers`) thêm `script.google.com`, `script.googleusercontent.com` (kết nối) và `drive.google.com` (ảnh) – **chưa áp dụng trên trang chính** (cần duyệt).
 
-## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12/2026)
+## 6.10.0 – Hạng mục D (đợt 1): nhẹ lần tải đầu, Nhập nhanh quét QR, giao diện điện thoại (beta 11/12, trang chính 12/12/2026)
 
 - **Hiệu năng**
   - Three.js và mô-đun 3D (≈ 170 KB gzip) **không tải lúc mở ứng dụng**: chỉ tải khi mở trang có mô hình (Mô hình 3D, Nhập tiến độ cầu, 3D hầm / tuyến). Service worker không tải sẵn các tệp này (lưu lại sau lần dùng đầu để dùng khi mất mạng).
@@ -41,7 +41,7 @@
 - **Chú thích thuật ngữ**: tiêu đề cột / ô số trùng thuật ngữ có gạch chấm, rê chuột hiện giải thích.
 - Kiểm thử: 20/20 unit; kịch bản 350 thiết bị (trang, sắp xếp hạn hiệu chuẩn, tìm, chọn tất cả 88 đang lọc, mở hồ sơ), 25 nhân sự; tour 7 bước, Esc, không hiện lại sau khi xong; trợ giúp theo vai trò; hồi quy mọi tab và các kịch bản trước.
 
-## 6.8.0 – Hạng mục C (đợt 2b): hệ thống thiết kế, biểu tượng SVG, bảng dữ liệu dùng chung (beta 11/12/2026)
+## 6.8.0 – Hạng mục C (đợt 2b): hệ thống thiết kế, biểu tượng SVG, bảng dữ liệu dùng chung (beta 11/12, trang chính 12/12/2026)
 
 - **Biến thiết kế** `src/tokens.css`: màu theo logo (#2E3192, #ED1C24, #0b3b66), màu trạng thái (`--c-done` đỏ = đã thi công; `--c-late` tím = quá hạn; `--c-soon` cam = sắp đến hạn; `--c-ok`, `--c-info`), cỡ chữ, khoảng cách, bo góc, bóng; bản tối riêng.
 - **4 mốc màn hình** (≤ 600 · ≤ 900 · ≤ 1200 · > 1200) thay 17 mốc cũ (640, 700, 720, 760, 800, 820, 1000, 1100, 1250, 1280, 1300, 1400, 1500…). Kiểm bằng ảnh chụp 14 trang × 5 độ rộng (390/768/1024/1366/1440) trước–sau, so từng điểm ảnh: chỉ 3/70 ảnh đổi, đều có chủ ý (Tổng quan cầu 3 cột ở 1366; vòng % hiện ở Tổng quan dự án 1366/1440). Thanh đầu gọn ở mọi độ rộng (trước: ≤ 1500 px). Container query cho trang Việc của tôi.
@@ -51,7 +51,7 @@
 - Lỗi bắt được nhờ test: dòng bảng `<tr>` làm sạch rời (ngoài `<table>`) bị bỏ → cuộn ảo dựng trong bảng tạm rồi chuyển dòng. Đã rà toàn bộ mã: không chỗ nào khác gắn dòng bảng rời.
 - Kiểm thử: 20/20 unit (thêm 7 test bảng, môi trường jsdom), kịch bản 500 dòng nhật ký (lọc, sắp xếp, trang, cột, Excel 75 dòng đang lọc), hồi quy mọi tab, Ctrl+K, địa chỉ trang, vai trò, trình tạo dự án.
 
-## 6.7.0 – Hạng mục C (đợt 2a): "Việc của tôi hôm nay", menu 5 nhóm thu gọn được (beta 11/12/2026)
+## 6.7.0 – Hạng mục C (đợt 2a): "Việc của tôi hôm nay", menu 5 nhóm thu gọn được (beta 11/12, trang chính 12/12/2026)
 
 - **Trang chủ "Việc của tôi hôm nay"** (`src/home.js`, `#/viec-cua-toi`, mặc định khi mở lần đầu, logo trên thanh đầu cũng về đây):
   - Ô số: quá hạn, sắp đến hạn (≤ 7 ngày), cọc cần siêu âm / PDA / khoan mùn (dự án đang mở), phép thử cần nhập / duyệt, thiết bị cần hiệu chuẩn / sửa, chứng chỉ sắp hết hạn – chỉ hiện nguồn người dùng được xem theo quyền.
@@ -65,7 +65,7 @@
 - 6.7.1: Việc của tôi tính cả thiết bị **chưa nhập ngày hiệu chuẩn** (mức "cần bổ sung hồ sơ") – khớp với ô "quá hạn" ở Tổng quan phòng thí nghiệm.
 - Kiểm thử: 13/13 unit, kịch bản Việc của tôi (có cảnh báo cọc quá hạn → bấm → đúng trang), thu gọn nhóm, hồi quy mọi tab, Ctrl+K, địa chỉ trang.
 
-## 6.6.0 – Hạng mục C (đợt 1): địa chỉ trang, tìm nhanh Ctrl+K, dự án yêu thích, dải ngày cũ (beta 11/12/2026)
+## 6.6.0 – Hạng mục C (đợt 1): địa chỉ trang, tìm nhanh Ctrl+K, dự án yêu thích, dải ngày cũ (beta 11/12, trang chính 12/12/2026)
 
 - **Mỗi trang có địa chỉ riêng** (`src/router.js`): `#/du-an/{dự án}/{trang}/{hạng mục}`, `#/ptn/{trang}`, `#/quan-tri/{trang}`, `#/bao-cao`; thêm `?ngay=YYYY-MM-DD` khi đang xem ngày cũ. Gửi link là người nhận mở đúng dự án, trang, cầu/hầm và ngày xem; nút Quay lại / Tiến tới của trình duyệt dùng được. Link sai hoặc dự án không được xem → báo và mở dự án gần nhất.
 - **Tìm nhanh Ctrl+K** (hoặc nút kính lúp trên thanh đầu): trang, dự án, hạng mục, cấu kiện, block hầm, mẫu, thiết bị, phép thử, nhân sự; gõ không dấu vẫn tìm được; ↑ ↓ Enter để chọn, Esc để đóng.
@@ -80,7 +80,7 @@
 - Lỗi: tab đang mở bản cũ không tải được phần tải sau (Cài đặt, Báo cáo, 3D…) vì bản mới đã xóa tệp mã cũ trên máy chủ → trang trống, báo "Không tải được phần này".
 - Sửa: (1) triển khai giữ tệp mã của 2 bản gần nhất (`scripts/deploy.py`), (2) ứng dụng bắt sự kiện `vite:preloadError` → tự tải lại trang 1 lần để nhận bản mới (tối đa 1 lần / 2 phút).
 
-## 6.5.0 – Hạng mục B (phần 5): tóm tắt công ty 1 lượt đọc (beta 11/12/2026)
+## 6.5.0 – Hạng mục B (phần 5): tóm tắt công ty 1 lượt đọc (beta 11/12, trang chính 12/12/2026)
 
 - `dashboards/company`: mỗi dự án một mục (tên, loại, % hoàn thành, số hạng mục, số cảnh báo quá hạn, người cập nhật, giờ máy chủ).
   - Người nhập được dự án (quản trị, nhập liệu có công trình trong dự án, phụ trách / nhập liệu hiện trường) tự ghi mục của dự án đang mở: 15 giây sau lần lưu tiến độ (gộp nhiều lần lưu), và 45 giây sau khi mở dự án. Không đổi thì không ghi.
@@ -89,7 +89,7 @@
 - Kiểm thử: 172/172 ca luật (thêm 14 ca tóm tắt), hồi quy mọi tab.
 - **Luật 6.5 chưa xuất bản** (gồm cả 6.4 lưu trữ): trước khi xuất bản, ghi/đọc tóm tắt bị từ chối và ứng dụng tự dùng cách đọc đầy đủ như 6.3.
 
-## 6.4.0 – Hạng mục B (phần 4): trình tạo dự án, lưu trữ dự án (beta 11/12/2026)
+## 6.4.0 – Hạng mục B (phần 4): trình tạo dự án, lưu trữ dự án (beta 11/12, trang chính 12/12/2026)
 
 - **Trình tạo dự án** 5 bước (Loại & cách tạo → Thông tin chung → Hạng mục → Phụ trách dự án → Xem lại & tạo), mô-đun `src/wizard.js` tải khi cần.
   - Loại: cầu · hầm · hỗn hợp (cầu + hầm + đường).
@@ -104,7 +104,7 @@
 - Kiểm thử: 158/158 ca luật (thêm 9 ca lưu trữ), tạo thử 4 kiểu dự án trên máy chủ giả, hồi quy mọi tab 1440/390.
 - **Luật 6.4 chưa xuất bản**: trước khi xuất bản, trạng thái Lưu trữ chỉ khóa trên giao diện.
 
-## 6.3.0 – Hạng mục B (phần 3): vai trò theo dự án, Ban giám đốc (beta 11/12/2026)
+## 6.3.0 – Hạng mục B (phần 3): vai trò theo dự án, Ban giám đốc (beta 11/12, trang chính 12/12/2026)
 
 > **Luật 6.3 đã xuất bản lên tien-do-9-cau ngày 11/12/2026** (bản trong Console khớp mã băm với bản đã qua 149 test). Trang chính 6.2 và beta 6.3 đọc dữ liệu bình thường. Luật 6.0 còn trong lịch sử Console để quay lại.
 
@@ -144,7 +144,7 @@ Không chuyển dữ liệu, không đổi đường dẫn cũ. Người dùng c
 ### Kiểm thử
 - Vitest 6/6; Emulator 98/98 (thêm: ghi không kèm giờ máy chủ / giờ tự đặt bị từ chối, đồng bộ progress theo updatedAt); Playwright mọi tab không lỗi.
 
-## 6.1.0 – Hạng mục B (phần 1): giảm lượt đọc trang Phòng thí nghiệm (beta 11/12/2026)
+## 6.1.0 – Hạng mục B (phần 1): giảm lượt đọc trang Phòng thí nghiệm (beta 11/12, trang chính 12/12/2026)
 
 ### Đã làm
 - **Đồng bộ theo phần thay đổi** (`src/data/sync.ts`, `src/data/fsync.js`) cho 10 tập PTN: thiết bị, hiệu chuẩn, điều chuyển, danh mục phép thử, nhân sự, phân công, công việc, mẫu, thanh toán, đơn giá.
