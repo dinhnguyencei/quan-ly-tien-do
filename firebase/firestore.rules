@@ -286,13 +286,28 @@ service cloud.firestore {
       let dt = d.get(dateKey, '');
       return p is string && dt is string && dt.size() >= 7 && exists(/databases/$(database)/documents/locks/$(p + '_' + dt[0:7]));
     }
+    // 6.12 – quy trình duyệt kết quả: đã gửi (review) → đã kiểm tra (checked) → đã duyệt – phát hành (issued)
+    //   người nhập kết quả (kqBy) ≠ người kiểm tra ≠? (không bắt buộc) ; người duyệt ≠ người nhập kết quả;
+    //   trả lại (về received / testing) phải có lý do ≥ 5 ký tự, đúng người trả lại; sửa kết quả sau khi kiểm tra / phát hành phải duyệt lại.
+    function sampleFlow(o) {
+      let n = D().get('status', 'received');
+      let ch = o == '' ? D().keys() : changed();
+      let kq = ch.hasAny(['kq', 'ketLuan']);
+      let kqOk = !ch.hasAny(['kq']) || D().get('kqBy', '') == myEmail();
+      let toChecked = n != 'checked' || (o == 'checked' && !kq) || (o == 'review' && D().get('checkBy', '') == myEmail() && D().get('kqBy', '') != myEmail());
+      let toIssued = n != 'issued' || (o == 'issued' && !kq) || (o == 'checked' && !kq && D().get('duyetBy', '') == myEmail() && D().get('kqBy', '') != myEmail());
+      let back = !(o in ['review', 'checked', 'issued'] && n in ['received', 'testing'])
+        || (D().get('traLai', null) is map && D().traLai.get('lyDo', '') is string && D().traLai.lyDo.size() >= 5 && D().traLai.get('by', '') == myEmail());
+      return kqOk && toChecked && toIssued && back;
+    }
     function sampleCreate() {
       let c = me();
-      return sane(80) && !lockedBy(D(), 'ngayLay') && (ptnC(c, ['truong']) || (ptnC(c, ['tnv']) && notIssued(D())));
+      return sane(80) && !lockedBy(D(), 'ngayLay') && D().get('status', 'received') in ['received', 'testing', 'review'] && sampleFlow('')
+        && (ptnC(c, ['truong']) || (ptnC(c, ['tnv']) && notIssued(D())));
     }
     function sampleUpdate() {
       let c = me();
-      return sane(80) && (c.adm || (!lockedBy(resource.data, 'ngayLay') && !lockedBy(D(), 'ngayLay')
+      return sane(80) && sampleFlow(resource.data.get('status', 'received')) && (c.adm || (!lockedBy(resource.data, 'ngayLay') && !lockedBy(D(), 'ngayLay')
         && (ptnC(c, ['truong']) || (ptnC(c, ['tnv']) && notIssued(resource.data) && notIssued(D())))));
     }
     function payWrite(isUpdate) {

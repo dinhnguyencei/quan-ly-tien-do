@@ -1011,3 +1011,13 @@ th.has-term, .kpi span.has-term { text-decoration: underline dotted rgba(100, 11
 @media (max-width: 600px) { .att-add { min-height: 44px; display: inline-flex; align-items: center; } .att-i, .att-i img, .att-pdf { width: 30vw; } .att-i img, .att-pdf { height: 22vw; } }
 .att-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 12px; }
 .att-x:hover { color: #b91c1c; }
+/* 6.12 – quy trình duyệt kết quả thí nghiệm */
+.sm-flow { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line, #e3e8ee); border-radius: 8px; background: var(--bg2, #f7f9fb); }
+.sm-steps { display: flex; gap: 0; list-style: none; padding: 0; margin: 0 0 6px; counter-reset: st; flex-wrap: wrap; }
+.sm-steps li { counter-increment: st; flex: 1; min-width: 90px; font-size: 13px; color: var(--muted); padding: 4px 6px; border-bottom: 3px solid var(--line, #dfe5ec); }
+.sm-steps li::before { content: counter(st) ". "; }
+.sm-steps li.done { color: inherit; border-color: #2E3192; }
+.sm-steps li.cur { color: #2E3192; font-weight: 700; border-color: #2E3192; }
+.sm-ret { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #b91c1c; background: #fef2f2; font-size: 13px; }
+.sm-flow .btns { flex-wrap: wrap; align-items: center; } .sm-flow #smRet { flex: 1; min-width: 180px; }
+body.dark .sm-ret { background: #3a1d1d; } body.dark .sm-steps li.cur, body.dark .sm-steps li.done { border-color: #8b8ff0; } body.dark .sm-steps li.cur { color: #8b8ff0; }

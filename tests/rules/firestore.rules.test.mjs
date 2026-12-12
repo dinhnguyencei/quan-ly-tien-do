@@ -313,3 +313,27 @@ describe('6.11 Tệp đính kèm nhân sự (thông tin cá nhân)', () => {
   it('thí nghiệm viên không đọc được', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'staffAttachments', 'c1'), S({ at: new Date() }))); await assertFails(getDoc(doc(U('tnv1'), 'staffAttachments', 'c1'))); });
   it('thiết bị không ghi vào ptnAttachments với kind staff', () => assertFails(setDoc(doc(U('tr1'), 'ptnAttachments', 'c1'), S())));
 });
+
+// ---------------------------------------------------------------- 6.12 quy trình duyệt kết quả thí nghiệm
+describe('6.12 – quy trình duyệt mẫu thí nghiệm', () => {
+  const base = { projectId: 'main', ngayLay: '2026-12-01', chiTieu: [1], kq: { _: { giaTri: '30', dat: true } }, kqBy: 'tnv1@x.vn', ketLuan: 'dat' };
+  const seed = (o) => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'samples', 'S1'), { ...base, ...o }));
+  beforeEach(() => env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'users', 'tnv2'), { email: 'tnv2@x.vn', role: 'viewer', bridges: [], ptn: 'tnv' });
+  }));
+  const upd = (db, o) => setDoc(doc(db, 'samples', 'S1'), o);
+  it('nhập kết quả phải ghi đúng người nhập', async () => { await seed({ status: 'testing', kq: {} }); await assertFails(upd(U('tnv1'), { ...base, status: 'testing', kqBy: 'khac@x.vn' })); });
+  it('nhập kết quả, gửi kiểm tra', async () => { await seed({ status: 'testing', kq: {} }); await assertSucceeds(upd(U('tnv1'), { ...base, status: 'review' })); });
+  it('người khác kiểm tra', async () => { await seed({ status: 'review' }); await assertSucceeds(upd(as('tnv2', 'tnv2@x.vn'), { ...base, status: 'checked', checkBy: 'tnv2@x.vn' })); });
+  it('Tấn công: người nhập tự kiểm tra', async () => { await seed({ status: 'review' }); await assertFails(upd(U('tnv1'), { ...base, status: 'checked', checkBy: 'tnv1@x.vn' })); });
+  it('Tấn công: kiểm tra ghi tên người khác', async () => { await seed({ status: 'review' }); await assertFails(upd(as('tnv2', 'tnv2@x.vn'), { ...base, status: 'checked', checkBy: 'tr1@x.vn' })); });
+  it('Trưởng PTN duyệt sau khi đã kiểm tra', async () => { await seed({ status: 'checked', checkBy: 'tnv2@x.vn' }); await assertSucceeds(upd(U('tr1'), { ...base, status: 'issued', checkBy: 'tnv2@x.vn', duyetBy: 'tr1@x.vn' })); });
+  it('Tấn công: duyệt khi chưa kiểm tra', async () => { await seed({ status: 'review' }); await assertFails(upd(U('tr1'), { ...base, status: 'issued', duyetBy: 'tr1@x.vn' })); });
+  it('Tấn công: người nhập kết quả tự duyệt', async () => { await seed({ status: 'checked', kqBy: 'tr1@x.vn', checkBy: 'tnv2@x.vn' }); await assertFails(upd(U('tr1'), { ...base, kqBy: 'tr1@x.vn', status: 'issued', checkBy: 'tnv2@x.vn', duyetBy: 'tr1@x.vn' })); });
+  it('Tấn công: sửa kết quả rồi duyệt luôn', async () => { await seed({ status: 'checked', checkBy: 'tnv2@x.vn' }); await assertFails(upd(U('tr1'), { ...base, kq: { _: { giaTri: '35', dat: true } }, kqBy: 'tr1@x.vn', status: 'issued', duyetBy: 'tr1@x.vn' })); });
+  it('Tấn công: sửa kết quả đã phát hành mà giữ trạng thái phát hành', async () => { await seed({ status: 'issued', duyetBy: 'tr1@x.vn' }); await assertFails(upd(U('tr1'), { ...base, kq: { _: { giaTri: '35', dat: true } }, kqBy: 'tr1@x.vn', status: 'issued', duyetBy: 'tr1@x.vn' })); });
+  it('Tấn công: trả lại không có lý do', async () => { await seed({ status: 'review' }); await assertFails(upd(as('tnv2', 'tnv2@x.vn'), { ...base, status: 'testing' })); });
+  it('trả lại có lý do', async () => { await seed({ status: 'review' }); await assertSucceeds(upd(as('tnv2', 'tnv2@x.vn'), { ...base, status: 'testing', traLai: { lyDo: 'Sai đơn vị kết quả', by: 'tnv2@x.vn', at: '2026-12-12' } })); });
+  it('Tấn công: trả lại mạo danh', async () => { await seed({ status: 'checked', checkBy: 'tnv2@x.vn' }); await assertFails(upd(U('tr1'), { ...base, status: 'testing', traLai: { lyDo: 'Sai đơn vị kết quả', by: 'tnv2@x.vn' } })); });
+  it('Tấn công: tạo mẫu ở trạng thái đã phát hành', () => assertFails(setDoc(doc(U('tr1'), 'samples', 'S9'), { ...base, kqBy: 'tr1@x.vn', status: 'issued' })));
+});

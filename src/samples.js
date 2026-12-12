@@ -18,7 +18,7 @@ const today = () => C.todayISO();
 const daysTo = d => Math.round((Date.parse(d) - Date.parse(today())) / 864e5);
 const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const esc = s => C.esc(s ?? '');
-export const ST_SM = { received: ['unk', 'Đã nhận mẫu'], testing: ['soon', 'Đang thí nghiệm'], review: ['soon', 'Chờ duyệt'], issued: ['ok', 'Đã phát hành'] };
+export const ST_SM = { received: ['unk', 'Đã nhận mẫu'], testing: ['soon', 'Đang thí nghiệm'], review: ['soon', 'Đã gửi – chờ kiểm tra'], checked: ['soon', 'Đã kiểm tra – chờ duyệt'], issued: ['ok', 'Đã duyệt – phát hành'] };
 const GRP = [['I.', 'XM', 'Xi măng'], ['II.', 'BT', 'Bê tông'], ['III.', 'CL', 'Cốt liệu'], ['IV.', 'DAT', 'Đất, CPĐD'], ['V.', 'THEP', 'Thép'], ['VI.', 'BTN', 'Bê tông nhựa'], ['VII.', 'BK', 'Bột khoáng'], ['VIII.', 'NHUA', 'Nhựa đường'], ['IX.', 'HT', 'Hiện trường'], ['X.', 'BEN', 'Bentonite'], ['XI.', 'VUA', 'Vữa']];
 const grpOf = nhom => (GRP.find(g => (nhom || '').startsWith(g[0])) || ['', 'KH', 'Khác'])[1];
 const isCompress = c => c && /cường độ (chịu )?nén/i.test(c.chiTieu) && grpOf(c.nhom) === 'BT';
@@ -30,8 +30,13 @@ function load() {
   SM.unsub = syncCol(C.CLOUD(), 'samples', L => { SM.list = L; SM.loaded = true; SM.loading = false; C.rerender('samples'); C.badge(); }, e => { SM.loading = false; SM.err = e.message; C.rerender('samples'); });
 }
 export const samplesEnsure = () => { if (C && can('smp.r')) load(); };
+// so sánh kết quả không phụ thuộc thứ tự khóa (Firestore trả map không giữ thứ tự)
+const stab = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(i => [i, x[i]])) : x);
+const myMail = () => String((C.ME() || {}).email || 'local').toLowerCase();
 async function put(o) {
   const me = C.ME() || {}, before = SM.list.find(x => x.id === o.id), doc = { ...o, updatedAt: new Date().toISOString(), updatedBy: me.email || 'local' }; delete doc.id;
+  // 6.12: người nhập kết quả = người lưu lần thay đổi kết quả gần nhất (luật kiểm kqBy; người duyệt phải khác người này)
+  if (stab(o.kq || {}) !== stab(before?.kq || {}) || (!before && o.kq && Object.keys(o.kq).length)) { doc.kqBy = myMail(); doc.kqAt = new Date().toISOString(); }
   if (!C.ONLINE()) { let db = {}; try { db = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { } (db.samples ||= {})[o.id] = { id: o.id, ...doc }; localStorage.setItem(LS, JSON.stringify(db)); SM.list = Object.values(db.samples); return; }
   await C.CLOUD().set('samples/' + o.id, doc);
   try { await C.CLOUD().addLogs([{ uid: me.uid, email: me.email || '', name: me.name || '', col: 'samples', docId: o.id, before: JSON.stringify(before ?? null).slice(0, 3000), after: JSON.stringify(doc).slice(0, 3000) }], 'auditLogs'); } catch (e) { }
@@ -55,7 +60,9 @@ export function sampleWarnings() {
     const pd = pending(s).slice(0, 1); // mỗi mẫu chỉ báo lần thử sớm nhất chưa có kết quả
     for (const [a, d] of pd) { const n = daysTo(d); if (n > 7) continue; out.push({ id: s.id, proj: s.projectId, kind: 'due', due: d, days: n, level: n < 0 ? 'late' : 'soon', text: `${s.id} (${s.maCK || s.viTri || ''}): ${a === '_' ? 'thí nghiệm' : 'nén mẫu ' + a + ' ngày'} ${n < 0 ? 'quá hạn ' + -n + ' ngày, chưa có kết quả' : n === 0 ? 'hôm nay' : 'ngày ' + C.fmtDate(d)}` }); }
     if (s.ketLuan === 'kd' && !s.xuLy) out.push({ id: s.id, proj: s.projectId, kind: 'kd', level: 'late', text: `${s.id} (${s.maCK || ''}): mẫu KHÔNG ĐẠT chưa có biện pháp xử lý` });
-    if (s.status === 'review') out.push({ id: s.id, proj: s.projectId, kind: 'review', level: 'soon', days: 3, text: `${s.id}: chờ duyệt kết quả` });
+    if (s.status === 'review') out.push({ id: s.id, proj: s.projectId, kind: 'review', level: 'soon', days: 3, text: `${s.id}: kết quả đã gửi – chờ kiểm tra` });
+    if (s.status === 'checked') out.push({ id: s.id, proj: s.projectId, kind: 'review', level: 'soon', days: 3, text: `${s.id}: đã kiểm tra – chờ Trưởng PTN duyệt phát hành` });
+    if (s.traLai && (s.status === 'testing' || s.status === 'received') && s.traLai.at >= addD(today(), -30)) out.push({ id: s.id, proj: s.projectId, kind: 'review', level: 'late', text: `${s.id}: bị trả lại – ${s.traLai.lyDo}` });
   }
   return out;
 }
@@ -132,7 +139,8 @@ function openSample(id, preset = null) {
       <label class="full">Thiết bị sử dụng<select id="smE" multiple size="4">${el.eq.map(x => `<option value="${esc(x.e.id)}" ${(s.thietBi || []).includes(x.e.id) ? 'selected' : ''} ${x.ok || (s.thietBi || []).includes(x.e.id) ? '' : 'disabled'}>${esc(x.e.id)} ${esc(x.e.ten)}${x.why ? ' – ' + x.why : ''}</option>`).join('')}</select></label>
       ${isNew ? '' : `<h4>Kết quả</h4>
       <table class="grid compact"><thead><tr><th>Lần thử</th><th>Ngày dự kiến</th><th>Kết quả (giá trị, đơn vị)</th><th>Đạt?</th></tr></thead><tbody>${planOf(s).map(([a, d]) => `<tr><td>${a === '_' ? 'Thí nghiệm' : 'Tuổi ' + a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td><input data-kq="${a}" value="${esc(s.kq[a]?.giaTri ?? '')}" placeholder="VD 32,5 MPa"></td><td><select data-kqd="${a}"><option value="">–</option><option value="1" ${s.kq[a]?.dat === true ? 'selected' : ''}>Đạt</option><option value="0" ${s.kq[a]?.dat === false ? 'selected' : ''}>Không đạt</option></select></td></tr>`).join('')}</tbody></table>
-      <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${k === 'issued' && !can('smp.issue') && s.status !== 'issued' ? 'disabled' : ''}>${v[1]}${k === 'issued' && !can('smp.issue') ? ' (Trưởng PTN)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
+      ${flowHTML(s0)}
+      <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${(k === 'checked' || k === 'issued') && s.status !== k ? 'disabled' : ''}>${v[1]}${(k === 'checked' || k === 'issued') && s.status !== k ? ' (dùng nút bên trên)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
       <label class="full">Biện pháp xử lý (khi không đạt)<input id="smX" value="${esc(s.xuLy || '')}" placeholder="VD: khoan lõi kiểm tra, siêu âm bổ sung…"></label>`}
       ${isNew ? '' : attPanel({ pid: 'ptn', projectName: 'Phòng thí nghiệm', kind: 'sample', ref: s.id, itemName: C.projShort(s.projectId) }, can('smp.w'), 'Ảnh mẫu, biên bản lấy mẫu')}
       <div class="btns">${ed ? `<button class="btn ok" id="smSave">💾 ${isNew ? 'Lưu – cấp mã mẫu' : 'Lưu'}</button>` : ''}${isNew ? '' : `<button class="btn ghost" data-act="smPrint" data-id="${esc(s.id)}">🖨 Phiếu kết quả</button>${ed && can('smp.issue') ? `<button class="btn ghost danger" id="smDel">🗑 Xóa (vào thùng rác)</button>` : ''}`}</div>
@@ -162,13 +170,44 @@ function openSample(id, preset = null) {
       if (!s.ketLuan && ds.length) s.ketLuan = ds.includes(false) ? 'kd' : ds.length === planOf(s).length ? 'dat' : '';
       if (s.status === 'received' && ds.length) s.status = 'testing';
       if (s.status === 'testing' && !pending(s).length) s.status = 'review';
-      if (s.status === 'issued' && !s.ngayPhatHanh) { s.ngayPhatHanh = today(); s.nguoiDuyet = (C.ME() || {}).name || (C.ME() || {}).email || 'local'; }
+      // 6.12: sửa kết quả sau khi đã kiểm tra / phát hành → phải kiểm tra, duyệt lại
+      if (!isNew && ['checked', 'issued'].includes(s0.status) && (stab(s.kq) !== stab(s0.kq || {}) || s.ketLuan !== s0.ketLuan)) { s.status = 'review'; delete s.checkBy; delete s.duyetBy; C.toast('Kết quả thay đổi – mẫu chuyển về "Đã gửi – chờ kiểm tra" để kiểm tra, duyệt lại.', 6000); }
       if (isNew) { const g = grpOf(catOf(s.chiTieu[0])?.nhom); s.id = nextCode(s.projectId, g, s.ngayLay.slice(0, 4)); s.createdAt = new Date().toISOString(); }
       try { await put(s); C.toast(isNew ? 'Đã nhận mẫu ' + s.id : 'Đã lưu ' + s.id, 3500); dlg.close(); C.rerender('samples'); C.badge(); } catch (e) { C.toast('Không lưu được: ' + e.message, 5000); }
     };
+    // 6.12 – nút quy trình duyệt
+    dlg.querySelectorAll('[data-flow]').forEach(b => b.onclick = async () => {
+      const f = b.dataset.flow, now = new Date().toISOString(), me = myMail(), nm = (C.ME() || {}).name || me;
+      if (stab((read(), s.kq)) !== stab(s0.kq || {})) { C.toast('Bạn vừa sửa kết quả – bấm Lưu trước, rồi mới gửi / kiểm tra / duyệt.', 5000); return; }
+      const o = JSON.parse(JSON.stringify(s0));
+      if (f === 'send') { if (pending(o).length && !confirm('Còn lần thử chưa có kết quả. Vẫn gửi kiểm tra?')) return; o.status = 'review'; o.guiBy = me; o.guiAt = now; }
+      if (f === 'check') { o.status = 'checked'; o.checkBy = me; o.checkAt = now; o.nguoiKiemTra = nm; }
+      if (f === 'issue') { o.status = 'issued'; o.duyetBy = me; o.duyetAt = now; o.ngayPhatHanh = o.ngayPhatHanh || today(); o.nguoiDuyet = nm; }
+      if (f === 'back') {
+        const ly = (C.$('#smRet')?.value || '').trim(); if (ly.length < 5) { C.toast('Ghi lý do trả lại (ít nhất 5 ký tự).'); C.$('#smRet')?.focus(); return; }
+        o.traLai = { lyDo: ly.slice(0, 300), by: me, ten: nm, at: now, tu: o.status }; o.status = 'testing'; delete o.checkBy; delete o.duyetBy; delete o.ngayPhatHanh;
+      }
+      try { await put(o); C.toast({ send: 'Đã gửi kiểm tra ', check: 'Đã kiểm tra ', issue: 'Đã duyệt – phát hành ', back: 'Đã trả lại ' }[f] + o.id, 3500); dlg.close(); C.rerender('samples'); C.badge(); }
+      catch (e) { C.toast('Không thực hiện được: ' + (/permission/i.test(e.message) ? 'không đúng quy trình hoặc không đủ quyền (người duyệt phải khác người nhập kết quả).' : e.message), 6000); }
+    });
     const dl = C.$('#smDel'); if (dl) dl.onclick = async () => { if (!confirm(`Xóa mẫu ${s.id}? (Đưa vào thùng rác 30 ngày, không xóa hẳn.)`)) return; await put({ ...s0, deleted: true, deletedAt: new Date().toISOString() }); dlg.close(); C.rerender('samples'); C.toastUndo(`Đã xóa ${s.id}`, async () => { await put({ ...s0, deleted: false, deletedAt: '' }); C.rerender('samples'); }); };
   };
   draw(); dlg.showModal();
+}
+// 6.12 – khung quy trình duyệt: Nháp (nhận mẫu / đang thí nghiệm) → Đã gửi → Đã kiểm tra → Đã duyệt – phát hành
+function flowHTML(s) {
+  const me = myMail(), st = s.status || 'received', who = e => esc(staffData().list.find(x => (x.email || '').toLowerCase() === e)?.hoTen || String(e || '').split('@')[0] || '–');
+  const steps = [['draft', 'Nháp'], ['review', 'Đã gửi'], ['checked', 'Đã kiểm tra'], ['issued', 'Đã duyệt']], cur = st === 'received' || st === 'testing' ? 'draft' : st;
+  const ix = steps.findIndex(x => x[0] === cur), self = s.kqBy && s.kqBy === me;
+  const btn = [];
+  if (cur === 'draft' && canEd()) btn.push('<button class="btn sm" data-flow="send">📤 Gửi kiểm tra</button>');
+  if (st === 'review' && canEd()) btn.push(self ? '<span class="small muted">Bạn nhập kết quả – người khác kiểm tra.</span>' : '<button class="btn sm ok" data-flow="check">✔ Đã kiểm tra</button>');
+  if (st === 'checked' && can('smp.issue')) btn.push(self ? '<span class="small muted">Bạn nhập kết quả – Trưởng PTN khác duyệt.</span>' : '<button class="btn sm ok" data-flow="issue">✔ Duyệt – phát hành</button>');
+  const canBack = (st === 'review' || st === 'checked') ? canEd() : st === 'issued' ? can('smp.issue') : false;
+  return `<div class="sm-flow"><ol class="sm-steps">${steps.map(([k, n], i) => `<li class="${i < ix ? 'done' : i === ix ? 'cur' : ''}">${n}</li>`).join('')}</ol>
+    <div class="small sm-who">${s.kqBy ? `Nhập kết quả: <b>${who(s.kqBy)}</b>` : ''}${s.checkBy ? ` · Kiểm tra: <b>${who(s.checkBy)}</b>` : ''}${s.duyetBy ? ` · Duyệt: <b>${who(s.duyetBy)}</b>` : ''}</div>
+    ${s.traLai && cur === 'draft' ? `<div class="sm-ret">↩ Bị trả lại (${esc(C.fmtDate((s.traLai.at || '').slice(0, 10)))}, ${esc(s.traLai.ten || who(s.traLai.by))}): <b>${esc(s.traLai.lyDo)}</b></div>` : ''}
+    <div class="btns">${btn.join('')}${canBack ? `<input id="smRet" placeholder="Lý do trả lại (bắt buộc)" maxlength="300"><button class="btn sm ghost danger" data-flow="back">↩ Trả lại</button>` : ''}</div></div>`;
 }
 // tạo hàng loạt mẫu nén bê tông từ cấu kiện đã đổ (dự án đang mở) chưa có trong sổ
 async function fromPour() {
@@ -201,7 +240,7 @@ async function printResult(id) {
   <table><tr><th>Chỉ tiêu</th><th>Tiêu chuẩn</th><th>Lần thử</th><th>Ngày thử</th><th>Kết quả</th><th>Đánh giá</th></tr>${(s.chiTieu || []).map(i => catOf(i)).filter(Boolean).flatMap(c => planOf(s).map(([a, d], k) => `<tr>${k ? '' : `<td rowspan="${planOf(s).length}">${esc(c.chiTieu)}</td><td rowspan="${planOf(s).length}">${esc(c.tieuChuan.split(';')[0])}</td>`}<td>${a === '_' ? '' : a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td>${esc(s.kq?.[a]?.giaTri || '')}</td><td>${s.kq?.[a]?.dat === true ? 'Đạt' : s.kq?.[a]?.dat === false ? 'Không đạt' : ''}</td></tr>`)).join('')}</table>
   <p><b>Kết luận:</b> ${s.ketLuan === 'dat' ? 'Mẫu ĐẠT yêu cầu.' : s.ketLuan === 'kd' ? 'Mẫu KHÔNG ĐẠT yêu cầu.' + (s.xuLy ? ' Biện pháp xử lý: ' + esc(s.xuLy) : '') : '…'}</p>
   <p style="font-size:10.5pt"><i>Kết quả chỉ có giá trị trên mẫu thử. Quét mã QR để tra cứu phiếu trên hệ thống.</i></p>
-  <div class="sg"><div><b>Thí nghiệm viên</b><br><br><br><br>${esc(tnv?.hoTen || '')}</div><div><b>Kiểm tra</b></div><div><b>Phụ trách PTN</b><br><br><br><br>${esc(s.nguoiDuyet || '')}</div></div></body></html>`);
+  <div class="sg"><div><b>Thí nghiệm viên</b><br><br><br><br>${esc(tnv?.hoTen || '')}</div><div><b>Kiểm tra</b><br><br><br><br>${esc(s.nguoiKiemTra || '')}</div><div><b>Phụ trách PTN</b><br><br><br><br>${esc(s.nguoiDuyet || '')}</div></div></body></html>`);
   w.document.close(); printLater(w);
 }
 function exportXlsx() {
