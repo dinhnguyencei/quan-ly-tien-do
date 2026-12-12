@@ -630,7 +630,10 @@ function multiXLSX() {
 //      Dự án đang mở tính ngay trong máy; dự án chưa có tóm tắt mới đọc toàn bộ (chỉ lần đầu, tới khi có người lưu).
 function summaryNow() {
   const P_ = projItems(), late = (E.TUNP() ? 0 : BRIDGE_IDS.reduce((a, id) => a + E.warningsFor(id).filter(w => w.level === 'late').length, 0));
-  return { name: E.S.project.projectName || '', type: E.TUNP() ? 'Hầm' : E.MIXED() ? 'Cầu, hầm, đường' : 'Cầu', overall: +P_.overall.toFixed(2), n: P_.items.length, warn: late };
+  // 6.12: % trung bình theo loại hạng mục (cầu / hầm / đường) cho Bảng điều khiển công ty
+  const kinds = {};
+  for (const k of ['bridge', 'tunnel', 'road']) { const L = P_.items.filter(i => i.kind === k); if (L.length) kinds[k] = +(L.reduce((a, i) => a + i.pct, 0) / L.length).toFixed(2); }
+  return { name: E.S.project.projectName || '', type: E.TUNP() ? 'Hầm' : E.MIXED() ? 'Cầu, hầm, đường' : 'Cầu', overall: +P_.overall.toFixed(2), n: P_.items.length, warn: late, kinds };
 }
 async function projSummaries() {
   const out = [];

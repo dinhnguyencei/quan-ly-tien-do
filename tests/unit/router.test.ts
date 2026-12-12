@@ -17,6 +17,8 @@ describe('router – địa chỉ trang', () => {
     expect(buildHash({ tab: 'settings' })).toBe('#/quan-tri/cai-dat');
     expect(parseHash('#/quan-tri/cai-dat')).toEqual({ tab: 'settings' });
     expect(parseHash('#/bao-cao')).toEqual({ tab: 'report' });
+    expect(parseHash('#/bao-cao/cong-ty')).toEqual({ tab: 'company' });
+    expect(buildHash({ tab: 'company', pid: 'x' })).toBe('#/bao-cao/cong-ty');
     expect(buildHash({ pid: 'p', tab: 'home' })).toBe('#/viec-cua-toi');
     expect(parseHash('#/viec-cua-toi')).toEqual({ tab: 'home' });
   });

@@ -68,6 +68,8 @@ export class FirebaseBackend {
   set(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)))); }
   // ghi nhiều tài liệu một lần (≤ 400 / lô) – nhanh hơn nhiều so với ghi từng tài liệu
   async setMany(list) { W(list[0]?.[0] || '', list.length); for (let i = 0; i < list.length; i += 400) { const b = writeBatch(this.db); for (const [path, data] of list.slice(i, i + 400)) b.set(this.ref(path), stamp(path, conv(data))); await trackW(b.commit()); } }
+  // 6.12 – ghi đè hẳn các trường cấp 1 được nêu (không trộn sâu), giữ nguyên các trường khác
+  mergeFields(path, data, fields) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { mergeFields: fields })); }
   merge(path, data) { W(path, 1); return trackW(setDoc(this.ref(path), stamp(path, conv(data)), { merge: true })); }
   // 6.1 – nghe các tài liệu có _ts (giờ máy chủ) ≥ mốc; dùng cho đồng bộ theo phần thay đổi (src/data/sync.ts)
   watchSince(name, sinceMs, cb, err, field = '_ts') { let first = true; return watchSinceDb(this.db, name, sinceMs, ch => { R(name, first ? Math.max(1, ch.length) : ch.length); first = false; cb(ch); }, err, field); }

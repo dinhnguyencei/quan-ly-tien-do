@@ -313,3 +313,32 @@ describe('6.11 Tệp đính kèm nhân sự (thông tin cá nhân)', () => {
   it('thí nghiệm viên không đọc được', async () => { await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'staffAttachments', 'c1'), S({ at: new Date() }))); await assertFails(getDoc(doc(U('tnv1'), 'staffAttachments', 'c1'))); });
   it('thiết bị không ghi vào ptnAttachments với kind staff', () => assertFails(setDoc(doc(U('tr1'), 'ptnAttachments', 'c1'), S())));
 });
+
+// ---------------------------------------------------------------- 6.12 Bảng điều khiển công ty
+describe('6.12 – lịch sử theo tháng, % theo loại (dashboards/company)', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'meta', 'registry'), { projects: { main: {} } }); }));
+  const entry = (o = {}) => ({ name: 'X', type: 'Cầu', overall: 42.5, n: 9, warn: 1, by: USERS.ed1.email, at: serverTimestamp(), kinds: { bridge: 40, road: 50 }, hist: { '2026-12': 42.5 }, ...o });
+  const W = e => setDoc(doc(U('ed1'), 'dashboards', 'company'), { projects: { main: e }, last: 'main', at: serverTimestamp() }, { merge: true });
+  it('ghi kèm kinds + hist', () => assertSucceeds(W(entry())));
+  it('Tấn công: kinds không phải map', () => assertFails(W(entry({ kinds: 'x' }))));
+  it('Tấn công: hist quá 60 tháng', () => assertFails(W(entry({ hist: Object.fromEntries(Array.from({ length: 61 }, (_, i) => ['m' + i, 1])) }))));
+});
+describe('6.12 – tóm tắt phòng thí nghiệm (dashboards/ptn)', () => {
+  beforeEach(() => env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'users', 'bgd1'), { email: 'bgd1@x.vn', role: 'bgd', bridges: [] });
+    await setDoc(doc(c.firestore(), 'dashboards', 'ptn'), { eq: { n: 1, expired: 0, soon: 0, unknown: 0, by: 'a@x.vn' } });
+  }));
+  const P = (db, data, fields) => setDoc(doc(db, 'dashboards', 'ptn'), { ...data, at: serverTimestamp() }, { mergeFields: [...fields, 'at'] });
+  const eq = by => ({ n: 10, expired: 1, soon: 2, unknown: 0, by });
+  it('Trưởng PTN ghi phần thiết bị', () => assertSucceeds(P(U('tr1'), { eq: eq('tr1@x.vn') }, ['eq'])));
+  it('Thí nghiệm viên ghi phép thử', () => assertSucceeds(P(U('tnv1'), { tests: { m: { '2026-12': { 'Quảng Ngãi': 3 } }, by: 'tnv1@x.vn' } }, ['tests'])));
+  it('Kế toán ghi chờ thanh toán', () => assertSucceeds(P(U('kt1'), { pay: { n: 2, pending: 1000, by: 'kt1@x.vn' } }, ['pay'])));
+  it('Tấn công: thí nghiệm viên ghi chờ thanh toán', () => assertFails(P(U('tnv1'), { pay: { n: 2, pending: 1, by: 'tnv1@x.vn' } }, ['pay'])));
+  it('Tấn công: kế toán ghi thiết bị', () => assertFails(P(U('kt1'), { eq: eq('kt1@x.vn') }, ['eq'])));
+  it('Tấn công: mạo danh người ghi', () => assertFails(P(U('tr1'), { eq: eq('khac@x.vn') }, ['eq'])));
+  it('Tấn công: trường lạ', () => assertFails(P(U('tr1'), { eq: { ...eq('tr1@x.vn'), x: 1 } }, ['eq'])));
+  it('Tấn công: kỹ sư ngoài PTN ghi', () => assertFails(P(U('ed1'), { tests: { m: {}, by: USERS.ed1.email } }, ['tests'])));
+  it('Ban giám đốc đọc', () => assertSucceeds(getDoc(doc(as('bgd1', 'bgd1@x.vn'), 'dashboards', 'ptn'))));
+  it('người trong PTN đọc', () => assertSucceeds(getDoc(doc(U('kt1'), 'dashboards', 'ptn'))));
+  it('Tấn công: kỹ sư ngoài PTN đọc giá trị thanh toán', () => assertFails(getDoc(doc(U('ed1'), 'dashboards', 'ptn'))));
+});

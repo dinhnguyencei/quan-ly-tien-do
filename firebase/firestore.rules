@@ -198,15 +198,30 @@ service cloud.firestore {
       return writing().hasOnly(['projects', 'last', 'at']) && D().get('at', null) == request.time
         && p is string && p.size() > 0 && p.size() <= 80 && D().projects is map
         && D().projects.diff(old).affectedKeys().hasOnly([p])
-        && D().projects[p] is map && D().projects[p].keys().hasOnly(['name', 'type', 'overall', 'n', 'warn', 'by', 'at'])
+        && D().projects[p] is map && D().projects[p].keys().hasOnly(['name', 'type', 'overall', 'n', 'warn', 'by', 'at', 'kinds', 'hist'])
+        && (D().projects[p].get('kinds', {}) is map && D().projects[p].get('kinds', {}).size() <= 3)
+        && (D().projects[p].get('hist', {}) is map && D().projects[p].get('hist', {}).size() <= 60)
         && D().projects[p].get('at', null) == request.time && D().projects[p].get('by', '') == myEmail()
         && D().projects[p].get('overall', 0) is number && D().projects.size() <= 300
         && (c.adm || (c.ok && c.role == 'editor' && c.br.size() > 0 && seeC(c, p)) || (c.ok && c.role != 'bgd' && memRole(p) in ['pda', 'nhap']))
         && !archived(p);
     }
+    // 6.12 – tóm tắt phòng thí nghiệm cho Bảng điều khiển công ty: mỗi phần chỉ do người xem được phần đó ghi
+    function ptnDashRead() { let c = me(); return c.adm || (c.ok && (c.role == 'bgd' || c.ptn != '')); }
+    function ptnPart(ks, k, roles, keys) {
+      return !(k in ks) || (ptnIn(roles) && D()[k] is map && D()[k].keys().hasOnly(keys) && D()[k].get('by', '') == myEmail());
+    }
+    function ptnDashWrite() {
+      let ks = writing();
+      return ks.hasOnly(['eq', 'cert', 'tests', 'pay', 'at']) && D().get('at', null) == request.time
+        && ptnPart(ks, 'eq', ['truong', 'tnv', 'xem'], ['n', 'expired', 'soon', 'unknown', 'by'])
+        && ptnPart(ks, 'cert', ['truong', 'tnv', 'xem'], ['n', 'expired', 'soon', 'by'])
+        && ptnPart(ks, 'tests', ['truong', 'tnv', 'ketoan', 'xem'], ['m', 'by']) && (!('tests' in ks) || (D().tests.m is map && D().tests.m.size() <= 12))
+        && ptnPart(ks, 'pay', ['truong', 'ketoan'], ['n', 'pending', 'by']);
+    }
     match /dashboards/{d} {
-      allow read: if approved();
-      allow create, update: if d == 'company' && dashWrite();
+      allow read: if d == 'ptn' ? ptnDashRead() : approved();
+      allow create, update: if (d == 'company' && dashWrite()) || (d == 'ptn' && ptnDashWrite());
       allow delete: if isAdmin();
     }
     match /meta/{doc} {
