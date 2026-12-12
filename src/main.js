@@ -2262,6 +2262,8 @@ const help_ENV = {
 // ================================================================ v5.38 – phần "report" tách sang src/tab-report.js (tải khi cần)
 let report_M = null, report_P = null;
 const report_ENV = {
+  ME: () => ME,
+  canMulti: () => isAdmin() || ME?.role === 'bgd',     // 6.15: Ban giám đốc xem báo cáo các dự án, theo trạm
   get LOGO_SQ() { return S.project.logo || LOGO_SQ; },
   get $() { return $; },
   get esc() { return esc; },
@@ -2919,6 +2921,7 @@ function bind() {
     if (t.id === 'gSearch') return;
     if (t.id === 'rpCharts') { RP.charts = t.checked; renderReport(); return; }
     if (t.dataset.mpsel) { MP.sel[t.checked ? 'add' : 'delete'](t.dataset.mpsel); renderReport(); return; }
+    if (t.id === 'mpTram') { MP.tram = t.value; renderReport(); return; }
     if (t.id === 'rpMode') { RP.mode = t.value; const want = RP.mode.startsWith('x:') ? RP.mode.slice(2) : RP.mode === 'one' && !BRIDGE_IDS.includes(S.active) ? LASTB || BRIDGE_IDS[0] : null; if (want && want !== S.active) useBridge(want); else renderReport(); return; }
     if (t.id === 'rpBridge') { useBridge(t.value); return; }
     if (t.dataset.t && t.tagName === 'SELECT') { const x = S.tests.find(z => z.id === t.dataset.t); if (x && guard(x.bridge)) { x[t.dataset.k] = t.value; persist(); } return; }
@@ -3917,7 +3920,7 @@ function ptnBoot() {
     itemsOf: pid => pid === PID ? ALLIDS().filter(id => S.bridges[id] && !isSec(id)).map(id => [id, S.bridges[id].config.name]) : [],
     compsOf: id => { const b = id && S.bridges[id]; if (!b) return []; if (KIND(b.config) === 'bridge') return modelOf(id).comps.map(c => c.code); if (b.config.type === 'tunnel') return layoutBlocks(b.config).filter(x => !x.pre).map(x => x.name); return []; },
     pours: () => (TUNP() ? BRIDGE_IDS : [...BRIDGE_IDS, ...XOF('tunnel')]).flatMap(id => concreteSamples(id).map(r => ({ hangMuc: id, code: r.code, d: r.d, item: r.item, girder: !!r.d3 }))) });
-  initPtnReport({ esc, toast, todayISO, fmtDate, download, toXLSX, projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '') });
+  initPtnReport({ regList: () => regList(), ME: () => ME, esc, toast, todayISO, fmtDate, download, toXLSX, projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || '') });
   initPtnHome({ $, esc, toast, todayISO, fmtDate, isAdmin: () => isAdmin(), approved: () => !ONLINE || APPROVED.includes(ME?.role), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), setTab: t => setTab(t), projShort: PSHORT, PID: () => PID, projSummaries: () => report_load().then(m => m.projSummaries()), switchProject: pid => switchProject(pid) });
   initPayments({ $, esc, toast, toastUndo, todayISO, fmtDate, download, toXLSX, readXLSX, isAdmin: () => isAdmin(), ONLINE: () => !!ONLINE, CLOUD: () => CLOUD, ME: () => ME, PID: () => PID, regList: () => regList(), rerender: t => { if (tab === t) render(); }, badge: () => taskBadge(), projShort: PSHORT, projName: pid => (REG?.[pid]?.name || regList().find(p => p.id === pid)?.name || pid || ''), bname: id => (id && S.bridges[id]?.config.name) || id || '' });
   staffBindDrag();

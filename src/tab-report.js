@@ -9,6 +9,11 @@ import { setHTML, insertHTML } from './ui/html';
 let E = null;
 export function init(env) { E = env; }
 // ================================================================ BÁO CÁO
+// 6.15: chữ ký mặc định Lập / Kiểm tra / Duyệt khi dự án chưa khai (Cài đặt → Dự án → Người ký); người lập = người đang đăng nhập
+function signers() {
+  const L = (E.S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
+  return L.length ? L : [`NGƯỜI LẬP\n\n\n\n${E.ME?.()?.name || ''}`, 'NGƯỜI KIỂM TRA', 'NGƯỜI DUYỆT'];
+}
 function reportHead(title, sub) {
   return `<div class="rp-head"><img class="rp-logo" src="${E.LOGO_SQ}" alt="Hoàng Long – Kiến giá trị, Tạo tương lai"><div class="grow"><div class="rp-lab">${E.esc(E.S.project.orgReport || '')}</div><h2>${title}</h2><div>${sub}</div></div><div class="r">${E.RP.period && E.RP.period !== 'custom' ? `<b class="rp-plh">${periodLabel()}</b><br>` : ''}Kỳ báo cáo: <b>${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}</b><br>Lũy kế đến ngày: <b>${fmtDate(E.D)}</b></div></div>`;
 }
@@ -77,7 +82,7 @@ function renderReport0() {
   if (!E.RP.from) E.RP.from = E.D.slice(0, 8) + '01';
   if (!E.RP.mode) E.RP.mode = E.MIXED() ? 'total' : 'all';
   if (E.RP.mode === 'total' && !E.MIXED()) E.RP.mode = 'all';
-  if (E.RP.mode === 'multi' && !E.isAdmin()) E.RP.mode = '';
+  if (E.RP.mode === 'multi' && !E.canMulti()) E.RP.mode = '';
   if (!E.RP.mode) E.RP.mode = E.MIXED() ? 'total' : 'all';
   if (E.RP.mode.startsWith('x:') && !E.XIDS.includes(E.RP.mode.slice(2))) E.RP.mode = 'all';
   if (E.RP.mode === 'one' && E.MIXED() && E.LIN()) E.RP.mode = 'x:' + E.PRIM(E.S.active);
@@ -90,7 +95,7 @@ function renderReport0() {
     ${E.RP.period === 'custom' ? `<label class="dt">Từ <input type="date" id="rpFrom" value="${E.RP.from}"></label><label class="dt">đến <input type="date" id="rpTo" value="${E.RP.to}"></label>` : ''}
     <button class="btn" data-act="print" title="In hoặc lưu PDF (A4 ngang)">🖨️ In / PDF</button><button class="btn ghost" data-act="${E.RP.mode === 'multi' ? 'mpXlsx' : 'rpXlsx'}">⬇ Excel báo cáo</button>${E.RP.mode === 'one' && !E.TUNP() ? '<button class="btn ghost" data-act="snap">📷 Chụp hình mô hình</button>' : ''}
     ${E.RP.mode !== 'multi' ? `<label class="chk sm"><input type="checkbox" id="rpCharts" ${E.RP.charts !== false ? 'checked' : ''}> Biểu đồ</label><button class="btn ghost sm" data-act="rpSnap3d" title="Chèn ảnh đang hiện ở tab Mô hình 3D vào báo cáo">📷 ${E.RP.img3d ? 'Chụp lại' : 'Chèn'} ảnh 3D</button>${E.RP.img3d ? '<button class="btn ghost sm" data-act="rpNo3d">✕ Bỏ ảnh 3D</button>' : ''}` : ''}
-    ${E.isAdmin() && E.ONLINE !== null && E.regList().length > 1 ? `<button class="btn ${E.RP.mode === 'multi' ? '' : 'ghost'} sm" data-act="rpMulti">🗂 ${E.RP.mode === 'multi' ? 'Về báo cáo dự án đang mở' : 'Báo cáo nhiều dự án'}</button>` : ''}</div>`;
+    ${E.canMulti() && E.ONLINE !== null && E.regList().length > 1 ? `<button class="btn ${E.RP.mode === 'multi' ? '' : 'ghost'} sm" data-act="rpMulti">🗂 ${E.RP.mode === 'multi' ? 'Về báo cáo dự án đang mở' : 'Báo cáo nhiều dự án'}</button>` : ''}</div>`;
   if (E.RP.mode === 'multi') {
     renderMultiReport(bar_);
     return;
@@ -107,8 +112,8 @@ function renderReport0() {
     E.renderTotalReport(bar_);
     return;
   }
-  const sg = (E.S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  const sign = sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : '';
+  const sg = signers();
+  const sign = sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x).replace(/\n/g, '<br>')}${x.includes('\n') ? '' : '<br><br><br>'}</div>`).join('')}</div>` : '';
   if (E.RP.mode === 'all') {
     const rows = BRIDGE_IDS.map(id => ({
       id,
@@ -578,7 +583,7 @@ async function loadMulti() {
   renderReport();
 }
 function renderMultiReport(bar_) {
-  if (!E.isAdmin()) {
+  if (!E.canMulti()) {
     E.RP.mode = '';
     renderReport();
     return;
@@ -586,12 +591,17 @@ function renderMultiReport(bar_) {
   if (!E.MP.data && !E.MP.busy) {
     loadMulti();
   }
-  const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err),
-    sg = (E.S.project.signers || '').split(';').map(x => x.trim()).filter(Boolean);
-  setHTML(E.$('#rpBody'), bar_ + `<div class="no-print mp-sel">${E.MP.busy ? 'Đang tải dữ liệu các dự án…' : (E.MP.data || []).map(x => `<label class="chk"><input type="checkbox" data-mpsel="${E.esc(x.id)}" ${E.MP.sel?.has(x.id) ? 'checked' : ''} ${x.err ? 'disabled' : ''}> ${E.esc(x.name)}${x.err ? ` <span class="late small">(${E.esc(x.err)})</span>` : ''}</label>`).join('') + ' <button class="btn xs ghost" data-act="mpReload">↻ Tải lại</button>'}</div>
-    <div id="report" class="report">${reportHead('BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN', `${L.length} dự án · đến ngày ${fmtDate(E.D)} · kỳ ${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}`)}
-    ${L.length ? `<h3>1. Tổng hợp</h3><table class="grid compact rpt"><thead><tr><th>#</th><th>Dự án</th><th>Loại</th><th>Số hạng mục</th><th>% hoàn thành</th><th>Tăng trong kỳ</th><th>Cảnh báo quá hạn</th></tr></thead><tbody>
-      ${L.map((x, i) => `<tr><td>${i + 1}</td><td><b>${E.esc(x.name)}</b></td><td>${x.type}</td><td class="c">${x.items.length}</td><td class="rbar">${E.bar(x.overall)}<b>${x.overall.toFixed(1)}%</b></td><td class="c">${x.delta > 0.05 ? '+' + x.delta.toFixed(1) + '%' : '–'}</td><td class="c ${x.warn ? 'late' : ''}">${x.warn}</td></tr>`).join('')}</tbody></table>
+  // 6.15: lọc / tổng hợp theo trạm phụ trách (Thông tin dự án → Trạm)
+  const stOf = id => E.regList().find(p => p.id === id)?.station || 'Chưa gán trạm', tr = E.MP.tram || '';
+  const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err && (!tr || stOf(x.id) === tr)),
+    sg = signers();
+  const STS = [...new Set((E.MP.data || []).filter(x => !x.err).map(x => stOf(x.id)))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const byST = STS.map(t => { const G = L.filter(x => stOf(x.id) === t); return { t, n: G.length, avg: G.length ? G.reduce((a, x) => a + x.overall, 0) / G.length : 0, d: G.reduce((a, x) => a + x.delta, 0) / (G.length || 1), w: G.reduce((a, x) => a + x.warn, 0) }; }).filter(x => x.n);
+  setHTML(E.$('#rpBody'), bar_ + `<div class="no-print mp-sel">${E.MP.busy ? 'Đang tải dữ liệu các dự án…' : (E.MP.data || []).map(x => `<label class="chk"><input type="checkbox" data-mpsel="${E.esc(x.id)}" ${E.MP.sel?.has(x.id) ? 'checked' : ''} ${x.err ? 'disabled' : ''}> ${E.esc(x.name)}${x.err ? ` <span class="late small">(${E.esc(x.err)})</span>` : ''}</label>`).join('') + ' <button class="btn xs ghost" data-act="mpReload">↻ Tải lại</button>'}<label class="small mp-tram">Trạm <select id="mpTram"><option value="">Tất cả trạm</option>${STS.map(t => `<option ${tr === t ? 'selected' : ''}>${E.esc(t)}</option>`).join('')}</select></label></div>
+    <div id="report" class="report">${reportHead(tr ? 'BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN – TRẠM ' + tr.toUpperCase() : 'BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN', `${L.length} dự án · đến ngày ${fmtDate(E.D)} · kỳ ${fmtDate(E.RP.from)} – ${fmtDate(E.RP.to)}`)}
+    ${L.length ? `<h3>1. Tổng hợp</h3><table class="grid compact rpt"><thead><tr><th>#</th><th>Dự án</th><th>Trạm</th><th>Loại</th><th>Số hạng mục</th><th>% hoàn thành</th><th>Tăng trong kỳ</th><th>Cảnh báo quá hạn</th></tr></thead><tbody>
+      ${L.map((x, i) => `<tr><td>${i + 1}</td><td><b>${E.esc(x.name)}</b></td><td>${E.esc(stOf(x.id))}</td><td>${x.type}</td><td class="c">${x.items.length}</td><td class="rbar">${E.bar(x.overall)}<b>${x.overall.toFixed(1)}%</b></td><td class="c">${x.delta > 0.05 ? '+' + x.delta.toFixed(1) + '%' : '–'}</td><td class="c ${x.warn ? 'late' : ''}">${x.warn}</td></tr>`).join('')}</tbody></table>
+      ${!tr && byST.length > 1 ? `<h4>Tổng hợp theo trạm</h4><table class="grid compact rpt"><thead><tr><th>Trạm</th><th>Số dự án</th><th>% hoàn thành trung bình</th><th>Tăng trong kỳ (trung bình)</th><th>Cảnh báo quá hạn</th></tr></thead><tbody>${byST.map(x => `<tr><td><b>${E.esc(x.t)}</b></td><td class="c">${x.n}</td><td class="rbar">${E.bar(x.avg)}<b>${x.avg.toFixed(1)}%</b></td><td class="c">${x.d > 0.05 ? '+' + x.d.toFixed(1) + '%' : '–'}</td><td class="c ${x.w ? 'late' : ''}">${x.w}</td></tr>`).join('')}</tbody></table>` : ''}
       ${barSVG(L.map(x => ({
     name: x.short || x.name,
     pct: x.overall,
@@ -602,11 +612,12 @@ function renderMultiReport(bar_) {
     tunnel: 'Hầm',
     road: 'Đường'
   }[i.kind]}</td><td class="rbar">${E.bar(i.pct)}<b>${i.pct.toFixed(1)}%</b></td></tr>`).join('')}</tbody></table>`).join('')}` : E.MP.busy ? '' : '<p class="muted">Chọn ít nhất 1 dự án.</p>'}
-    ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x)}<br><br><br></div>`).join('')}</div>` : ''}</div>`);
+    ${sg.length ? `<div class="sign" style="grid-template-columns:repeat(${sg.length},1fr)">${sg.map(x => `<div>${E.esc(x).replace(/\n/g, '<br>')}${x.includes('\n') ? '' : '<br><br><br>'}</div>`).join('')}</div>` : ''}</div>`);
 }
 function multiXLSX() {
-  const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err);
-  const rows = [[E.S.project.orgReport || ''], ['BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN'], [`Đến ngày ${fmtDate(E.D)}`], [], ['STT', 'Dự án', 'Loại', 'Số hạng mục', '% hoàn thành', 'Tăng trong kỳ (%)', 'Cảnh báo quá hạn'], ...L.map((x, i) => [i + 1, x.name, x.type, x.items.length, +x.overall.toFixed(2), +x.delta.toFixed(2), x.warn])];
+  const stOf = id => E.regList().find(p => p.id === id)?.station || 'Chưa gán trạm', tr = E.MP.tram || '';
+  const L = (E.MP.data || []).filter(x => E.MP.sel?.has(x.id) && !x.err && (!tr || stOf(x.id) === tr));
+  const rows = [[E.S.project.orgReport || ''], [tr ? 'BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN – TRẠM ' + tr.toUpperCase() : 'BÁO CÁO TIẾN ĐỘ CÁC DỰ ÁN'], [`Đến ngày ${fmtDate(E.D)}`], [], ['STT', 'Dự án', 'Trạm', 'Loại', 'Số hạng mục', '% hoàn thành', 'Tăng trong kỳ (%)', 'Cảnh báo quá hạn'], ...L.map((x, i) => [i + 1, x.name, stOf(x.id), x.type, x.items.length, +x.overall.toFixed(2), +x.delta.toFixed(2), x.warn])];
   const det = [['Dự án', 'Hạng mục', 'Loại', '% hoàn thành'], ...L.flatMap(x => x.items.map(i => [x.name, i.name, {
     bridge: 'Cầu',
     tunnel: 'Hầm',
@@ -615,7 +626,7 @@ function multiXLSX() {
   download(`bao-cao-cac-du-an_${E.D.replace(/-/g, '')}.xlsx`, toXLSX([{
     name: 'Tong hop',
     rows,
-    widths: [6, 50, 16, 12, 14, 16, 16]
+    widths: [6, 50, 16, 16, 12, 14, 16, 16]
   }, {
     name: 'Chi tiet',
     rows: det,

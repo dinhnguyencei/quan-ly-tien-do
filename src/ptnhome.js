@@ -120,7 +120,7 @@ export function renderPtnHome() {
 export function ptnRepCardHTML() {
   if (ptnRole() === 'none') return '';
   if (!H.rm) { const d = new Date(today()); d.setDate(1); if (+today().slice(8) <= 10) d.setMonth(d.getMonth() - 1); H.rm = d.toISOString().slice(0, 7); }
-  return `<section class="card" id="ptnRepCard"><h3>Báo cáo tháng phòng thí nghiệm</h3><div class="filters"><label class="small">Tháng <input type="month" id="phRm" value="${H.rm}"></label><select id="phRp"><option value="">Toàn phòng thí nghiệm</option>${C.regList().map(p => `<option value="${esc(p.id)}" ${H.rp === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</select>
+  return `<section class="card" id="ptnRepCard"><h3>Báo cáo tháng phòng thí nghiệm</h3><div class="filters"><label class="small">Tháng <input type="month" id="phRm" value="${H.rm}"></label><select id="phRp"><option value="">Toàn phòng thí nghiệm</option><optgroup label="Theo trạm">${ptnInfo().tram.map(t => t.ten).filter(Boolean).map(t => `<option value="tram:${esc(t)}" ${H.rp === 'tram:' + t ? 'selected' : ''}>Trạm ${esc(t)}</option>`).join('')}</optgroup><optgroup label="Theo dự án">${C.regList().map(p => `<option value="${esc(p.id)}" ${H.rp === p.id ? 'selected' : ''}>${esc(C.projShort(p.id))}</option>`).join('')}</optgroup></select>
     <button class="btn sm" data-act="phRep" data-k="print">Xem / In (PDF)</button><button class="btn sm ghost" data-act="phRep" data-k="word">Tải Word</button><button class="btn sm ghost" data-act="phRep" data-k="xlsx">Tải Excel</button></div>
     <p class="tiny muted">Gồm: mẫu nhận theo dự án và nhóm vật liệu, hiệu chuẩn, thiết bị sắp đến hạn, điều chuyển, chứng chỉ nhân sự, thanh toán – chỉ những mục bạn có quyền xem.</p></section>`;
 }

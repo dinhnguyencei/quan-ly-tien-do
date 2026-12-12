@@ -1,5 +1,13 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.15.0 – Hạng mục E (đợt 3): báo cáo theo trạm, chữ ký Lập / Kiểm tra / Duyệt (beta 12/12/2026)
+
+- **Báo cáo các dự án** (Báo cáo → 🗂 Các dự án): thêm cột **Trạm**, ô chọn **Trạm** (lọc chỉ các dự án của trạm đó, tiêu đề "… – TRẠM …"), bảng **Tổng hợp theo trạm** (số dự án, % trung bình, tăng trong kỳ, cảnh báo). Xuất Excel theo đúng trạm đã chọn. **Ban giám đốc** nay cũng xem được báo cáo các dự án (trước chỉ Quản trị).
+- **Báo cáo tháng phòng thí nghiệm**: chọn phạm vi **Toàn PTN · Theo trạm · Theo dự án**. Toàn PTN có thêm mục "0. Tổng hợp theo trạm" (mẫu nhận, chỉ tiêu, phiếu phát hành). Khung ký 3 ô: **Người lập** (tên người lập) · **Người kiểm tra** · **Duyệt – Trưởng phòng thí nghiệm**.
+- Báo cáo tiến độ dự án: chưa khai người ký (Cài đặt → Dự án) thì tự dùng **Người lập / Người kiểm tra / Người duyệt**.
+- Báo cáo tuần / tháng / tùy chọn, in PDF từ trình duyệt, xuất Excel, logo công ty đã có từ trước.
+- Trạm của dự án lấy theo "Trạm phụ trách" trong thông tin dự án (trình tạo dự án); dự án cũ chưa gán trạm hiện "Chưa gán trạm".
+
 ## (Tạm dừng) Gửi tóm tắt việc cần làm qua Zalo
 
 - Làm thử trên beta 12/12/2026 (nút chia sẻ qua Zalo, bật / tắt loại thông báo) rồi tạm dừng theo yêu cầu. Mã trở về 6.13.0; bản thử còn trong lịch sử nhánh `ma-nguon` để dùng lại khi cần.
