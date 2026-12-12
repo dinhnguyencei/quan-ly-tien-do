@@ -2430,6 +2430,7 @@ function snap3D(...a) { if (report_M) return report_M.snap3D(...a); report_load(
 // ================================================================ v5.38 – phần "settings" tách sang src/tab-settings.js (tải khi cần)
 let settings_M = null, settings_P = null;
 const settings_ENV = {
+  todayISO, fmtDate,
   get ME() { return ME; },
   get menuFlagsCardHTML() { return menuFlagsCardHTML; },
   get TUNP() { return TUNP; },

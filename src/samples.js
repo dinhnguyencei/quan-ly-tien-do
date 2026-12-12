@@ -9,6 +9,7 @@ import { qrSvgAsync } from './ui/qr.js';
 import { staffData, certStatus, staffEnsure } from './staff.js';
 import { catCurrent, equipData, calStatus, equipEnsure, locName } from './equipment.js';
 import { attPanel } from './ui/attach-panel.js';
+import { initLocks, locksEnsure, isLocked } from './ptnlocks.js';
 import { setHTML, insertHTML } from './ui/html';
 import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
@@ -22,7 +23,7 @@ export const ST_SM = { received: ['unk', 'Đã nhận mẫu'], testing: ['soon',
 const GRP = [['I.', 'XM', 'Xi măng'], ['II.', 'BT', 'Bê tông'], ['III.', 'CL', 'Cốt liệu'], ['IV.', 'DAT', 'Đất, CPĐD'], ['V.', 'THEP', 'Thép'], ['VI.', 'BTN', 'Bê tông nhựa'], ['VII.', 'BK', 'Bột khoáng'], ['VIII.', 'NHUA', 'Nhựa đường'], ['IX.', 'HT', 'Hiện trường'], ['X.', 'BEN', 'Bentonite'], ['XI.', 'VUA', 'Vữa']];
 const grpOf = nhom => (GRP.find(g => (nhom || '').startsWith(g[0])) || ['', 'KH', 'Khác'])[1];
 const isCompress = c => c && /cường độ (chịu )?nén/i.test(c.chiTieu) && grpOf(c.nhom) === 'BT';
-export function initSamples(ctx) { C = ctx; }
+export function initSamples(ctx) { C = ctx; initLocks(ctx); }
 function load() {
   if (SM.loaded || SM.loading) return;
   if (!C.ONLINE()) { try { SM.list = Object.values(JSON.parse(localStorage.getItem(LS) || '{}').samples || {}); } catch (e) { SM.list = []; } SM.loaded = true; return; }
@@ -116,7 +117,9 @@ function openSample(id, preset = null) {
   const isNew = !id, s0 = isNew ? { id: '', projectId: C.PID(), hangMuc: '', maCK: '', viTri: '', loaiMau: '', chiTieu: [], ngayLay: today(), tuoi: [], tnv: '', thietBi: [], status: 'received', kq: {}, ...(preset || {}) } : SM.list.find(x => x.id === id);
   if (!s0) return;
   const s = JSON.parse(JSON.stringify(s0)); s.kq ||= {};
-  const dlg = C.$('#dlgHelp'), ed = canEd() && (s0.status !== 'issued' || can('smp.issue'));
+  locksEnsure().then(() => { if (!isNew && isLocked(s0.projectId, s0.ngayLay) && C.$('#dlgHelp')?.open && !C.$('#smLock')) openSample(id, preset); });
+  const lk = !isNew && isLocked(s0.projectId, s0.ngayLay) && !C.isAdmin?.();   // 6.16: tháng đã khóa → chỉ xem (Quản trị vẫn sửa được)
+  const dlg = C.$('#dlgHelp'), ed = !lk && canEd() && (s0.status !== 'issued' || can('smp.issue'));
   const draw = () => {
     const el = eligible(s.projectId), comps = C.compsOf(s.hangMuc), items = C.itemsOf(s.projectId);
     const cats = [...new Map([...catCurrent(), ...(s.chiTieu || []).map(catOf).filter(Boolean)].map(c => [c.id, c])).values()].sort((a, b) => +a.id - +b.id), compress = (s.chiTieu || []).some(i => isCompress(catOf(i)));
@@ -139,7 +142,7 @@ function openSample(id, preset = null) {
       <label class="full">Thiết bị sử dụng<select id="smE" multiple size="4">${el.eq.map(x => `<option value="${esc(x.e.id)}" ${(s.thietBi || []).includes(x.e.id) ? 'selected' : ''} ${x.ok || (s.thietBi || []).includes(x.e.id) ? '' : 'disabled'}>${esc(x.e.id)} ${esc(x.e.ten)}${x.why ? ' – ' + x.why : ''}</option>`).join('')}</select></label>
       ${isNew ? '' : `<h4>Kết quả</h4>
       <table class="grid compact"><thead><tr><th>Lần thử</th><th>Ngày dự kiến</th><th>Kết quả (giá trị, đơn vị)</th><th>Đạt?</th></tr></thead><tbody>${planOf(s).map(([a, d]) => `<tr><td>${a === '_' ? 'Thí nghiệm' : 'Tuổi ' + a + ' ngày'}</td><td>${C.fmtDate(d)}</td><td><input data-kq="${a}" value="${esc(s.kq[a]?.giaTri ?? '')}" placeholder="VD 32,5 MPa"></td><td><select data-kqd="${a}"><option value="">–</option><option value="1" ${s.kq[a]?.dat === true ? 'selected' : ''}>Đạt</option><option value="0" ${s.kq[a]?.dat === false ? 'selected' : ''}>Không đạt</option></select></td></tr>`).join('')}</tbody></table>
-      ${flowHTML(s0)}
+      ${lk ? `<div class="sm-ret" id="smLock">🔒 Tháng ${esc((s0.ngayLay || '').slice(5, 7) + '/' + (s0.ngayLay || '').slice(0, 4))} của dự án này đã khóa sổ (sau nghiệm thu thanh toán) – chỉ xem. Cần sửa: nhờ Quản trị mở khóa (bắt buộc ghi lý do).</div>` : flowHTML(s0)}
       <div class="row3"><label>Trạng thái<select id="smS">${Object.entries(ST_SM).map(([k, v]) => `<option value="${k}" ${s.status === k ? 'selected' : ''} ${(k === 'checked' || k === 'issued') && s.status !== k ? 'disabled' : ''}>${v[1]}${(k === 'checked' || k === 'issued') && s.status !== k ? ' (dùng nút bên trên)' : ''}</option>`).join('')}</select></label><label>Kết luận<select id="smK"><option value="">–</option><option value="dat" ${s.ketLuan === 'dat' ? 'selected' : ''}>Đạt</option><option value="kd" ${s.ketLuan === 'kd' ? 'selected' : ''}>Không đạt</option></select></label><label>Số phiếu kết quả<input id="smSP" value="${esc(s.soPhieu || '')}" placeholder="tự đặt = mã mẫu"></label></div>
       <label class="full">Biện pháp xử lý (khi không đạt)<input id="smX" value="${esc(s.xuLy || '')}" placeholder="VD: khoan lõi kiểm tra, siêu âm bổ sung…"></label>`}
       ${isNew ? '' : attPanel({ pid: 'ptn', projectName: 'Phòng thí nghiệm', kind: 'sample', ref: s.id, itemName: C.projShort(s.projectId) }, can('smp.w'), 'Ảnh mẫu, biên bản lấy mẫu')}

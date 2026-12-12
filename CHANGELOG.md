@@ -1,5 +1,16 @@
 # Nhật ký thay đổi – Quản lý tiến độ · LAS-XD 58.042 · Công ty CP TVXD Hoàng Long
 
+## 6.16.0 – Hạng mục E (khóa kỳ) + F (kiểm thử, vận hành, tài liệu) (beta 12/12/2026)
+
+- **Khóa kỳ** (Cài đặt → 🔒 Khóa kỳ số liệu phòng thí nghiệm, chỉ Quản trị): chọn dự án + tháng + lý do → khóa; danh sách tháng đã khóa, mở khóa phải ghi lý do; cả hai đều ghi nhật ký PTN. Mẫu (theo ngày lấy mẫu) và đợt thanh toán (theo ngày đề nghị) của tháng đã khóa hiện 🔒 "chỉ xem". Luật chặn đã có từ trước – nay có giao diện.
+- **Vận hành** (Cài đặt → Hạn mức sử dụng Firestore):
+  - Lượt đọc / ghi **cả hệ thống** hôm nay và hôm qua (các máy tự cộng dồn vào `ops/usage-{ngày}`, ≤ 1 lần / 2 giờ + khi ẩn trang), thanh mức so với 50.000 đọc / 20.000 ghi, **cảnh báo khi > 70%**.
+  - **Lỗi trình duyệt** gộp theo ngày (`ops/errors-{ngày}/e/{mã}`, tối đa 5 lỗi khác nhau / phiên, bỏ lỗi mạng / quyền), có trang, phiên bản, số lần.
+  - Luật mới: chỉ được **cộng** số đếm (≤ 20.000 / lần), mỗi lần ghi lỗi chỉ cộng 1, chỉ Quản trị đọc. 12 ca kiểm thử.
+- **Kiểm thử**: tách quy tắc **hạn siêu âm / PDA** và **% hoàn thành** ra `logic.js` (hàm thuần) + 20 ca kiểm thử; 8 ca ma trận quyền PTN; 3 ca khóa kỳ. Tổng 53 ca đơn vị. **Độ phủ phần tính toán 74% dòng / 68% câu lệnh** (ngưỡng 60%, CI chặn nếu thấp hơn – `npm run coverage`).
+- **Tài liệu** (`docs/`): `README-phat-trien.md` (cấu trúc, lệnh, quy tắc mã), `so-do-du-lieu.md`, `ma-tran-quyen.md`, `van-hanh.md` (phát hành, quay lại 1 thao tác, khôi phục, hạn mức, **phương án tách PTN sang Firebase project thứ hai** khi sắp vượt hạn mức), `huong-dan-quan-tri.md`, `huong-dan-su-dung-1-trang.md` (6 vai trò). Trợ giúp trong ứng dụng cập nhật quy trình duyệt mẫu, khóa kỳ, nhật ký, báo cáo theo trạm.
+- Sửa: thẻ Cài đặt mở rộng không hiện khi thiếu hàm ngày (môi trường Cài đặt thiếu `todayISO`).
+
 ## 6.15.0 – Hạng mục E (đợt 3): báo cáo theo trạm, chữ ký Lập / Kiểm tra / Duyệt (beta 12/12/2026)
 
 - **Báo cáo các dự án** (Báo cáo → 🗂 Các dự án): thêm cột **Trạm**, ô chọn **Trạm** (lọc chỉ các dự án của trạm đó, tiêu đề "… – TRẠM …"), bảng **Tổng hợp theo trạm** (số dự án, % trung bình, tăng trong kỳ, cảnh báo). Xuất Excel theo đúng trạm đã chọn. **Ban giám đốc** nay cũng xem được báo cáo các dự án (trước chỉ Quản trị).

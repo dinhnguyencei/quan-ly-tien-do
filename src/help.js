@@ -56,15 +56,17 @@ function roleSections() {
     'Sửa thông tin dự án, cấu hình cầu / hầm (cọc, nhịp, đốt thân…) ở Cài đặt.',
     'Không xóa được dự án / công trình và không sao lưu – khôi phục (việc của Quản trị).']);
   if (R.ptn) sec('Phòng thí nghiệm', [
-    '<b>Phép thử</b>: nhận mẫu → nhập kết quả theo tuổi mẫu → trình duyệt → phát hành phiếu (Trưởng PTN).',
+    '<b>Phép thử</b>: nhận mẫu → nhập kết quả theo tuổi mẫu → <b>Gửi kiểm tra</b> → người khác <b>Kiểm tra</b> → Trưởng PTN <b>Duyệt – phát hành</b> (người duyệt phải khác người nhập kết quả; trả lại phải ghi lý do).',
     '<b>Thiết bị</b>: theo dõi hạn hiệu chuẩn / kiểm định, điều chuyển giữa trạm (tích nhiều thiết bị → Điều chuyển), in mã QR.',
     '<b>Nhân sự</b>: chứng chỉ và hạn chứng chỉ, điều động (kéo thẻ ở chế độ Bảng phân công).',
     'Cảnh báo đến hạn tự hiện ở <b>Việc của tôi hôm nay</b> và chuông trên thanh đầu.']);
-  if (R.bgd) sec('Ban giám đốc', ['Xem mọi dự án và dữ liệu phòng thí nghiệm (kể cả thanh toán); không sửa được số liệu.', '<b>Báo cáo</b> → báo cáo nhiều dự án, xuất Excel / in.']);
+  if (R.bgd) sec('Ban giám đốc', ['Xem mọi dự án và dữ liệu phòng thí nghiệm (kể cả thanh toán); không sửa được số liệu.', '<b>Báo cáo → 🗂 Các dự án</b>: báo cáo nhiều dự án, lọc / tổng hợp theo trạm, xuất Excel / in.']);
   if (R.admin) sec('Quản trị', [
     '<b>Cài đặt → Tạo dự án mới</b>: từ mẫu, nhân bản hoặc file Excel; trạng thái dự án (Lưu trữ = chỉ đọc).',
     '<b>Người dùng và phân quyền</b>: duyệt người đăng ký, vai trò, Ban giám đốc, vai trò phòng thí nghiệm.',
-    '<b>Cài đặt → Hạn mức sử dụng Firestore</b>: số lượt đọc / ghi hôm nay; <b>Sao lưu máy chủ</b> / khôi phục.']);
+    '<b>Cài đặt → Hạn mức sử dụng Firestore</b>: lượt đọc / ghi cả hệ thống hôm nay, lỗi trình duyệt; <b>Sao lưu máy chủ</b> / khôi phục.',
+    '<b>Cài đặt → Khóa kỳ</b>: khóa tháng đã nghiệm thu thanh toán (mẫu, thanh toán của tháng đó không sửa được); mở khóa phải ghi lý do.',
+    '<b>Quản trị → Nhật ký thay đổi</b>: lọc theo ngày, dự án, nguồn PTN; xem trước / sau; sao lưu rồi dọn nhật ký cũ hơn 12 tháng.']);
   if (!out.length) sec('Xem số liệu', ['Tài khoản của bạn chỉ xem. Muốn nhập số liệu, nhờ Phụ trách dự án hoặc Quản trị cấp quyền.']);
   return out.join('');
 }

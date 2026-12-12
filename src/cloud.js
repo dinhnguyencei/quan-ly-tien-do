@@ -86,6 +86,8 @@ class MockBackend {
       if (!write) { if (r === null ? ok : IN(r)) return; deny(); }
       if (IN(w)) return; deny();
     }
+    // 6.16 – khóa kỳ: người đã duyệt đọc, chỉ Quản trị ghi / xóa
+    if (col === 'locks') { if (!write ? ['admin', 'editor', 'viewer', 'bgd'].includes(role) : role === 'admin') return; deny0(); }
     if (col === 'ctpay') { if (role === 'admin' || role === 'editor') return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     if (col === 'logs') { if (!write) { if (['admin', 'editor', 'viewer', 'bgd'].includes(role)) return; } else if (['admin', 'editor'].includes(role) || ['pda', 'nhap'].includes(mm(pidOf()).role)) return; const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; }
     const err = () => { const e = new Error('Missing or insufficient permissions.'); e.code = 'permission-denied'; throw e; };

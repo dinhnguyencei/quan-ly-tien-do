@@ -4,6 +4,7 @@ import { pileNames, pileRangeText, bodySegs, saSecOf, BRIDGE_IDS, APP_VERSION } 
 import { todayISO } from './logic.js';
 import { AUTH_ERR } from './cloud.js';
 import { uiCardHTML } from './shell.ts';
+import { initLocks, locksReady, locksEnsure, lockList, lockMonth, unlockMonth } from './ptnlocks.js';
 import { setHTML, insertHTML } from './ui/html';
 let E = null;
 export function init(env) { E = env; }
@@ -229,10 +230,10 @@ function settingsExtras() {
   if (!grid) return;
   if (!E.ONLINE || E.isAdmin()) {
     const extra = document.createElement('div');
-    setHTML(extra, E.membersCardHTML() + quotaCardHTML() + uiCardHTML() + (E.isSys() ? E.menuFlagsCardHTML() : '') + attachCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
+    setHTML(extra, E.membersCardHTML() + quotaCardHTML() + uiCardHTML() + (E.isSys() ? E.menuFlagsCardHTML() : '') + attachCardHTML() + lockCardHTML() + warnCardHTML() + v3dCardHTML() + (!E.TUNP() && !E.LIN() && E.NB() > 1 ? copyCardHTML() : '') + E.ctrCatCardHTML());
     const dataCard = [...grid.children].find(c => /^Dữ liệu/.test(c.querySelector('h3')?.textContent || ''));
     [...extra.children].forEach(c => grid.insertBefore(c, dataCard || null));
-    bindAttachCard();
+    bindAttachCard(); bindLockCard();
     if (dataCard) {
       let lb = null;
       try {
@@ -269,6 +270,41 @@ function settingsExtras() {
 // ================================================================ 6.1 – HẠN MỨC SỬ DỤNG FIRESTORE (chỉ Quản trị)
 // Gói Spark: 50.000 lượt đọc, 20.000 lượt ghi mỗi ngày cho cả dự án Firebase. Số liệu ở đây là ƯỚC TÍNH của phiên trên máy này.
 // 6.11 – ảnh / tệp đính kèm: địa chỉ Apps Script Web App lưu ở meta/attach (mọi người đã duyệt đọc được, chỉ quản trị sửa)
+// 6.16 – khóa kỳ số liệu PTN (sau nghiệm thu thanh toán tháng): mẫu theo ngày lấy mẫu, đợt thanh toán theo ngày đề nghị
+function lockCardHTML() {
+  if (!E.ONLINE || !E.isSys()) return '';
+  const m = (() => { const d = new Date(E.todayISO()); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  return `<div class="card" id="lkCard"><h3>🔒 Khóa kỳ số liệu phòng thí nghiệm</h3>
+    <p class="small muted">Sau nghiệm thu thanh toán tháng, khóa để không ai sửa được mẫu thí nghiệm (theo ngày lấy mẫu) và đợt thanh toán (theo ngày đề nghị) của tháng đó – luật máy chủ chặn, kể cả gọi thẳng. Chỉ Quản trị khóa / mở, bắt buộc ghi lý do, có nhật ký.</p>
+    <div class="row3"><label>Dự án<select id="lkP">${E.regList().map(p => `<option value="${E.esc(p.id)}">${E.esc(p.name || p.id)}</option>`).join('')}</select></label>
+      <label>Tháng<input type="month" id="lkM" value="${m}"></label><label>Lý do (bắt buộc)<input id="lkR" maxlength="300" placeholder="VD: đã nghiệm thu thanh toán đợt 5"></label></div>
+    <div class="btns"><button class="btn sm" id="lkAdd">🔒 Khóa tháng</button><span class="small" id="lkMsg"></span></div>
+    <div id="lkList" class="small muted">Đang tải danh sách khóa…</div></div>`;
+}
+function bindLockCard() {
+  const card = E.$('#lkCard'); if (!card) return;
+  if (!locksReady()) initLocks({ ONLINE: () => !!E.ONLINE, CLOUD: () => E.CLOUD, ME: () => E.ME });
+  const msg = E.$('#lkMsg'), say = (t, ok) => { msg.textContent = t; msg.className = 'small ' + (ok ? 'ok-t' : 'bad-t'); };
+  const pn = id => E.regList().find(p => p.id === id)?.name || id;
+  const draw = () => {
+    const L = lockList().slice().sort((a, b) => (b.month || '').localeCompare(a.month || '') || (a.projectId || '').localeCompare(b.projectId || ''));
+    setHTML(E.$('#lkList'), L.length ? `<table class="grid compact"><thead><tr><th>Dự án</th><th>Tháng</th><th>Lý do</th><th>Người khóa</th><th></th></tr></thead><tbody>${L.map(k => `<tr><td>${E.esc(pn(k.projectId))}</td><td>${E.esc((k.month || '').slice(5) + '/' + (k.month || '').slice(0, 4))}</td><td>${E.esc(k.reason || '')}</td><td>${E.esc((k.by || '').split('@')[0])}<br><span class="muted">${E.esc(E.fmtDate((k.at || '').slice(0, 10)))}</span></td>
+      <td><input data-lkr="${E.esc(k.id)}" placeholder="Lý do mở khóa" maxlength="300"><button class="btn xs ghost danger" data-lku="${E.esc(k.id)}">Mở khóa</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">Chưa khóa tháng nào.</p>');
+    card.querySelectorAll('[data-lku]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.lku, r = (card.querySelector(`[data-lkr="${CSS.escape(id)}"]`)?.value || '').trim();
+      if (r.length < 5) { say('Ghi lý do mở khóa (ít nhất 5 ký tự).', false); return; }
+      try { await unlockMonth(id, r); say('Đã mở khóa ' + id + ' (đã ghi nhật ký).', true); draw(); } catch (e) { say('Không mở được: ' + e.message, false); }
+    });
+  };
+  locksEnsure(true).then(draw);
+  E.$('#lkAdd').onclick = async () => {
+    const pid = E.$('#lkP').value, mo = E.$('#lkM').value, r = E.$('#lkR').value.trim();
+    if (!pid || !/^\d{4}-\d{2}$/.test(mo)) { say('Chọn dự án và tháng.', false); return; }
+    if (r.length < 5) { say('Ghi lý do khóa (ít nhất 5 ký tự).', false); return; }
+    if (lockList().some(k => k.id === `${pid}_${mo}`)) { say('Tháng này đã khóa.', false); return; }
+    try { await lockMonth(pid, mo, r); E.$('#lkR').value = ''; say(`Đã khóa tháng ${mo.slice(5)}/${mo.slice(0, 4)} – ${pn(pid)}.`, true); draw(); } catch (e) { say('Không khóa được: ' + e.message, false); }
+  };
+}
 function attachCardHTML() {
   if (!E.ONLINE || !E.isSys()) return '';
   return `<div class="card" id="attCard"><h3>📎 Ảnh / tệp đính kèm</h3>

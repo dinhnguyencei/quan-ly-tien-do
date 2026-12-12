@@ -6,6 +6,7 @@ import { can } from './perms.ts';
 // Mẫu biểu là mẫu chung – thay bằng mẫu công ty khi có.
 import { samplesData, samplesEnsure } from './samples.js';
 import { catCurrent, equipData, equipEnsure } from './equipment.js';
+import { initLocks, locksEnsure, isLocked } from './ptnlocks.js';
 import { setHTML, insertHTML } from './ui/html';
 import { syncCol, idbGet, idbSet } from './data/sync';
 let C = null;
@@ -16,7 +17,7 @@ const esc = s => C.esc(s ?? '');
 const money = n => Math.round(+n || 0).toLocaleString('vi-VN');
 const num = v => +String(v ?? '').replace(/\./g, '').replace(',', '.') || 0;
 export const ST_PAY = { draft: ['unk', 'Đang lập'], submitted: ['soon', 'Đã trình'], approved: ['ok', 'Đã duyệt'], paid: ['ok', 'Đã thanh toán'] };
-export function initPayments(ctx) { C = ctx; }
+export function initPayments(ctx) { C = ctx; initLocks(ctx); }
 function load() {
   if (PM.loaded || PM.loading) return;
   if (!C.ONLINE()) { try { const db = JSON.parse(localStorage.getItem(LS) || '{}'); PM.pays = Object.values(db.payments || {}); PM.prices = db.prices || {}; } catch (e) { } PM.loaded = true; return; }
@@ -117,13 +118,15 @@ async function savePrice(pid, id, patch) {
 }
 // ---------------------------------------------------------------- đợt nghiệm thu – thanh toán
 function openPay(id) {
+  locksEnsure();
   const isNew = !id, pid = PM.proj || C.PID();
   const base = isNew ? { id: '', projectId: pid, soDot: Math.max(0, ...PM.pays.filter(p => !p.deleted && p.projectId === pid).map(p => +p.soDot || 0)) + 1, tuNgay: '', denNgay: today(), rows: [], vat: vatOf(pid), status: 'draft', ngayDeNghi: '', ghiChu: '', withReview: false } : PM.pays.find(p => p.id === id);
   if (!base) return;
   const p = JSON.parse(JSON.stringify(base)), dlg = C.$('#dlgHelp');
   if (isNew) p.rows = group(pid, candidates(pid, p.tuNgay, p.denNgay, p.withReview));
   const draw = () => {
-    const t = totals(p), RO = !can('pay.w'), lock = RO || p.status === 'approved' || p.status === 'paid', noPrice = p.rows.filter(r => !num(r.donGia)).length;
+    const PL = !isNew && isLocked(base.projectId, base.ngayDeNghi) && !C.isAdmin?.();   // 6.16: tháng đã khóa sổ → chỉ xem
+    const t = totals(p), RO = !can('pay.w') || PL, lock = RO || p.status === 'approved' || p.status === 'paid', noPrice = p.rows.filter(r => !num(r.donGia)).length;
     setHTML(dlg, `<div class="dlg-h"><h3>💰 Đợt ${p.soDot} – ${esc(C.projShort(p.projectId))}</h3><button class="btn ghost sm" data-close>✕</button></div>
     <div class="imp-prev ps-prof">
       <div class="row3">
@@ -144,6 +147,7 @@ function openPay(id) {
       </tbody><tfoot><tr><td colspan="5" class="num">Cộng trước thuế</td><td class="num"><b>${money(t.t)}</b></td><td></td></tr><tr><td colspan="5" class="num">Thuế VAT ${p.vat}%</td><td class="num">${money(t.v)}</td><td></td></tr><tr><td colspan="5" class="num"><b>TỔNG CỘNG</b></td><td class="num"><b>${money(t.all)}</b></td><td></td></tr></tfoot></table>
       <p class="small"><i>Bằng chữ: ${esc(docSo(t.all))}</i></p>
       <label class="full">Ghi chú<input id="pyG" value="${esc(p.ghiChu || '')}"></label>
+      ${PL ? `<div class="sm-ret">🔒 Tháng ${esc((base.ngayDeNghi || '').slice(5, 7) + '/' + (base.ngayDeNghi || '').slice(0, 4))} đã khóa sổ – đợt này chỉ xem. Cần sửa: nhờ Quản trị mở khóa (bắt buộc ghi lý do).</div>` : ''}
       <div class="btns">${RO ? '' : '<button class="btn ok" id="pySave">💾 Lưu</button>'}${isNew ? '' : `<button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bth">🖨 Bảng tổng hợp đề nghị TT</button><button class="btn ghost" data-act="pyPrint" data-id="${esc(p.id)}" data-k="bb">🖨 Biên bản nghiệm thu khối lượng</button><button class="btn ghost" data-act="pyXlsx" data-id="${esc(p.id)}">⬇ Excel (kèm danh sách mẫu)</button>${lock ? '' : '<button class="btn ghost danger" id="pyDel">🗑 Xóa</button>'}`}</div>
     </div>`);
     dlg.querySelector('[data-close]').onclick = () => dlg.close();
