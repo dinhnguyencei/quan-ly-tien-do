@@ -47,7 +47,7 @@ function projTable() {
   });
 }
 // trường thay đổi giữa 2 bản JSON (trước / sau) của nhật ký PTN – so sánh cấp 1, bỏ trường kỹ thuật
-const SKIP = new Set(['updatedAt', 'updatedBy', '_ts']);
+const SKIP = new Set(['id', 'updatedAt', 'updatedBy', '_ts']);   // id: bản "trước" có kèm mã tài liệu, bản "sau" không
 const parse = s => { try { return JSON.parse(s || 'null'); } catch (e) { return s ? { '(nội dung)': String(s) } : null; } };
 const show = v => v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v);
 export function diffOf(before, after) {
